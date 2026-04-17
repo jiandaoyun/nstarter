@@ -2,6 +2,20 @@
 title: "变更记录"
 ---
 
+## 2026-04 变更记录
+
+- ![nstarter-http-request](https://img.shields.io/badge/nstarter--http--request-v0%2E1%2E4-orange?logo=npm&style=flat)
+
+### 扩展包升级
+
+#### nstarter-http-request v0.1.4
+
+* 安全依赖升级
+    - 升级 `axios` -> `1.15.0`
+    - 修复 `CVE-2026-40175` header injection gadget chain 风险
+    - 同步修复 `axios` 旧版本的 `NO_PROXY` 主机名规范化绕过导致的 SSRF 风险
+
+
 ## 2025-10 变更记录
 
 - ![nstarter-mongodb](https://img.shields.io/badge/nstarter--mongodb-v0%2E7%2E1-orange?logo=npm&style=flat)
