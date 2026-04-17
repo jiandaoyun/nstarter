@@ -12,8 +12,10 @@ title: "变更记录"
 
 * 安全依赖升级
     - 升级 `axios` -> `1.15.0`
+    - 升级 `undici` -> `6.25.0`
     - 修复 `CVE-2026-40175` header injection gadget chain 风险
     - 同步修复 `axios` 旧版本的 `NO_PROXY` 主机名规范化绕过导致的 SSRF 风险
+    - 修复 `undici` v6 线 HTTP 与 WebSocket 相关安全风险
 
 
 ## 2025-10 变更记录

@@ -37,7 +37,7 @@
     "axios": "^1.15.0",
     "https-proxy-agent": "^7.0.6",
     "lru-cache": "^11.2.4",
-    "undici": "^6.0.0"
+    "undici": "^6.25.0"
   },
   "peerDependencies": {
     "nstarter-core": ">=1.2.0 <2.0.0"
