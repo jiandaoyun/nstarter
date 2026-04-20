@@ -1,5 +1,10 @@
 # Changelog
 
+* 0.1.5
+    * 修复 `undici` 适配器会将非 plain object 请求体误序列化为 JSON 的问题.
+    * `URLSearchParams`、`Buffer`、流式请求体与类实例将原样传递给 `undici`.
+    * 统一 `axios` 与 `undici` 适配器非 2xx 响应处理行为，按请求失败抛出 `HttpError`.
+
 * 0.1.4
     * 升级 `axios` 至 `^1.15.0`，修复 `CVE-2026-40175` header injection gadget chain 风险.
     * 同步修复 `axios` 旧版本的 `NO_PROXY` 主机名规范化绕过导致的 SSRF 风险.
