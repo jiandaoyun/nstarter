@@ -97,7 +97,7 @@ export class UndiciAdapter extends BaseHttpAdapter {
             return undefined;
         }
 
-        if (typeof body === 'object' && !(body instanceof Buffer)) {
+        if (this.shouldSerializeJson(body)) {
             // 自动设置 Content-Type
             if (!headers['content-type'] && !headers['Content-Type']) {
                 headers['Content-Type'] = 'application/json';
@@ -106,6 +106,22 @@ export class UndiciAdapter extends BaseHttpAdapter {
         }
 
         return body;
+    }
+
+    /**
+     * 判断是否应自动序列化为 JSON。
+     */
+    private shouldSerializeJson(body: any): boolean {
+        if (Array.isArray(body)) {
+            return true;
+        }
+
+        if (body === null || typeof body !== 'object') {
+            return false;
+        }
+
+        const prototype = Object.getPrototypeOf(body);
+        return prototype === Object.prototype || prototype === null;
     }
 
     /**
@@ -279,4 +295,3 @@ export class UndiciAdapter extends BaseHttpAdapter {
         return STATUS_CODES[statusCode] || 'Unknown';
     }
 }
-

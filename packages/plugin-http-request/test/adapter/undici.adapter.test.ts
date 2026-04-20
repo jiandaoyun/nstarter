@@ -11,6 +11,7 @@ import {
     Agent,
     ProxyAgent
 } from 'undici';
+import { Readable } from 'node:stream';
 import { UndiciAdapter } from '../../src';
 import { HttpError } from '../../src';
 import type {
@@ -232,6 +233,69 @@ describe('UndiciAdapter', () => {
             expect(response.status).to.equal(200);
             const data = response.data as any;
             expect(data.data).to.equal('plain text data');
+        });
+
+        it('应该正确处理数组请求体', async () => {
+            const mockPool = mockAgent.get('https://httpbin.nstarter');
+            mockPool.intercept({
+                path: '/post-array',
+                method: 'POST',
+                body: JSON.stringify([{ test: 'data' }])
+            }).reply(200, {
+                json: [{ test: 'data' }]
+            });
+
+            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const response = await adapter.request({
+                method: 'POST',
+                url: 'https://httpbin.nstarter/post-array',
+                body: [{ test: 'data' }]
+            });
+
+            expect(response.status).to.equal(200);
+            const data = response.data as any;
+            expect(data.json[0].test).to.equal('data');
+        });
+
+        it('应该保留 URLSearchParams 请求体', async () => {
+            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const body = new URLSearchParams({
+                name: 'nstarter',
+                type: 'http'
+            });
+            const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+            const preparedBody = (adapter as any).prepareBody(body, headers);
+
+            expect(preparedBody).to.equal(body);
+            expect(headers['Content-Type']).to.equal('application/x-www-form-urlencoded');
+        });
+
+        it('应该保留 Buffer 请求体', () => {
+            const body = Buffer.from('buffer data');
+            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const preparedBody = (adapter as any).prepareBody(body, {});
+
+            expect(preparedBody).to.equal(body);
+        });
+
+        it('应该保留流式请求体', () => {
+            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const body = Readable.from(['stream data']);
+            const preparedBody = (adapter as any).prepareBody(body, {});
+
+            expect(preparedBody).to.equal(body);
+        });
+
+        it('应该保留类实例请求体', () => {
+            class CustomBody {
+                name = 'custom';
+            }
+
+            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const body = new CustomBody();
+            const preparedBody = (adapter as any).prepareBody(body, {});
+
+            expect(preparedBody).to.equal(body);
         });
     });
 
