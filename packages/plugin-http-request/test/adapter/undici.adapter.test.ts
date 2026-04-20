@@ -453,12 +453,18 @@ describe('UndiciAdapter', () => {
             }).reply(404);
 
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'GET',
-                url: 'https://httpbin.nstarter/status/404'
-            });
 
-            expect(response.status).to.equal(404);
+            try {
+                await adapter.request({
+                    method: 'GET',
+                    url: 'https://httpbin.nstarter/status/404'
+                });
+                expect.fail('应该抛出 404 错误');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(HttpError);
+                expect(error.status).to.equal(404);
+                expect(error.response?.status).to.equal(404);
+            }
         });
 
         it('应该正确处理 500 Internal Server Error', async () => {
@@ -469,12 +475,19 @@ describe('UndiciAdapter', () => {
             }).reply(500);
 
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'GET',
-                url: 'https://httpbin.nstarter/status/500'
-            });
 
-            expect(response.status).to.equal(500);
+            try {
+                await adapter.request({
+                    method: 'GET',
+                    url: 'https://httpbin.nstarter/status/500'
+                });
+                expect.fail('应该抛出 500 错误');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(HttpError);
+                expect(error.status).to.equal(500);
+                expect(error.response?.status).to.equal(500);
+                expect(error.code).to.equal('ERR_BAD_RESPONSE');
+            }
         });
     });
 

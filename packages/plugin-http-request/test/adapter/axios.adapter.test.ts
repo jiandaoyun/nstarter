@@ -327,12 +327,18 @@ describe('AxiosAdapter', () => {
                 .reply(404);
 
             const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'GET',
-                url: 'https://httpbin.nstarter/status/404'
-            });
 
-            expect(response.status).to.equal(404);
+            try {
+                await adapter.request({
+                    method: 'GET',
+                    url: 'https://httpbin.nstarter/status/404'
+                });
+                expect.fail('应该抛出 404 错误');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(HttpError);
+                expect(error.status).to.equal(404);
+                expect(error.response?.status).to.equal(404);
+            }
         });
 
         it('应该正确处理 500 Internal Server Error', async () => {
@@ -341,12 +347,18 @@ describe('AxiosAdapter', () => {
                 .reply(500);
 
             const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'GET',
-                url: 'https://httpbin.nstarter/status/500'
-            });
 
-            expect(response.status).to.equal(500);
+            try {
+                await adapter.request({
+                    method: 'GET',
+                    url: 'https://httpbin.nstarter/status/500'
+                });
+                expect.fail('应该抛出 500 错误');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(HttpError);
+                expect(error.status).to.equal(500);
+                expect(error.response?.status).to.equal(500);
+            }
         });
     });
 
@@ -375,7 +387,6 @@ describe('AxiosAdapter', () => {
 
     describe('重试机制', () => {
         it('应该在临时失败时重试', async () => {
-            // 第一次和第二次返回 503，第三次返回 200
             nock('https://httpbin.nstarter')
                 .get('/status/503')
                 .reply(503)
@@ -391,14 +402,17 @@ describe('AxiosAdapter', () => {
             };
             const adapter = new AxiosAdapter(config, defaultSecurityConfig);
 
-            // httpbin.nstarter/status/503 会返回 503，应该触发重试
-            const response = await adapter.request({
-                method: 'GET',
-                url: 'https://httpbin.nstarter/status/503'
-            });
-
-            // 即使重试，503 仍然是 503
-            expect(response.status).to.equal(503);
+            try {
+                await adapter.request({
+                    method: 'GET',
+                    url: 'https://httpbin.nstarter/status/503'
+                });
+                expect.fail('应该抛出 503 错误');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(HttpError);
+                expect(error.status).to.equal(503);
+                expect(error.response?.status).to.equal(503);
+            }
         });
     });
 
@@ -979,4 +993,3 @@ describe('AxiosAdapter', () => {
         });
     });
 });
-

@@ -67,6 +67,8 @@ export class UndiciAdapter extends BaseHttpAdapter {
                 config: options
             };
 
+            this.ensureSuccessStatus(httpResponse);
+
             return httpResponse;
         } catch (error: unknown) {
             throw this.handleUndiciError(error, options);
@@ -230,6 +232,10 @@ export class UndiciAdapter extends BaseHttpAdapter {
      * @param options 请求选项
      */
     private handleUndiciError(error: unknown, options: HttpRequestOptions): HttpError {
+        if (error instanceof HttpError) {
+            return error;
+        }
+
         const errorMessage = error instanceof Error ? error.message : 'Undici request failed';
         const errorCode = (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string')
             ? error.code
@@ -241,6 +247,23 @@ export class UndiciAdapter extends BaseHttpAdapter {
             undefined,
             undefined,
             options
+        );
+    }
+
+    /**
+     * 按 axios 默认行为处理非 2xx 状态码。
+     */
+    private ensureSuccessStatus(response: HttpResponse): void {
+        if (response.status >= 200 && response.status < 300) {
+            return;
+        }
+
+        throw new HttpError(
+            `Request failed with status code ${ response.status }`,
+            response.status >= 500 ? 'ERR_BAD_RESPONSE' : 'ERR_BAD_REQUEST',
+            response.status,
+            response,
+            response.config
         );
     }
 

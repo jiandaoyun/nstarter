@@ -85,7 +85,6 @@ export class AxiosAdapter extends BaseHttpAdapter {
             maxRedirects: this.requestConfig.maxRedirects,
             maxContentLength: this.requestConfig.maxResponseBodySize,
             maxBodyLength: this.requestConfig.maxRequestBodySize,
-            validateStatus: () => true,
             httpsAgent: new https.Agent({
                 rejectUnauthorized: this.securityConfig.rejectUnauthorized
             })
@@ -225,4 +224,3 @@ export class AxiosAdapter extends BaseHttpAdapter {
         return config;
     }
 }
-

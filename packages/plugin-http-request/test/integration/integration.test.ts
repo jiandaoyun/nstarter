@@ -10,7 +10,10 @@ import {
     setGlobalDispatcher,
     getGlobalDispatcher
 } from 'undici';
-import { NsHttpClient } from '../../src';
+import {
+    HttpError,
+    NsHttpClient
+} from '../../src';
 import { SecurityError } from '../../src';
 import { EClientAdapter } from '../../src';
 
@@ -246,8 +249,14 @@ describe('NsHttpClient Integration Tests', function () {
                 logging: { enabled: false }
             });
 
-            const response = await client.get('https://httpbin.nstarter/status/404');
-            expect(response.status).to.equal(404);
+            try {
+                await client.get('https://httpbin.nstarter/status/404');
+                expect.fail('Should have thrown 404 error');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(HttpError);
+                expect(error.status).to.equal(404);
+                expect(error.response?.status).to.equal(404);
+            }
         });
 
         it('应该处理网络错误', async () => {
@@ -276,7 +285,7 @@ describe('NsHttpClient Integration Tests', function () {
     describe('Retry mechanism', () => {
         it('应该遵守最大重试次数', async () => {
             // 所有请求都返回 503
-            nock('https://httpbin.nstarter')
+            const scope = nock('https://httpbin.nstarter')
                 .get('/status/503')
                 .times(4) // 初始请求 + 3次重试
                 .reply(503);
@@ -293,9 +302,15 @@ describe('NsHttpClient Integration Tests', function () {
                 logging: { enabled: false }
             });
 
-            const response = await client.get('https://httpbin.nstarter/status/503');
-            // 重试3次后仍然失败
-            expect(response.status).to.equal(503);
+            try {
+                await client.get('https://httpbin.nstarter/status/503');
+                expect.fail('Should have thrown 503 error');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(HttpError);
+                expect(error.status).to.equal(503);
+                expect(error.response?.status).to.equal(503);
+                expect(scope.isDone()).to.be.true;
+            }
         });
     });
 
