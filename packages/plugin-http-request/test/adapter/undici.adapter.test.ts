@@ -406,6 +406,35 @@ describe('UndiciAdapter', () => {
             expect(response.data).to.include('html');
         });
 
+        it('响应体超过 maxResponseBodySize 时应该抛出 HttpError', async () => {
+            const mockPool = mockAgent.get('https://httpbin.nstarter');
+            mockPool.intercept({
+                path: '/large-text',
+                method: 'GET'
+            }).reply(200, 'x'.repeat(20), {
+                headers: { 'content-type': 'text/plain' }
+            });
+
+            const adapter = new UndiciAdapter({
+                ...defaultRequestConfig,
+                maxResponseBodySize: 10
+            }, defaultSecurityConfig);
+
+            try {
+                await adapter.request({
+                    method: 'GET',
+                    url: 'https://httpbin.nstarter/large-text',
+                    responseType: 'text'
+                });
+                expect.fail('应该抛出响应体超限错误');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(HttpError);
+                expect(error.code).to.equal('ERR_BAD_RESPONSE');
+                expect(error.message).to.equal('maxContentLength size of 10 exceeded');
+                expect(error.status).to.equal(200);
+            }
+        });
+
         it('应该正确处理非 JSON 文本为文本', async () => {
             const mockPool = mockAgent.get('https://httpbin.nstarter');
             mockPool.intercept({

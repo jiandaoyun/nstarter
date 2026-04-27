@@ -1,5 +1,8 @@
 # Changelog
 
+* 0.1.6
+    * `undici` 适配器补充 `maxResponseBodySize` 响应体大小限制，错误文案对齐 `axios` 的 `maxContentLength`.
+
 * 0.1.5
     * 修复 `undici` 适配器会将非 plain object 请求体误序列化为 JSON 的问题.
     * `URLSearchParams`、`Buffer`、流式请求体与类实例将原样传递给 `undici`.

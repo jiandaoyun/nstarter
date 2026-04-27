@@ -67,6 +67,7 @@ export class UndiciAdapter extends BaseHttpAdapter {
                 config: options
             };
 
+            this.ensureResponseBodySize(httpResponse, options.responseType);
             this.ensureSuccessStatus(httpResponse);
 
             return httpResponse;
@@ -265,6 +266,52 @@ export class UndiciAdapter extends BaseHttpAdapter {
             response,
             response.config
         );
+    }
+
+    /**
+     * 按 axios maxContentLength 行为限制非流式响应体大小。
+     */
+    private ensureResponseBodySize(response: HttpResponse, responseType?: ResponseType): void {
+        if (responseType === 'stream') {
+            return;
+        }
+        const maxResponseBodySize = this.requestConfig.maxResponseBodySize;
+        const bodySize = this.getBodySize(response.data);
+        if (bodySize <= maxResponseBodySize) {
+            return;
+        }
+        throw new HttpError(
+            `maxContentLength size of ${ maxResponseBodySize } exceeded`,
+            'ERR_BAD_RESPONSE',
+            response.status,
+            response,
+            response.config
+        );
+    }
+
+    /**
+     * 计算已读取响应体的字节大小。
+     */
+    private getBodySize(body: any): number {
+        if (body === undefined || body === null) {
+            return 0;
+        }
+        if (Buffer.isBuffer(body)) {
+            return body.byteLength;
+        }
+        if (body instanceof ArrayBuffer) {
+            return body.byteLength;
+        }
+        if (ArrayBuffer.isView(body)) {
+            return body.byteLength;
+        }
+        if (typeof Blob !== 'undefined' && body instanceof Blob) {
+            return body.size;
+        }
+        if (typeof body === 'string') {
+            return Buffer.byteLength(body);
+        }
+        return Buffer.byteLength(JSON.stringify(body));
     }
 
     /**
