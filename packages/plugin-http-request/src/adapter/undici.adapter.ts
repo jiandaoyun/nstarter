@@ -326,7 +326,7 @@ export class UndiciAdapter extends BaseHttpAdapter {
                     return (await response.body.text()) as T;
                 }
                 case 'arraybuffer': {
-                    return (await response.body.arrayBuffer()) as T;
+                    return Buffer.from(await response.body.arrayBuffer()) as T;
                 }
                 case 'stream': {
                     // undici 返回 BodyReadable (继承自 Node.js Readable)

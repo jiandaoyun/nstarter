@@ -857,7 +857,8 @@ describe('UndiciAdapter', () => {
             });
 
             expect(response.status).to.equal(200);
-            expect(response.data).to.be.instanceOf(ArrayBuffer);
+            expect(Buffer.isBuffer(response.data)).to.be.true;
+            expect([...response.data]).to.deep.equal([...testData]);
         });
 
         it('应该正确处理 blob 响应', async () => {
