@@ -1,6 +1,6 @@
 {
   "name": "nstarter-http-request",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "nstarter HTTP 请求客户端插件",
   "license": "MIT",
   "repository": {
@@ -35,6 +35,7 @@
   },
   "dependencies": {
     "axios": "^1.15.0",
+    "escape-string-regexp": "^4.0.0",
     "https-proxy-agent": "^7.0.6",
     "lru-cache": "^11.2.4",
     "undici": "^6.25.0"

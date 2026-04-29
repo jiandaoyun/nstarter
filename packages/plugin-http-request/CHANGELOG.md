@@ -1,5 +1,9 @@
 # Changelog
 
+* 0.1.7
+    * `undici` 适配器在 Node 环境下将 `arraybuffer` 响应转换为 `Buffer`，统一 Node 环境行为.
+    * 补充 `escape-string-regexp@^4.0.0` 依赖声明.
+
 * 0.1.6
     * `undici` 适配器补充 `maxResponseBodySize` 响应体大小限制，错误文案对齐 `axios` 的 `maxContentLength`.
 
