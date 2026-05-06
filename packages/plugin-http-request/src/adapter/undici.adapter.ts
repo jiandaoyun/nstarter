@@ -276,6 +276,14 @@ export class UndiciAdapter extends BaseHttpAdapter {
             return;
         }
         const maxResponseBodySize = this.requestConfig.maxResponseBodySize;
+        if (
+            typeof maxResponseBodySize !== 'number' ||
+            !Number.isFinite(maxResponseBodySize) ||
+            maxResponseBodySize <= 0
+        ) {
+            // NsHttpClient 会先做配置合并和校验；这里防御直接实例化 Adapter 的异常配置。
+            return;
+        }
         const bodySize = this.getBodySize(response.data);
         if (bodySize <= maxResponseBodySize) {
             return;

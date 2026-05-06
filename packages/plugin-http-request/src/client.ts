@@ -191,11 +191,11 @@ export class NsHttpClient implements IHttpClient {
                 url: safeUrl
             };
 
-            // 如果 URL 被替换为 IP，需要设置 Host 头
-            if (ssrfResult.safeIp && ssrfResult.hostname !== ssrfResult.safeIp) {
+            // 如果 URL 被替换为 IP，需要设置 Host 头；调用方显式传入 Host 时优先尊重业务覆盖值。
+            if (ssrfResult.safeIp && ssrfResult.hostname !== ssrfResult.safeIp && !this.hasRequestHeader(safeOptions.headers, 'host')) {
                 safeOptions.headers = {
                     ...safeOptions.headers,
-                    Host: ssrfResult.hostname
+                    host: ssrfResult.hostname
                 };
             }
 
@@ -244,6 +244,17 @@ export class NsHttpClient implements IHttpClient {
             this.logError(options, error, Date.now() - startTime);
             throw error;
         }
+    }
+
+    /**
+     * 按 HTTP 头大小写不敏感规则判断请求头是否已存在。
+     */
+    private hasRequestHeader(headers: HttpRequestOptions['headers'], headerName: string): boolean {
+        if (!headers) {
+            return false;
+        }
+        const lowerHeaderName = headerName.toLowerCase();
+        return Object.keys(headers).some(key => key.toLowerCase() === lowerHeaderName);
     }
 
     /**
@@ -543,4 +554,3 @@ export class NsHttpClient implements IHttpClient {
         return this.ssrfGuard.getDnsCacheSize();
     }
 }
-

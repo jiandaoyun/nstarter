@@ -10,25 +10,41 @@ import {
     MAX_DNS_CACHE_TTL
 } from './const';
 
+function omitNil<T extends object>(config?: Partial<T> | null): Partial<T> {
+    if (!config) {
+        return {};
+    }
+
+    return Object.fromEntries(
+        Object.entries(config).filter(([, value]) => value !== undefined && value !== null)
+    ) as Partial<T>;
+}
+
 /**
  * 合并配置
  * @param userConfig 用户配置
  * @returns 完整配置
  */
 export function mergeConfig(userConfig: PartialHttpClientConfig = {}): HttpClientConfig {
+    // 调用方常用 options?.xxx 或空值占位组装 Partial 配置，null/undefined 不能覆盖库内默认值。
+    const normalizedUserConfig = userConfig ?? {};
+    const securityConfig = omitNil(normalizedUserConfig.security);
+    const loggingConfig = omitNil(normalizedUserConfig.logging);
+    const requestConfig = omitNil(normalizedUserConfig.request);
+
     return {
-        adapter: userConfig.adapter ?? DEFAULT_HTTP_CLIENT_CONFIG.adapter,
+        adapter: normalizedUserConfig.adapter ?? DEFAULT_HTTP_CLIENT_CONFIG.adapter,
         security: {
             ...DEFAULT_SECURITY_CONFIG,
-            ...userConfig.security
+            ...securityConfig
         },
         logging: {
             ...DEFAULT_LOGGING_CONFIG,
-            ...userConfig.logging
+            ...loggingConfig
         },
         request: {
             ...DEFAULT_REQUEST_CONFIG,
-            ...userConfig.request
+            ...requestConfig
         }
     };
 }
@@ -83,4 +99,3 @@ export function validateConfig(config: HttpClientConfig): void {
         throw new Error('Body max length must be positive.');
     }
 }
-

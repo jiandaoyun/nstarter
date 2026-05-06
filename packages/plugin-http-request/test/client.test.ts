@@ -238,7 +238,7 @@ describe('NsHttpClient', () => {
             }
         });
 
-        it('应该在响应中设置Host头当URL被替换为IP时', async () => {
+        it('应该在 URL 被 DNS 校验解析为 IP 时自动补充小写 host 头', async () => {
             const client = new NsHttpClient({
                 logging: { enabled: false },
                 security: {
@@ -259,7 +259,7 @@ describe('NsHttpClient', () => {
                 };
             });
 
-            // Mock SSRF guard to replace URL with IP
+            // 模拟 SSRF guard 返回 DNS 校验后的安全 IP
             sandbox.stub(security.SsrfGuard.prototype, 'validateAndGetSafeUrl').resolves({
                 safeUrl: 'https://example.com',
                 result: {
@@ -276,8 +276,63 @@ describe('NsHttpClient', () => {
                 url: 'https://example.com'
             });
 
-            // Verify Host header was NOT set (since safeUrl is same as hostname)
             expect(capturedOptions).to.exist;
+            expect(capturedOptions?.headers?.host).to.equal('example.com');
+            expect(capturedOptions?.headers?.Host).to.be.undefined;
+        });
+
+        it('应该在调用方已传 Host 头时不重复追加 Host', async () => {
+            const client = new NsHttpClient({
+                logging: { enabled: false },
+                security: {
+                    enableDnsValidation: true,
+                    enableIpValidation: false
+                }
+            });
+
+            const capturedOptionsList: HttpRequestOptions[] = [];
+            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+                capturedOptionsList.push(options);
+                return {
+                    status: 200,
+                    statusText: 'OK',
+                    headers: {},
+                    data: {},
+                    config: options
+                };
+            });
+
+            sandbox.stub(security.SsrfGuard.prototype, 'validateAndGetSafeUrl').resolves({
+                safeUrl: 'https://example.com',
+                result: {
+                    passed: true,
+                    originalUrl: 'https://example.com',
+                    hostname: 'example.com',
+                    resolvedIps: ['93.184.216.34'],
+                    safeIp: '93.184.216.34'
+                }
+            });
+
+            await client.request({
+                method: 'GET',
+                url: 'https://example.com',
+                headers: {
+                    host: 'callback.example.com'
+                }
+            });
+            await client.request({
+                method: 'GET',
+                url: 'https://example.com',
+                headers: {
+                    Host: 'callback.example.com'
+                }
+            });
+
+            for (const capturedOptions of capturedOptionsList) {
+                const headerKeys = Object.keys(capturedOptions.headers || {});
+                expect(headerKeys.filter(key => key.toLowerCase() === 'host')).to.have.lengthOf(1);
+                expect((capturedOptions.headers?.host || capturedOptions.headers?.Host)).to.equal('callback.example.com');
+            }
         });
 
         it('应该记录请求和响应日志', async () => {
@@ -1413,4 +1468,3 @@ describe('NsHttpClient', () => {
         });
     });
 });
-
