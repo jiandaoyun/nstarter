@@ -1,5 +1,8 @@
 # Changelog
 
+* 0.1.8
+    * DNS 校验自动补充 `host` 头时使用小写字段名，并尊重调用方已传入的 `host` / `Host`，避免重复 Host 头导致回调请求失败.
+
 * 0.1.7
     * `undici` 适配器在 Node 环境下将 `arraybuffer` 响应转换为 `Buffer`，统一 Node 环境行为.
     * 补充 `escape-string-regexp@^4.0.0` 依赖声明.
