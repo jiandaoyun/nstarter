@@ -55,6 +55,33 @@ describe('Config', () => {
 
             expect(config.security.rejectUnauthorized).to.be.false;
         });
+
+        it('应该忽略用户配置中的 null 和 undefined 并保留默认值', () => {
+            const config = mergeConfig({
+                security: {
+                    rejectUnauthorized: null
+                },
+                logging: {
+                    bodyMaxLength: undefined
+                },
+                request: {
+                    maxRedirects: null,
+                    maxResponseBodySize: undefined
+                }
+            } as any);
+
+            expect(config.security.rejectUnauthorized).to.be.true;
+            expect(config.logging.bodyMaxLength).to.equal(1024 * 1024);
+            expect(config.request.maxRedirects).to.equal(5);
+            expect(config.request.maxResponseBodySize).to.equal(50 * 1024 * 1024);
+        });
+
+        it('应该在用户配置为 null 时使用默认配置', () => {
+            const config = mergeConfig(null as any);
+
+            expect(config.adapter).to.equal('axios');
+            expect(config.request.maxResponseBodySize).to.equal(50 * 1024 * 1024);
+        });
     });
 
     describe('validateConfig', () => {
@@ -121,4 +148,3 @@ describe('Config', () => {
         });
     });
 });
-

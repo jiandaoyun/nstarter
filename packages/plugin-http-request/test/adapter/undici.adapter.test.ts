@@ -435,6 +435,30 @@ describe('UndiciAdapter', () => {
             }
         });
 
+        it('maxResponseBodySize 为 null 时不应误判响应体超限', async () => {
+            const mockPool = mockAgent.get('https://httpbin.nstarter');
+            mockPool.intercept({
+                path: '/small-text',
+                method: 'GET'
+            }).reply(200, 'ok', {
+                headers: { 'content-type': 'text/plain' }
+            });
+
+            const adapter = new UndiciAdapter({
+                ...defaultRequestConfig,
+                maxResponseBodySize: null
+            } as any, defaultSecurityConfig);
+
+            const response = await adapter.request({
+                method: 'GET',
+                url: 'https://httpbin.nstarter/small-text',
+                responseType: 'text'
+            });
+
+            expect(response.status).to.equal(200);
+            expect(response.data).to.equal('ok');
+        });
+
         it('应该正确处理非 JSON 文本为文本', async () => {
             const mockPool = mockAgent.get('https://httpbin.nstarter');
             mockPool.intercept({
