@@ -9,6 +9,7 @@ import type {
     ISsrfGuard,
     SecurityConfig,
     SsrfGuardResult,
+    SsrfGuardValidateOptions
 } from '../types';
 import { SecurityError } from '../types';
 import { DnsValidator } from './dns.validator';
@@ -36,9 +37,10 @@ export class SsrfGuard implements ISsrfGuard {
     /**
      * 验证 URL 是否安全
      * @param url 要验证的 URL
+     * @param options 验证选项
      * @returns 验证结果
      */
-    public async validate(url: string): Promise<SsrfGuardResult> {
+    public async validate(url: string, options: SsrfGuardValidateOptions = {}): Promise<SsrfGuardResult> {
         let parsedUrl: URL;
 
         try {
@@ -100,11 +102,17 @@ export class SsrfGuard implements ISsrfGuard {
         }
 
         // 第三步：DNS 解析和验证
-        if (!this.config.enableDnsValidation) {
+        if (!this.config.enableDnsValidation || options.skipDnsValidation) {
+            // 走正向代理时，目标域名由代理侧解析，本机 DNS 结果不代表实际连接目标。
+            const dnsValidationSkipped = Boolean(this.config.enableDnsValidation && options.skipDnsValidation);
             return {
                 passed: true,
                 originalUrl: url,
-                hostname
+                hostname,
+                ...(dnsValidationSkipped && {
+                    dnsValidationSkipped,
+                    dnsValidationSkipReason: options.skipDnsValidationReason
+                })
             };
         }
 
@@ -147,11 +155,15 @@ export class SsrfGuard implements ISsrfGuard {
     /**
      * 验证并返回安全的 URL
      * @param url 要验证的 URL
+     * @param options 验证选项
      * @returns 安全的 URL 和验证结果
      * @throws {SecurityError} 验证失败时抛出错误
      */
-    public async validateAndGetSafeUrl(url: string): Promise<{ safeUrl: string, result: SsrfGuardResult }> {
-        const result = await this.validate(url);
+    public async validateAndGetSafeUrl(
+        url: string,
+        options: SsrfGuardValidateOptions = {}
+    ): Promise<{ safeUrl: string, result: SsrfGuardResult }> {
+        const result = await this.validate(url, options);
 
         if (!result.passed) {
             throw new SecurityError(
@@ -221,4 +233,3 @@ export class SsrfGuard implements ISsrfGuard {
         return { ...this.config };
     }
 }
-

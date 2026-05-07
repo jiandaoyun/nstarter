@@ -226,6 +226,37 @@ describe('SsrfGuard', () => {
             expect(result.reason).to.include('DNS resolution failed');
         });
 
+        it('应该在外部路由要求时跳过目标域名 DNS 校验', async () => {
+            const guard = new SsrfGuard(defaultConfig);
+            const result = await guard.validate(
+                'https://this-domain-does-not-exist-12345678.com',
+                {
+                    skipDnsValidation: true,
+                    skipDnsValidationReason: 'forward_proxy'
+                }
+            );
+
+            expect(result.passed).to.be.true;
+            expect(result.resolvedIps).to.be.undefined;
+            expect(result.dnsValidationSkipped).to.be.true;
+            expect(result.dnsValidationSkipReason).to.equal('forward_proxy');
+        });
+
+        it('跳过目标域名 DNS 校验时仍应校验 IP 字面量', async () => {
+            const guard = new SsrfGuard(defaultConfig);
+            const result = await guard.validate(
+                'http://127.0.0.1',
+                {
+                    skipDnsValidation: true,
+                    skipDnsValidationReason: 'forward_proxy'
+                }
+            );
+
+            expect(result.passed).to.be.false;
+            expect(result.resolvedIps).to.deep.equal(['127.0.0.1']);
+            expect(result.reason).to.match(/loopback|Loopback/i);
+        });
+
         it('应该缓存 DNS 查询结果', async () => {
             const guard = new SsrfGuard(defaultConfig);
 
@@ -485,4 +516,3 @@ describe('SsrfGuard', () => {
         });
     });
 });
-

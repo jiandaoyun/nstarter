@@ -71,8 +71,22 @@ export interface SsrfGuardResult {
     resolvedIps?: string[];
     /** 安全的 IP 地址（如果进行了 DNS 解析且通过验证） */
     safeIp?: string;
+    /** 是否因外部路由决策跳过目标域名 DNS 校验 */
+    dnsValidationSkipped?: boolean;
+    /** 跳过目标域名 DNS 校验的原因 */
+    dnsValidationSkipReason?: string;
     /** 失败原因 */
     reason?: string;
+}
+
+/**
+ * SSRF 防护验证选项
+ */
+export interface SsrfGuardValidateOptions {
+    /** 跳过目标域名 DNS 校验，通常用于目标域名由正向代理解析的场景 */
+    skipDnsValidation?: boolean;
+    /** 跳过目标域名 DNS 校验的原因 */
+    skipDnsValidationReason?: string;
 }
 
 /**
@@ -82,17 +96,22 @@ export interface ISsrfGuard {
     /**
      * 验证 URL 是否安全
      * @param url 要验证的 URL
+     * @param options 验证选项
      * @returns 验证结果
      */
-    validate: (url: string) => Promise<SsrfGuardResult>;
+    validate: (url: string, options?: SsrfGuardValidateOptions) => Promise<SsrfGuardResult>;
 
     /**
      * 验证并返回安全的 URL
      * @param url 要验证的 URL
+     * @param options 验证选项
      * @returns 安全的 URL 和验证结果
      * @throws {SecurityError} 验证失败时抛出错误
      */
-    validateAndGetSafeUrl: (url: string) => Promise<{ safeUrl: string, result: SsrfGuardResult }>;
+    validateAndGetSafeUrl: (
+        url: string,
+        options?: SsrfGuardValidateOptions
+    ) => Promise<{ safeUrl: string, result: SsrfGuardResult }>;
 
     /**
      * 更新配置
@@ -122,5 +141,4 @@ export interface ISsrfGuard {
      */
     getConfig: () => SecurityConfig;
 }
-
 

@@ -41,6 +41,20 @@ import {
 } from 'node:stream';
 import { MetricsTransform } from './stream';
 
+type ForwardProxyDecision = {
+    shouldProxy: false,
+    reason: 'disabled' | 'invalid_url' | 'unsupported_protocol' | 'no_proxy' | 'missing_proxy_url',
+    hostname?: string,
+    protocol?: string,
+    pattern?: string
+} | {
+    shouldProxy: true,
+    hostname: string,
+    protocol: string,
+    isHttps: boolean,
+    proxyUrl: string
+};
+
 /**
  * HTTP 客户端
  */
@@ -175,15 +189,32 @@ export class NsHttpClient implements IHttpClient {
         const startTime = Date.now();
 
         try {
+            const forwardProxyDecision = this.resolveForwardProxyDecision(options.url);
+
             // 安全验证
-            const { safeUrl, result: ssrfResult } = await this.ssrfGuard.validateAndGetSafeUrl(options.url);
+            const { safeUrl, result: ssrfResult } = await this.ssrfGuard.validateAndGetSafeUrl(
+                options.url,
+                {
+                    skipDnsValidation: forwardProxyDecision.shouldProxy,
+                    skipDnsValidationReason: forwardProxyDecision.shouldProxy ? 'forward_proxy' : undefined
+                }
+            );
 
             this.logger.debug('URL validation passed', {
                 originalUrl: options.url,
                 safeUrl,
                 resolvedIps: ssrfResult.resolvedIps,
+                dnsValidationSkipped: ssrfResult.dnsValidationSkipped,
+                dnsValidationSkipReason: ssrfResult.dnsValidationSkipReason,
                 scenario: options.scenario
             });
+
+            if (ssrfResult.dnsValidationSkipped && forwardProxyDecision.shouldProxy) {
+                this.logger.debug('Skipped target DNS validation because request uses forward proxy', {
+                    hostname: forwardProxyDecision.hostname,
+                    proxyUrl: forwardProxyDecision.proxyUrl
+                });
+            }
 
             // 使用安全的 URL 发起请求
             const safeOptions: HttpRequestOptions = {
@@ -221,7 +252,7 @@ export class NsHttpClient implements IHttpClient {
 
             // 应用正向代理配置
             if (this.forwardProxy) {
-                this.applyForwardProxy(safeOptions);
+                this.applyForwardProxy(safeOptions, forwardProxyDecision);
             }
 
             // 发起请求
@@ -483,16 +514,40 @@ export class NsHttpClient implements IHttpClient {
     /**
      * 应用正向代理配置
      * @param options 请求选项
+     * @param decision 已解析的正向代理路由决策
      */
-    private applyForwardProxy(options: HttpRequestOptions): void {
+    private applyForwardProxy(
+        options: HttpRequestOptions,
+        decision = this.resolveForwardProxyDecision(options.url)
+    ): void {
+        this.applyForwardProxyDecision(options, decision);
+    }
+
+    /**
+     * 解析正向代理路由决策
+     * @param url 请求 URL
+     */
+    private resolveForwardProxyDecision(url: string): ForwardProxyDecision {
         if (!this.forwardProxy || !this.forwardProxy.enabled) {
-            return;
+            return {
+                shouldProxy: false,
+                reason: 'disabled'
+            };
         }
 
         const { https_proxy, http_proxy, no_proxy } = this.forwardProxy;
 
         // 解析目标 URL
-        const targetUrl = new URL(options.url);
+        let targetUrl: URL;
+        try {
+            targetUrl = new URL(url);
+        } catch {
+            return {
+                shouldProxy: false,
+                reason: 'invalid_url'
+            };
+        }
+
         const hostname = targetUrl.hostname;
 
         // 检查 no_proxy 规则（使用传统匹配模式）
@@ -500,25 +555,71 @@ export class NsHttpClient implements IHttpClient {
         if (noProxyRegExps.length > 0 && hostname) {
             for (const noProxyRegex of noProxyRegExps) {
                 if (noProxyRegex.test(hostname)) {
-                    this.logger.debug('Skip proxy for no_proxy matched host', {
+                    return {
+                        shouldProxy: false,
+                        reason: 'no_proxy',
                         hostname,
                         pattern: noProxyRegex.source
-                    });
-                    return;
+                    };
                 }
             }
         }
 
         const protocol = targetUrl.protocol || 'http:';
-        const isHttps = /https:?/.test(protocol);
+        if (protocol !== 'http:' && protocol !== 'https:') {
+            return {
+                shouldProxy: false,
+                reason: 'unsupported_protocol',
+                hostname,
+                protocol
+            };
+        }
+
+        const isHttps = protocol === 'https:';
         const proxyUrl = isHttps ? https_proxy : http_proxy;
 
         if (!proxyUrl) {
-            this.logger.warn('Forward proxy enabled but proxy URL not configured', {
+            return {
+                shouldProxy: false,
+                reason: 'missing_proxy_url',
+                hostname,
                 protocol
-            });
+            };
+        }
+
+        return {
+            shouldProxy: true,
+            hostname,
+            protocol,
+            isHttps,
+            proxyUrl
+        };
+    }
+
+    /**
+     * 根据已解析的路由决策应用正向代理配置
+     * @param options 请求选项
+     * @param decision 正向代理路由决策
+     */
+    private applyForwardProxyDecision(options: HttpRequestOptions, decision: ForwardProxyDecision): void {
+        if (!decision.shouldProxy) {
+            if (decision.reason === 'no_proxy') {
+                this.logger.debug('Skip proxy for no_proxy matched host', {
+                    hostname: decision.hostname,
+                    pattern: decision.pattern
+                });
+                return;
+            }
+
+            if (decision.reason === 'missing_proxy_url') {
+                this.logger.warn('Forward proxy enabled but proxy URL not configured', {
+                    protocol: decision.protocol
+                });
+            }
             return;
         }
+
+        const { proxyUrl, isHttps, protocol } = decision;
 
         // 将代理信息附加到请求元数据中，由适配器处理
         options.meta = {
