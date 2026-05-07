@@ -60,3 +60,9 @@ const client = new NsHttpClient({
   }
 });
 ```
+
+## 正向代理场景
+
+当请求会走 `withForwardProxy` 配置的正向代理且未命中 `no_proxy` 时，目标域名通常由代理侧解析。此时即使 `enableDnsValidation` 为 `true`，客户端也会跳过目标域名的本机 DNS 校验，但仍保留 URL 黑白名单校验和 IP 字面量校验。
+
+如果请求命中 `no_proxy`，请求会直连目标地址，DNS 校验仍按普通直连请求执行。正向代理模式下建议同时配置 `whitelist`，并在代理侧配置出网 ACL，限制代理最终可访问的目标。

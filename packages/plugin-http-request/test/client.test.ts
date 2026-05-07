@@ -450,6 +450,137 @@ describe('NsHttpClient', () => {
             expect((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy?.isHttps).to.be.true;
         });
 
+        it('走正向代理时应跳过目标域名本机 DNS 校验', async () => {
+            const client = new NsHttpClient({
+                logging: { enabled: false },
+                security: {
+                    enableDnsValidation: true,
+                    enableIpValidation: true,
+                    allowPrivateIp: false
+                }
+            });
+
+            const proxy: IForwardProxy = {
+                enabled: true,
+                http_proxy: 'http://proxy.example.com:8080',
+                https_proxy: 'https://proxy.example.com:8443',
+                no_proxy: []
+            };
+
+            client.withForwardProxy(proxy);
+
+            const dnsStub = sandbox.stub(security.DnsValidator.prototype, 'resolveAndValidate')
+                .rejects(new Error('不应解析目标域名'));
+            let capturedOptions: HttpRequestOptions | null = null;
+            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+                capturedOptions = options;
+                return {
+                    status: 200,
+                    statusText: 'OK',
+                    headers: {},
+                    data: {},
+                    config: options
+                };
+            });
+
+            await client.request({
+                method: 'GET',
+                url: 'https://proxy-only.example.test'
+            });
+
+            expect(dnsStub.called).to.be.false;
+            expect((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy).to.deep.include({
+                proxyUrl: 'https://proxy.example.com:8443',
+                isHttps: true,
+                protocol: 'https:'
+            });
+        });
+
+        it('命中 no_proxy 时应保留目标域名本机 DNS 校验', async () => {
+            const client = new NsHttpClient({
+                logging: { enabled: false },
+                security: {
+                    enableDnsValidation: true,
+                    enableIpValidation: true,
+                    allowPrivateIp: false
+                }
+            });
+
+            const proxy: IForwardProxy = {
+                enabled: true,
+                http_proxy: 'http://proxy.example.com:8080',
+                https_proxy: 'https://proxy.example.com:8443',
+                no_proxy: ['example.com']
+            };
+
+            client.withForwardProxy(proxy);
+
+            const dnsStub = sandbox.stub(security.DnsValidator.prototype, 'resolveAndValidate').resolves({
+                dnsResult: {
+                    hostname: 'example.com',
+                    addresses: ['93.184.216.34'],
+                    timestamp: Date.now(),
+                    ttl: 60000
+                },
+                allValid: true,
+                invalidIps: []
+            });
+            let capturedOptions: HttpRequestOptions | null = null;
+            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+                capturedOptions = options;
+                return {
+                    status: 200,
+                    statusText: 'OK',
+                    headers: {},
+                    data: {},
+                    config: options
+                };
+            });
+
+            await client.request({
+                method: 'GET',
+                url: 'https://example.com'
+            });
+
+            expect(dnsStub.calledOnceWith('example.com', false)).to.be.true;
+            expect((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy).to.be.undefined;
+        });
+
+        it('走正向代理时仍应拦截不安全的 IP 字面量目标', async () => {
+            const client = new NsHttpClient({
+                logging: { enabled: false },
+                security: {
+                    enableDnsValidation: true,
+                    enableIpValidation: true,
+                    allowPrivateIp: false
+                }
+            });
+
+            const proxy: IForwardProxy = {
+                enabled: true,
+                http_proxy: 'http://proxy.example.com:8080',
+                https_proxy: 'https://proxy.example.com:8443',
+                no_proxy: []
+            };
+
+            client.withForwardProxy(proxy);
+
+            const dnsStub = sandbox.stub(security.DnsValidator.prototype, 'resolveAndValidate');
+            const adapterStub = sandbox.stub(adapters.AxiosAdapter.prototype, 'request');
+
+            try {
+                await client.request({
+                    method: 'GET',
+                    url: 'http://127.0.0.1'
+                });
+                expect.fail('应该抛出 SecurityError');
+            } catch (error) {
+                expect(error).to.be.instanceOf(SecurityError);
+                expect(dnsStub.called).to.be.false;
+                expect(adapterStub.called).to.be.false;
+            }
+        });
+
         it('应该跳过no_proxy列表中的域名', async () => {
             const client = new NsHttpClient({
                 logging: { enabled: false },
