@@ -385,6 +385,44 @@ describe('UndiciAdapter', () => {
             expect(response.data).to.be.an('object');
         });
 
+        it('responseType 为 json 时应该兼容 200 空响应体', async () => {
+            const mockPool = mockAgent.get('https://httpbin.nstarter');
+            mockPool.intercept({
+                path: '/empty-json',
+                method: 'POST'
+            }).reply(200);
+
+            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const response = await adapter.request({
+                method: 'POST',
+                url: 'https://httpbin.nstarter/empty-json',
+                responseType: 'json'
+            });
+
+            expect(response.status).to.equal(200);
+            expect(response.data).to.equal('');
+        });
+
+        it('responseType 为 json 时应该兼容非 JSON 文本响应', async () => {
+            const mockPool = mockAgent.get('https://httpbin.nstarter');
+            mockPool.intercept({
+                path: '/invalid-json',
+                method: 'GET'
+            }).reply(200, 'not json', {
+                headers: { 'content-type': 'application/json' }
+            });
+
+            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const response = await adapter.request({
+                method: 'GET',
+                url: 'https://httpbin.nstarter/invalid-json',
+                responseType: 'json'
+            });
+
+            expect(response.status).to.equal(200);
+            expect(response.data).to.equal('not json');
+        });
+
         it('应该正确处理文本响应', async () => {
             const mockPool = mockAgent.get('https://httpbin.nstarter');
             mockPool.intercept({

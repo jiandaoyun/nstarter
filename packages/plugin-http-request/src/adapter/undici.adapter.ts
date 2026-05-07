@@ -347,7 +347,7 @@ export class UndiciAdapter extends BaseHttpAdapter {
                     return (await response.body.formData()) as T;
                 }
                 case 'json': {
-                    return (await response.body.json()) as T;
+                    return await this.readJsonResponseBody<T>(response);
                 }
                 default: {
                     const text = await response.body.text();
@@ -362,6 +362,23 @@ export class UndiciAdapter extends BaseHttpAdapter {
             }
         } catch (error) {
             throw new Error(`Failed to read response body: ${ error instanceof Error ? error.message : String(error) }`);
+        }
+    }
+
+    /**
+     * 按 axios 的默认兼容行为读取 JSON 响应。
+     * 空响应体或非 JSON 文本不应让成功状态码请求因为解析失败变成异常。
+     */
+    private async readJsonResponseBody<T>(response: Dispatcher.ResponseData): Promise<T> {
+        const text = await response.body.text();
+        if (!text) {
+            return text as T;
+        }
+
+        try {
+            return JSON.parse(text) as T;
+        } catch {
+            return text as T;
         }
     }
 
