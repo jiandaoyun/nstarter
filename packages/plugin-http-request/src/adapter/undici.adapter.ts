@@ -17,6 +17,13 @@ import undici, {
 import { STATUS_CODES } from 'http';
 import { EClientAdapter } from '../const';
 
+interface RequestTimeoutState {
+    signal?: AbortSignal;
+    timeout?: number;
+    readonly timedOut: boolean;
+    cleanup: () => void;
+}
+
 /**
  * Undici 适配器
  */
@@ -42,8 +49,9 @@ export class UndiciAdapter extends BaseHttpAdapter {
         const fullUrl = this.buildUrl(options.url, options.params);
         const headers = this.prepareHeaders(options.headers);
         const body = this.prepareBody(options.body, headers);
-        const dispatcher = this.buildDispatcher(options);
-        const undiciOptions = this.buildUndiciOptions(options, headers, body, dispatcher);
+        const timeoutState = this.createRequestTimeoutState(options);
+        const dispatcher = this.buildDispatcher(options, timeoutState.timeout);
+        const undiciOptions = this.buildUndiciOptions(options, headers, body, dispatcher, timeoutState);
 
         try {
             const startTime = Date.now();
@@ -56,6 +64,10 @@ export class UndiciAdapter extends BaseHttpAdapter {
                 status: response.statusCode,
                 duration
             });
+
+            if (options.responseType === 'stream') {
+                timeoutState.cleanup();
+            }
 
             const data = await this.readResponseBody<T>(response, options.responseType);
 
@@ -72,7 +84,18 @@ export class UndiciAdapter extends BaseHttpAdapter {
 
             return httpResponse;
         } catch (error: unknown) {
+            if (timeoutState.timedOut) {
+                throw new HttpError(
+                    `timeout of ${ timeoutState.timeout }ms exceeded`,
+                    'ECONNABORTED',
+                    undefined,
+                    undefined,
+                    options
+                );
+            }
             throw this.handleUndiciError(error, options);
+        } finally {
+            timeoutState.cleanup();
         }
     }
 
@@ -130,13 +153,15 @@ export class UndiciAdapter extends BaseHttpAdapter {
     /**
      * 构建 Dispatcher（代理或 TLS 配置）
      * @param options 请求选项
+     * @param timeout 请求总超时时间
      */
-    private buildDispatcher(options: HttpRequestOptions): Dispatcher | undefined {
+    private buildDispatcher(options: HttpRequestOptions, timeout?: number): Dispatcher | undefined {
         let dispatcher: Dispatcher | undefined;
 
         // 如果 rejectUnauthorized 为 false，需要创建 Agent 来设置 TLS 选项
         if (!this.securityConfig.rejectUnauthorized) {
             dispatcher = new Agent({
+                ...(this.isPositiveTimeout(timeout) ? { connectTimeout: timeout } : {}),
                 connect: {
                     rejectUnauthorized: false
                 }
@@ -145,13 +170,13 @@ export class UndiciAdapter extends BaseHttpAdapter {
 
         // 有代理时，创建 ProxyAgent
         if (this.requestConfig.proxy) {
-            dispatcher = this.createGlobalProxyAgent();
+            dispatcher = this.createGlobalProxyAgent(timeout);
         }
 
         // 设置正向代理（如果请求元数据中包含代理信息，会覆盖全局代理配置）
         const forwardProxyMeta = options.meta?.__forwardProxy;
         if (forwardProxyMeta) {
-            dispatcher = this.createForwardProxyAgent(forwardProxyMeta.proxyUrl);
+            dispatcher = this.createForwardProxyAgent(forwardProxyMeta.proxyUrl, timeout);
         }
 
         return dispatcher;
@@ -159,8 +184,9 @@ export class UndiciAdapter extends BaseHttpAdapter {
 
     /**
      * 创建全局代理 Agent
+     * @param timeout 请求总超时时间
      */
-    private createGlobalProxyAgent(): ProxyAgent {
+    private createGlobalProxyAgent(timeout?: number): ProxyAgent {
         const { protocol, host, port, auth } = this.requestConfig.proxy!;
         let proxyUrl = `${ protocol }://${ host }:${ port }`;
 
@@ -172,6 +198,7 @@ export class UndiciAdapter extends BaseHttpAdapter {
 
         const agent = new ProxyAgent({
             uri: proxyUrl,
+            ...(this.isPositiveTimeout(timeout) ? { connectTimeout: timeout } : {}),
             connect: {
                 rejectUnauthorized: this.securityConfig.rejectUnauthorized
             }
@@ -190,10 +217,12 @@ export class UndiciAdapter extends BaseHttpAdapter {
     /**
      * 创建正向代理 Agent
      * @param proxyUrl 代理 URL
+     * @param timeout 请求总超时时间
      */
-    private createForwardProxyAgent(proxyUrl: string): ProxyAgent {
+    private createForwardProxyAgent(proxyUrl: string, timeout?: number): ProxyAgent {
         const agent = new ProxyAgent({
             uri: proxyUrl,
+            ...(this.isPositiveTimeout(timeout) ? { connectTimeout: timeout } : {}),
             connect: {
                 rejectUnauthorized: this.securityConfig.rejectUnauthorized
             }
@@ -214,17 +243,65 @@ export class UndiciAdapter extends BaseHttpAdapter {
         options: HttpRequestOptions,
         headers: Record<string, string | string[]>,
         body: Dispatcher.DispatchOptions['body'],
-        dispatcher?: Dispatcher
+        dispatcher?: Dispatcher,
+        timeoutState?: RequestTimeoutState
     ): Parameters<typeof undici.request>[1] {
+        const timeout = this.resolveTimeout(options);
         return {
             method: options.method as Dispatcher.HttpMethod,
             headers,
             body,
-            bodyTimeout: options.timeout ?? this.requestConfig.timeout,
-            headersTimeout: options.timeout ?? this.requestConfig.timeout,
+            bodyTimeout: timeout,
+            headersTimeout: timeout,
             maxRedirections: this.requestConfig.maxRedirects,
+            ...(timeoutState?.signal && { signal: timeoutState.signal }),
             ...(dispatcher && { dispatcher }),
         };
+    }
+
+    /**
+     * 创建请求总耗时控制器。
+     * undici 的 headersTimeout/bodyTimeout 只覆盖阶段等待；这里补齐 axios timeout 的整次请求预算语义。
+     */
+    private createRequestTimeoutState(options: HttpRequestOptions): RequestTimeoutState {
+        const timeout = this.resolveTimeout(options);
+        if (!this.isPositiveTimeout(timeout)) {
+            return {
+                timedOut: false,
+                cleanup: () => {}
+            };
+        }
+
+        const controller = new AbortController();
+        let timedOut = false;
+        const timer = setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+        }, timeout);
+        timer.unref?.();
+
+        return {
+            signal: controller.signal,
+            timeout,
+            get timedOut() {
+                return timedOut;
+            },
+            cleanup: () => clearTimeout(timer)
+        };
+    }
+
+    /**
+     * 获取请求级超时时间。
+     */
+    private resolveTimeout(options: HttpRequestOptions): number {
+        return options.timeout ?? this.requestConfig.timeout;
+    }
+
+    /**
+     * 判断超时时间是否启用。
+     */
+    private isPositiveTimeout(timeout?: number): timeout is number {
+        return typeof timeout === 'number' && Number.isFinite(timeout) && timeout > 0;
     }
 
     /**

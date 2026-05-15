@@ -11,6 +11,11 @@ import {
     Agent,
     ProxyAgent
 } from 'undici';
+import {
+    createServer,
+    type Server
+} from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
 import { UndiciAdapter } from '../../src';
 import { HttpError } from '../../src';
@@ -18,6 +23,45 @@ import type {
     RequestConfig,
     SecurityConfig
 } from '../../src';
+
+const startChunkedServer = async (
+    intervalMs: number,
+    chunks: string[]
+): Promise<{ server: Server, url: string }> => {
+    const server = createServer((_req, res) => {
+        res.writeHead(200, { 'content-type': 'text/plain' });
+        res.flushHeaders();
+
+        let index = 0;
+        // 每个 chunk 的间隔都小于 bodyTimeout，用于验证 timeout 是否限制整次请求总耗时。
+        const timer = setInterval(() => {
+            res.write(chunks[index]);
+            index += 1;
+            if (index >= chunks.length) {
+                clearInterval(timer);
+                res.end();
+            }
+        }, intervalMs);
+        res.on('close', () => clearInterval(timer));
+    });
+
+    await new Promise<void>((resolve) => {
+        server.listen(0, '127.0.0.1', resolve);
+    });
+
+    const address = server.address() as AddressInfo;
+    return {
+        server,
+        url: `http://127.0.0.1:${ address.port }/chunked`
+    };
+};
+
+const stopServer = async (server: Server): Promise<void> => {
+    server.closeAllConnections?.();
+    await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+    });
+};
 
 describe('UndiciAdapter', () => {
     let mockAgent: MockAgent;
@@ -608,6 +652,32 @@ describe('UndiciAdapter', () => {
                 expect(error.message).to.match(/timeout|Timeout/i);
             }
         });
+
+        it('非流式响应应该按 timeout 限制整次请求总耗时', async () => {
+            setGlobalDispatcher(originalDispatcher);
+            const { server, url } = await startChunkedServer(50, ['a', 'b', 'c', 'd']);
+            const adapter = new UndiciAdapter({
+                ...defaultRequestConfig,
+                timeout: 90
+            }, defaultSecurityConfig);
+            const started = Date.now();
+
+            try {
+                await adapter.request({
+                    method: 'GET',
+                    url,
+                    responseType: 'text'
+                });
+                expect.fail('应该抛出整次请求超时错误');
+            } catch (error: any) {
+                expect(Date.now() - started).to.be.lessThan(1000);
+                expect(error).to.be.instanceOf(HttpError);
+                expect(error.code).to.equal('ECONNABORTED');
+                expect(error.message).to.equal('timeout of 90ms exceeded');
+            } finally {
+                await stopServer(server);
+            }
+        });
     });
 
     describe('错误处理', () => {
@@ -695,6 +765,35 @@ describe('UndiciAdapter', () => {
                 });
                 response.data.on('error', reject);
             });
+        });
+
+        it('流式响应返回后不应被整次请求 timeout 中断', async () => {
+            setGlobalDispatcher(originalDispatcher);
+            const chunks = ['a', 'b', 'c', 'd'];
+            const { server, url } = await startChunkedServer(50, chunks);
+            const adapter = new UndiciAdapter({
+                ...defaultRequestConfig,
+                timeout: 90
+            }, defaultSecurityConfig);
+
+            try {
+                const response = await adapter.request({
+                    method: 'GET',
+                    url,
+                    responseType: 'stream'
+                });
+
+                const body = await new Promise<string>((resolve, reject) => {
+                    const received: Buffer[] = [];
+                    response.data.on('data', (chunk: Buffer) => received.push(chunk));
+                    response.data.on('end', () => resolve(Buffer.concat(received).toString()));
+                    response.data.on('error', reject);
+                });
+
+                expect(body).to.equal(chunks.join(''));
+            } finally {
+                await stopServer(server);
+            }
         });
 
         it('应该正确处理大文件流式传输', async () => {
