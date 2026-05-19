@@ -222,14 +222,6 @@ export class NsHttpClient implements IHttpClient {
                 url: safeUrl
             };
 
-            // 如果 URL 被替换为 IP，需要设置 Host 头；调用方显式传入 Host 时优先尊重业务覆盖值。
-            if (ssrfResult.safeIp && ssrfResult.hostname !== ssrfResult.safeIp && !this.hasRequestHeader(safeOptions.headers, 'host')) {
-                safeOptions.headers = {
-                    ...safeOptions.headers,
-                    host: ssrfResult.hostname
-                };
-            }
-
             // 处理 W3C Trace Context traceparent 头
             if (options.traceparent) {
                 // 验证 traceparent 格式
@@ -275,17 +267,6 @@ export class NsHttpClient implements IHttpClient {
             this.logError(options, error, Date.now() - startTime);
             throw error;
         }
-    }
-
-    /**
-     * 按 HTTP 头大小写不敏感规则判断请求头是否已存在。
-     */
-    private hasRequestHeader(headers: HttpRequestOptions['headers'], headerName: string): boolean {
-        if (!headers) {
-            return false;
-        }
-        const lowerHeaderName = headerName.toLowerCase();
-        return Object.keys(headers).some(key => key.toLowerCase() === lowerHeaderName);
     }
 
     /**

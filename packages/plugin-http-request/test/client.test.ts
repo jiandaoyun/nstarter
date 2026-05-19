@@ -238,7 +238,7 @@ describe('NsHttpClient', () => {
             }
         });
 
-        it('应该在 URL 被 DNS 校验解析为 IP 时自动补充小写 host 头', async () => {
+        it('DNS 校验不应该自动补充 Host 头', async () => {
             const client = new NsHttpClient({
                 logging: { enabled: false },
                 security: {
@@ -259,7 +259,7 @@ describe('NsHttpClient', () => {
                 };
             });
 
-            // 模拟 SSRF guard 返回 DNS 校验后的安全 IP
+            // 即使 DNS 校验得到了安全 IP，也不能覆盖运行时按 URL 生成的 Host。
             sandbox.stub(security.SsrfGuard.prototype, 'validateAndGetSafeUrl').resolves({
                 safeUrl: 'https://example.com',
                 result: {
@@ -277,11 +277,10 @@ describe('NsHttpClient', () => {
             });
 
             expect(capturedOptions).to.exist;
-            expect(capturedOptions?.headers?.host).to.equal('example.com');
-            expect(capturedOptions?.headers?.Host).to.be.undefined;
+            expect(Object.keys(capturedOptions?.headers || {}).filter(key => key.toLowerCase() === 'host')).to.have.lengthOf(0);
         });
 
-        it('应该在调用方已传 Host 头时不重复追加 Host', async () => {
+        it('应该保留调用方已传 Host 头', async () => {
             const client = new NsHttpClient({
                 logging: { enabled: false },
                 security: {
