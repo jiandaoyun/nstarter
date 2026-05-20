@@ -19,6 +19,7 @@ describe('Config', () => {
             expect(config.security.enableIpValidation).to.be.false;
             expect(config.security.allowPrivateIp).to.be.false;
             expect(config.security.rejectUnauthorized).to.be.true;
+            expect(config.request.timeout).to.be.undefined;
         });
 
         it('应该将用户配置与默认配置合并', () => {
@@ -97,6 +98,13 @@ describe('Config', () => {
 
         it('应该拒绝负数超时', () => {
             const config = mergeConfig({ request: { timeout: -1 } as any });
+            expect(() => validateConfig(config)).to.throw(/timeout/i);
+        });
+
+        it('应该拒绝 0 超时', () => {
+            const config = mergeConfig({ request: { timeout: 0 } });
+
+            expect(config.request.timeout).to.equal(0);
             expect(() => validateConfig(config)).to.throw(/timeout/i);
         });
 

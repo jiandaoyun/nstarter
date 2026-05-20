@@ -143,7 +143,7 @@ const client = new NsHttpClient({
     enabled: true
   },
   request: {
-    timeout: 30000,
+    timeout: 30000, // 显式设置 30 秒；默认不配置表示不限制请求超时
     retries: 3
   }
 });
@@ -154,4 +154,3 @@ const client = new NsHttpClient({
 完整配置、安全、日志、代理、适配器、W3C Trace Context 等说明已统一放在使用文档站点，请查看：
 
 - [nstarter-http-request 插件文档](https://nstarter-docs.jdydevelop.com/docs/extension/plugins/http-request/)
-
