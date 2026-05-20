@@ -11,7 +11,7 @@ import { DEFAULT_DNS_CACHE_TTL, DEFAULT_DNS_CACHE_MAX_SIZE } from './dns.const';
  * DNS 缓存最大 TTL（毫秒）- 5 分钟
  * 避免过长的缓存时间导致内存积压
  */
-export const MAX_DNS_CACHE_TTL = 5 * 60 * 1000; // 300000ms (5 分钟) 
+export const MAX_DNS_CACHE_TTL = 5 * 60 * 1000; // 300000ms (5 分钟)
 
 /**
  * 默认安全配置
@@ -41,7 +41,7 @@ export const DEFAULT_LOGGING_CONFIG: LoggingConfig = {
  * 默认请求配置
  */
 export const DEFAULT_REQUEST_CONFIG: RequestConfig = {
-    timeout: 30000, // 30 秒
+    timeout: 0, // 默认不设置超时时间，与axios行为保持一致
     retries: 0,
     retryDelay: 1000, // 1 秒
     maxRedirects: 5,
