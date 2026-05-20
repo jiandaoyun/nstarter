@@ -33,7 +33,7 @@ export interface HttpRequestOptions {
     params?: Record<string, string | number | boolean>;
     /** 请求体 */
     body?: any;
-    /** 请求超时（毫秒，覆盖全局配置） */
+    /** 请求超时（毫秒，覆盖全局配置）；不配置表示不限制请求超时 */
     timeout?: number;
     /** 重试次数（覆盖全局配置） */
     retries?: number;
@@ -62,4 +62,3 @@ export interface HttpResponse<T = any> {
     /** 请求配置 */
     config: HttpRequestOptions;
 }
-

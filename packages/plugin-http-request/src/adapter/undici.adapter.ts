@@ -50,7 +50,7 @@ export class UndiciAdapter extends BaseHttpAdapter {
         const headers = this.prepareHeaders(options.headers);
         const body = this.prepareBody(options.body, headers);
         const timeoutState = this.createRequestTimeoutState(options);
-        const dispatcher = this.buildDispatcher(options, timeoutState.timeout);
+        const dispatcher = this.buildDispatcher(options);
         const undiciOptions = this.buildUndiciOptions(options, headers, body, dispatcher, timeoutState);
 
         try {
@@ -153,15 +153,15 @@ export class UndiciAdapter extends BaseHttpAdapter {
     /**
      * 构建 Dispatcher（代理或 TLS 配置）
      * @param options 请求选项
-     * @param timeout 请求总超时时间
      */
-    private buildDispatcher(options: HttpRequestOptions, timeout?: number): Dispatcher | undefined {
+    private buildDispatcher(options: HttpRequestOptions): Dispatcher | undefined {
         let dispatcher: Dispatcher | undefined;
+        const timeout = this.resolveUndiciTimeout(options);
 
         // 如果 rejectUnauthorized 为 false，需要创建 Agent 来设置 TLS 选项
         if (!this.securityConfig.rejectUnauthorized) {
             dispatcher = new Agent({
-                ...(this.isPositiveTimeout(timeout) ? { connectTimeout: timeout } : {}),
+                connectTimeout: timeout,
                 connect: {
                     rejectUnauthorized: false
                 }
@@ -198,7 +198,7 @@ export class UndiciAdapter extends BaseHttpAdapter {
 
         const agent = new ProxyAgent({
             uri: proxyUrl,
-            ...(this.isPositiveTimeout(timeout) ? { connectTimeout: timeout } : {}),
+            connectTimeout: timeout,
             connect: {
                 rejectUnauthorized: this.securityConfig.rejectUnauthorized
             }
@@ -222,7 +222,7 @@ export class UndiciAdapter extends BaseHttpAdapter {
     private createForwardProxyAgent(proxyUrl: string, timeout?: number): ProxyAgent {
         const agent = new ProxyAgent({
             uri: proxyUrl,
-            ...(this.isPositiveTimeout(timeout) ? { connectTimeout: timeout } : {}),
+            connectTimeout: timeout,
             connect: {
                 rejectUnauthorized: this.securityConfig.rejectUnauthorized
             }
@@ -246,7 +246,7 @@ export class UndiciAdapter extends BaseHttpAdapter {
         dispatcher?: Dispatcher,
         timeoutState?: RequestTimeoutState
     ): Parameters<typeof undici.request>[1] {
-        const timeout = this.resolveTimeout(options);
+        const timeout = this.resolveUndiciTimeout(options);
         return {
             method: options.method as Dispatcher.HttpMethod,
             headers,
@@ -267,6 +267,7 @@ export class UndiciAdapter extends BaseHttpAdapter {
         const timeout = this.resolveTimeout(options);
         if (!this.isPositiveTimeout(timeout)) {
             return {
+                timeout,
                 timedOut: false,
                 cleanup: () => {}
             };
@@ -293,8 +294,16 @@ export class UndiciAdapter extends BaseHttpAdapter {
     /**
      * 获取请求级超时时间。
      */
-    private resolveTimeout(options: HttpRequestOptions): number {
+    private resolveTimeout(options: HttpRequestOptions): number | undefined {
         return options.timeout ?? this.requestConfig.timeout;
+    }
+
+    /**
+     * 获取传给 undici 的阶段超时时间。0 用于内部禁用 undici 默认阶段超时。
+     */
+    private resolveUndiciTimeout(options: HttpRequestOptions): number {
+        const timeout = this.resolveTimeout(options);
+        return this.isPositiveTimeout(timeout) ? timeout : 0;
     }
 
     /**

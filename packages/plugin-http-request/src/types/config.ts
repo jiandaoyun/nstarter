@@ -68,8 +68,8 @@ export interface LoggingConfig {
  * 请求配置
  */
 export interface RequestConfig {
-    /** 超时时间（毫秒） */
-    timeout: number;
+    /** 超时时间（毫秒）；不配置表示不限制请求超时 */
+    timeout?: number;
     /** 重试次数 */
     retries: number;
     /** 重试延迟（毫秒） */
@@ -107,4 +107,3 @@ export interface PartialHttpClientConfig {
     logging?: Partial<LoggingConfig>;
     request?: Partial<RequestConfig>;
 }
-

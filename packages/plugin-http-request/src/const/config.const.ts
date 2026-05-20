@@ -41,7 +41,6 @@ export const DEFAULT_LOGGING_CONFIG: LoggingConfig = {
  * 默认请求配置
  */
 export const DEFAULT_REQUEST_CONFIG: RequestConfig = {
-    timeout: 0, // 默认不设置超时时间，与axios行为保持一致
     retries: 0,
     retryDelay: 1000, // 1 秒
     maxRedirects: 5,

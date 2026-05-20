@@ -63,7 +63,7 @@ const client = new NsHttpClient({
 
   // 请求配置
   request: {
-    timeout: 30000,                  // 请求超时（毫秒，默认 30 秒）
+    timeout: 30000,                  // 请求超时（毫秒）；默认不配置表示不限制请求超时
     retries: 3,                      // 重试次数（默认 0）
     retryDelay: 1000,                // 重试延迟（毫秒，默认 1 秒）
     maxRedirects: 5,                 // 最大重定向次数（默认 5）
@@ -98,7 +98,7 @@ const client = new NsHttpClient({
 
 ### 请求配置
 
-- `timeout`: 请求超时时间（毫秒）
+- `timeout`: 请求超时时间（毫秒），不配置表示不限制请求超时，`0` 会被拒绝
 - `retries`: 请求失败时的重试次数
 - `retryDelay`: 重试延迟时间（毫秒）
 - `maxRedirects`: 最大重定向次数
@@ -146,7 +146,7 @@ const client = new NsHttpClient({
 
 | 配置项 | 默认值 | 说明 |
 |--------|--------|------|
-| `timeout` | `30000` | 请求超时时间，默认 30 秒（30000 毫秒） |
+| `timeout` | 未配置 | 请求超时时间；默认不限制请求超时，`0` 会被拒绝 |
 | `retries` | `0` | 默认不重试 |
 | `retryDelay` | `1000` | 重试延迟时间，默认 1 秒（1000 毫秒） |
 | `maxRedirects` | `5` | 最大重定向次数，默认 5 次 |

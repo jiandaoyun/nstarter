@@ -63,6 +63,20 @@ const stopServer = async (server: Server): Promise<void> => {
     });
 };
 
+const getSymbolValue = (target: object, description: string): any => {
+    const symbol = Object.getOwnPropertySymbols(target)
+        .find((item) => item.description === description);
+    return symbol ? (target as any)[symbol] : undefined;
+};
+
+const getDispatcherOptions = (dispatcher: object): any => {
+    return getSymbolValue(dispatcher, 'options');
+};
+
+const getProxyDispatcherOptions = (dispatcher: object): any => {
+    return getDispatcherOptions(getSymbolValue(dispatcher, 'proxy agent'));
+};
+
 describe('UndiciAdapter', () => {
     let mockAgent: MockAgent;
     let originalDispatcher: any;
@@ -1186,6 +1200,20 @@ describe('UndiciAdapter', () => {
             expect(dispatcher).to.be.instanceOf(Agent);
         });
 
+        it('未配置 timeout 且 rejectUnauthorized=false 时应禁用 Agent 建连超时', () => {
+            const securityConfig: SecurityConfig = {
+                ...defaultSecurityConfig,
+                rejectUnauthorized: false
+            };
+            const config = { ...defaultRequestConfig } as any;
+            delete config.timeout;
+            const adapter = new UndiciAdapter(config, securityConfig);
+            const dispatcher = (adapter as any).buildDispatcher({ method: 'GET', url: 'https://httpbin.nstarter' });
+
+            expect(dispatcher).to.be.instanceOf(Agent);
+            expect(getDispatcherOptions(dispatcher).connectTimeout).to.equal(0);
+        });
+
         it('全局代理配置时应创建 ProxyAgent', () => {
             const config: RequestConfig = {
                 ...defaultRequestConfig,
@@ -1199,6 +1227,23 @@ describe('UndiciAdapter', () => {
             const dispatcher = (adapter as any).buildDispatcher({ method: 'GET', url: 'https://httpbin.nstarter' });
 
             expect(dispatcher).to.be.instanceOf(ProxyAgent);
+        });
+
+        it('未配置 timeout 且使用全局代理时应禁用 ProxyAgent 建连超时', () => {
+            const config = {
+                ...defaultRequestConfig,
+                proxy: {
+                    protocol: 'http',
+                    host: 'proxy.example.com',
+                    port: 8080
+                }
+            } as any;
+            delete config.timeout;
+            const adapter = new UndiciAdapter(config, defaultSecurityConfig);
+            const dispatcher = (adapter as any).buildDispatcher({ method: 'GET', url: 'https://httpbin.nstarter' });
+
+            expect(dispatcher).to.be.instanceOf(ProxyAgent);
+            expect(getProxyDispatcherOptions(dispatcher).connectTimeout).to.equal(0);
         });
 
         it('正向代理元数据应覆盖全局代理配置', () => {
@@ -1292,6 +1337,21 @@ describe('UndiciAdapter', () => {
                 dispatcher
             );
             expect((options as any).dispatcher).to.equal(dispatcher);
+        });
+
+        it('buildUndiciOptions 未配置 timeout 时应禁用 undici 阶段超时', () => {
+            const requestConfig = { ...defaultRequestConfig } as any;
+            delete requestConfig.timeout;
+            const adapter = new UndiciAdapter(requestConfig, defaultSecurityConfig);
+            const options = (adapter as any).buildUndiciOptions(
+                { method: 'GET', url: 'https://api.test' },
+                {},
+                undefined
+            );
+
+            expect((options as any).headersTimeout).to.equal(0);
+            expect((options as any).bodyTimeout).to.equal(0);
+            expect((options as any).signal).to.be.undefined;
         });
 
         it('handleUndiciError 无 code 时应使用 UNDICI_ERROR', () => {

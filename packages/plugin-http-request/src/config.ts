@@ -70,7 +70,7 @@ export function validateConfig(config: HttpClientConfig): void {
     }
 
     // 验证请求配置
-    if (config.request.timeout <= 0) {
+    if (config.request.timeout !== undefined && config.request.timeout <= 0) {
         throw new Error('Timeout must be positive.');
     }
 

@@ -81,7 +81,6 @@ export class AxiosAdapter extends BaseHttpAdapter {
             method: options.method.toLowerCase(),
             url,
             headers: options.headers || {},
-            timeout: options.timeout ?? this.requestConfig.timeout,
             maxRedirects: this.requestConfig.maxRedirects,
             maxContentLength: this.requestConfig.maxResponseBodySize,
             maxBodyLength: this.requestConfig.maxRequestBodySize,
@@ -89,6 +88,10 @@ export class AxiosAdapter extends BaseHttpAdapter {
                 rejectUnauthorized: this.securityConfig.rejectUnauthorized
             })
         };
+        const timeout = options.timeout ?? this.requestConfig.timeout;
+        if (timeout !== undefined) {
+            axiosConfig.timeout = timeout;
+        }
 
         // 设置请求体
         if (options.body !== undefined) {

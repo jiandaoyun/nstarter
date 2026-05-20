@@ -957,6 +957,18 @@ describe('AxiosAdapter', () => {
             expect(config.responseType).to.be.undefined;
         });
 
+        it('buildAxiosConfig 未配置 timeout 时不应传递超时配置', () => {
+            const requestConfig = { ...defaultRequestConfig } as any;
+            delete requestConfig.timeout;
+            const adapter = new AxiosAdapter(requestConfig, defaultSecurityConfig);
+            const config = (adapter as any).buildAxiosConfig({
+                method: 'GET',
+                url: 'https://example.com'
+            } satisfies HttpRequestOptions, 'https://example.com');
+
+            expect(config).not.to.have.property('timeout');
+        });
+
         it('handleAxiosError 非 axios 错误应返回 UNKNOWN_ERROR（无 message）', () => {
             const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
             const error: any = {};
