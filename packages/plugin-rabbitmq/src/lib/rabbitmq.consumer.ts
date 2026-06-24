@@ -207,6 +207,7 @@ export class RabbitMqConsumer<T, C extends BaseContext = BaseContext> extends Ev
                     }
                     const retryTimes = triedTimes + 1;
                     headers[CustomProps.retryTimes] = retryTimes;
+                    headers[CustomProps.republishTime] = Date.now();
                     this.emit(ConsumerEvents.retry, err, message, retryTimes);
                     // 注入上下文
                     const context = ContextProvider.getContext<C>();

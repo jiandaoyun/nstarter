@@ -55,6 +55,7 @@ export enum RabbitProps {
 export enum CustomProps {
     publishTime = 'x-publish-time',                   // 消息生产时间戳
     retryTimes = 'x-retry-times',                     // 消费重试次数
+    republishTime = 'x-republish-time',               // 消息上次重生产时间
 }
 
 /**
