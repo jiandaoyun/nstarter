@@ -16,7 +16,12 @@ import type {
 import { SecurityError } from '../src';
 import * as adapters from '../src/adapter';
 import * as security from '../src/security';
-import { PassThrough } from 'stream';
+import { PassThrough, Readable } from 'stream';
+import {
+    createServer,
+    type Server
+} from 'node:http';
+import type { AddressInfo } from 'node:net';
 
 describe('NsHttpClient', () => {
     let sandbox: sinon.SinonSandbox;
@@ -1709,6 +1714,82 @@ describe('NsHttpClient', () => {
             }
         });
 
+        it('跟跳应该把剩余超时传给下一跳', async () => {
+            let now = 1_000;
+            sandbox.stub(Date, 'now').callsFake(() => now);
+            const calls: HttpRequestOptions[] = [];
+            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+                calls.push(options);
+                if (calls.length === 1) {
+                    now += 200;
+                    return redirectResponse(302, 'https://example.com/next');
+                }
+                return okResponse();
+            });
+            const client = new NsHttpClient({ logging: { enabled: false } });
+
+            await client.request({
+                method: 'GET',
+                url: 'https://example.com/start',
+                timeout: 300
+            });
+
+            expect(calls).to.have.length(2);
+            expect(calls[1].timeout).to.equal(100);
+        });
+
+        it('配置里的超时也应该在跟跳时扣减', async () => {
+            let now = 1_000;
+            sandbox.stub(Date, 'now').callsFake(() => now);
+            const calls: HttpRequestOptions[] = [];
+            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+                calls.push(options);
+                if (calls.length === 1) {
+                    now += 80;
+                    return redirectResponse(302, 'https://example.com/next');
+                }
+                return okResponse();
+            });
+            const client = new NsHttpClient({
+                logging: { enabled: false },
+                request: { timeout: 300 }
+            });
+
+            await client.request({
+                method: 'GET',
+                url: 'https://example.com/start'
+            });
+
+            expect(calls[1].timeout).to.equal(220);
+        });
+
+        it('剩余超时用尽时应该停止跟跳', async () => {
+            let now = 1_000;
+            sandbox.stub(Date, 'now').callsFake(() => now);
+            const calls: HttpRequestOptions[] = [];
+            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+                calls.push(options);
+                now += 300;
+                return redirectResponse(302, 'https://example.com/next');
+            });
+            const client = new NsHttpClient({ logging: { enabled: false } });
+
+            try {
+                await client.request({
+                    method: 'GET',
+                    url: 'https://example.com/start',
+                    timeout: 300
+                });
+                expect.fail('应该抛出超时');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(HttpError);
+                expect(error.code).to.equal('ECONNABORTED');
+                expect(error.message).to.equal('timeout of 300ms exceeded');
+                expect(error.request?.url).to.equal('https://example.com/next');
+                expect(calls).to.have.length(1);
+            }
+        });
+
         it('没有 Location 时应该返回 3xx', async () => {
             const calls = stubResponses([
                 redirectResponse(302)
@@ -1724,12 +1805,44 @@ describe('NsHttpClient', () => {
             expect(calls).to.have.length(1);
         });
 
-        it('跨源跟跳应该去掉敏感头', async () => {
+        it('axios 跨源 302 应该把 POST 改成 GET 并去掉内容', async () => {
             const calls = stubResponses([
                 redirectResponse(302, 'https://other.example/next'),
                 okResponse()
             ]);
             const client = new NsHttpClient({ logging: { enabled: false } });
+
+            await client.request({
+                method: 'POST',
+                url: 'https://example.com/start',
+                headers: {
+                    Host: 'example.com',
+                    Authorization: 'Bearer secret',
+                    Cookie: 'a=b',
+                    'Proxy-Authorization': 'Basic eA==',
+                    'Content-Type': 'application/json'
+                },
+                body: '{"a":1}'
+            });
+
+            expect(headerValue(calls[1].headers, 'host')).to.equal(undefined);
+            expect(headerValue(calls[1].headers, 'authorization')).to.equal(undefined);
+            expect(headerValue(calls[1].headers, 'cookie')).to.equal(undefined);
+            expect(headerValue(calls[1].headers, 'proxy-authorization')).to.equal(undefined);
+            expect(headerValue(calls[1].headers, 'content-type')).to.equal(undefined);
+            expect(calls[1].method).to.equal('GET');
+            expect(calls[1].body).to.equal(undefined);
+        });
+
+        it('undici 跨源 302 应该保留 POST 和 body，并去掉敏感头', async () => {
+            const calls = stubResponses([
+                redirectResponse(302, 'https://other.example/next'),
+                okResponse()
+            ], EClientAdapter.undici);
+            const client = new NsHttpClient({
+                adapter: EClientAdapter.undici,
+                logging: { enabled: false }
+            });
 
             await client.request({
                 method: 'POST',
@@ -1848,5 +1961,139 @@ describe('NsHttpClient', () => {
             expect(calls[1].meta?.__forwardProxy).to.equal(undefined);
             expect(calls[1].meta?.scene).to.equal('redirect');
         });
+    });
+});
+
+describe('重定向请求体', () => {
+    const listen = async (status = 307): Promise<{
+        server: Server,
+        url: string,
+        finalBodies: string[],
+        finalMethods: string[]
+    }> => {
+        const finalBodies: string[] = [];
+        const finalMethods: string[] = [];
+        const server = createServer((req, res) => {
+            const chunks: Buffer[] = [];
+            req.on('data', (chunk: Buffer) => {
+                chunks.push(chunk);
+            });
+            req.on('end', () => {
+                const body = Buffer.concat(chunks).toString();
+                if (req.url === '/upload') {
+                    res.writeHead(status, { location: '/final' });
+                    res.end();
+                    return;
+                }
+                finalBodies.push(body);
+                finalMethods.push(req.method ?? '');
+                res.writeHead(200, { 'content-type': 'text/plain' });
+                res.end('ok');
+            });
+        });
+        await new Promise<void>((resolve) => {
+            server.listen(0, '127.0.0.1', resolve);
+        });
+        const { port } = server.address() as AddressInfo;
+        return {
+            server,
+            url: `http://127.0.0.1:${ port }/upload`,
+            finalBodies,
+            finalMethods
+        };
+    };
+
+    const close = (server: Server): Promise<void> => {
+        return new Promise((resolve) => {
+            server.close(() => resolve());
+        });
+    };
+
+    for (const adapter of [EClientAdapter.axios, EClientAdapter.undici]) {
+        it(`${ adapter } 流式上传遇到 307 时应该拒绝跟跳`, async () => {
+            const running = await listen();
+            const client = new NsHttpClient({
+                adapter,
+                logging: { enabled: false }
+            });
+
+            try {
+                await client.request({
+                    method: 'PUT',
+                    url: running.url,
+                    body: Readable.from(['upload-content'])
+                });
+                expect.fail('应该拒绝不可重放的请求体');
+            } catch (error: any) {
+                expect(error.message).to.equal('Request body is not replayable');
+                expect(running.finalBodies).to.deep.equal([]);
+            } finally {
+                await close(running.server);
+            }
+        });
+
+        it(`${ adapter } 可重放的请求体应该原样发到下一跳`, async () => {
+            const running = await listen();
+            const client = new NsHttpClient({
+                adapter,
+                logging: { enabled: false }
+            });
+
+            try {
+                const response = await client.request({
+                    method: 'PUT',
+                    url: running.url,
+                    body: 'upload-content'
+                });
+                expect(response.status).to.equal(200);
+                expect(running.finalBodies).to.deep.equal(['upload-content']);
+            } finally {
+                await close(running.server);
+            }
+        });
+    }
+
+    it('axios 的 POST 302 应该改成 GET 且不带请求体', async () => {
+        const running = await listen(302);
+        const client = new NsHttpClient({
+            adapter: EClientAdapter.axios,
+            logging: { enabled: false }
+        });
+
+        try {
+            const response = await client.request({
+                method: 'POST',
+                url: running.url,
+                headers: { 'Content-Type': 'text/plain' },
+                body: 'write-once'
+            });
+            expect(response.status).to.equal(200);
+            expect(running.finalMethods).to.deep.equal(['GET']);
+            expect(running.finalBodies).to.deep.equal(['']);
+        } finally {
+            await close(running.server);
+        }
+    });
+
+    it('undici 的 POST 302 应该保留方法和请求体', async () => {
+        const running = await listen(302);
+        const client = new NsHttpClient({
+            adapter: EClientAdapter.undici,
+            logging: { enabled: false }
+        });
+
+        try {
+            const response = await client.request({
+                method: 'POST',
+                url: running.url,
+                headers: { 'Content-Type': 'text/plain' },
+                body: 'write-once'
+            });
+            expect(response.status).to.equal(200);
+            expect(running.finalMethods).to.deep.equal(['POST']);
+            expect(running.finalBodies).to.deep.equal(['write-once']);
+        } finally {
+            await close(running.server);
+        }
     });
 });

@@ -274,8 +274,14 @@ export class NsHttpClient implements IHttpClient {
                 if (remainedRedirects == undefined || remainedRedirects <= 0) {
                     throw new Error('max redirects');
                 }
-                const redirectOptions = RedirectUtils.buildRedirectOptions(safeOptions, response);
+                const redirectOptions = RedirectUtils.buildRedirectOptions(
+                    safeOptions,
+                    response,
+                    this.adapter.name,
+                    this.config.request.timeout
+                );
                 if (redirectOptions) {
+                    RedirectUtils.consumeRedirectTimeout(redirectOptions, startTime);
                     // 下一跳前，把中间响应的流先丢掉，以免占用连接
                     await this.discardResponseStream(response);
                     return await this.safeRequest<T>(redirectOptions, --remainedRedirects);
