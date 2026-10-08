@@ -1597,4 +1597,256 @@ describe('NsHttpClient', () => {
             expect(options.meta.__forwardProxy.isHttps).to.be.true;
         });
     });
+
+    describe('重定向', () => {
+        const redirectResponse = (status: number, location?: string): HttpResponse => {
+            return {
+                status,
+                statusText: 'Redirect',
+                headers: location ? { location } : {},
+                data: '',
+                config: { method: 'GET', url: '' }
+            };
+        };
+
+        const okResponse = (): HttpResponse => {
+            return {
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                data: { ok: true },
+                config: { method: 'GET', url: '' }
+            };
+        };
+
+        const headerValue = (
+            headers: HttpRequestOptions['headers'],
+            name: string
+        ): string | number | undefined => {
+            if (!headers) {
+                return undefined;
+            }
+            const key = Object.keys(headers).find(item => item.toLowerCase() === name);
+            return key ? headers[key] : undefined;
+        };
+
+        const stubResponses = (responses: HttpResponse[], adapter = EClientAdapter.axios): HttpRequestOptions[] => {
+            const calls: HttpRequestOptions[] = [];
+            const prototype = adapter === EClientAdapter.undici
+                ? adapters.UndiciAdapter.prototype
+                : adapters.AxiosAdapter.prototype;
+            sandbox.stub(prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+                calls.push({
+                    ...options,
+                    headers: options.headers ? { ...options.headers } : undefined,
+                    meta: options.meta ? { ...options.meta } : undefined
+                });
+                const response = responses[calls.length - 1];
+                if (!response) {
+                    throw new Error(`unexpected request ${ options.url }`);
+                }
+                return response;
+            });
+            return calls;
+        };
+
+        it('304 应该原样返回，不跟跳', async () => {
+            const calls = stubResponses([
+                redirectResponse(304)
+            ]);
+            const client = new NsHttpClient({ logging: { enabled: false } });
+
+            const response = await client.request({
+                method: 'GET',
+                url: 'https://example.com/cached'
+            });
+
+            expect(response.status).to.equal(304);
+            expect(calls).to.have.length(1);
+        });
+
+        it('应该跟到最终响应，并解析相对 Location', async () => {
+            const calls = stubResponses([
+                redirectResponse(302, '/next'),
+                okResponse()
+            ]);
+            const client = new NsHttpClient({ logging: { enabled: false } });
+
+            const response = await client.request({
+                method: 'GET',
+                url: 'https://example.com/start',
+                params: { q: '1' }
+            });
+
+            expect(response.status).to.equal(200);
+            expect(response.data).to.deep.equal({ ok: true });
+            expect(calls).to.have.length(2);
+            expect(calls[1].url).to.equal('https://example.com/next');
+            expect(calls[1].params).to.equal(undefined);
+        });
+
+        it('次数用尽时应该抛出 max redirects', async () => {
+            const calls = stubResponses([
+                redirectResponse(302, 'https://example.com/hop-1'),
+                redirectResponse(302, 'https://example.com/hop-2')
+            ]);
+            const client = new NsHttpClient({
+                logging: { enabled: false },
+                request: { maxRedirects: 1 }
+            });
+
+            try {
+                await client.request({
+                    method: 'GET',
+                    url: 'https://example.com/start'
+                });
+                expect.fail('应该抛出 max redirects');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(Error);
+                expect(error.message).to.equal('max redirects');
+                expect(calls).to.have.length(2);
+                expect(calls[1].url).to.equal('https://example.com/hop-1');
+            }
+        });
+
+        it('没有 Location 时应该返回 3xx', async () => {
+            const calls = stubResponses([
+                redirectResponse(302)
+            ]);
+            const client = new NsHttpClient({ logging: { enabled: false } });
+
+            const response = await client.request({
+                method: 'GET',
+                url: 'https://example.com/start'
+            });
+
+            expect(response.status).to.equal(302);
+            expect(calls).to.have.length(1);
+        });
+
+        it('跨源跟跳应该去掉敏感头', async () => {
+            const calls = stubResponses([
+                redirectResponse(302, 'https://other.example/next'),
+                okResponse()
+            ]);
+            const client = new NsHttpClient({ logging: { enabled: false } });
+
+            await client.request({
+                method: 'POST',
+                url: 'https://example.com/start',
+                headers: {
+                    Host: 'example.com',
+                    Authorization: 'Bearer secret',
+                    Cookie: 'a=b',
+                    'Proxy-Authorization': 'Basic eA==',
+                    'Content-Type': 'application/json'
+                },
+                body: '{"a":1}'
+            });
+
+            expect(headerValue(calls[1].headers, 'host')).to.equal(undefined);
+            expect(headerValue(calls[1].headers, 'authorization')).to.equal(undefined);
+            expect(headerValue(calls[1].headers, 'cookie')).to.equal(undefined);
+            expect(headerValue(calls[1].headers, 'proxy-authorization')).to.equal(undefined);
+            expect(headerValue(calls[1].headers, 'content-type')).to.equal('application/json');
+            expect(calls[1].method).to.equal('POST');
+            expect(calls[1].body).to.equal('{"a":1}');
+        });
+
+        it('同源 302 应该保留 authorization', async () => {
+            const calls = stubResponses([
+                redirectResponse(302, 'https://example.com/next'),
+                okResponse()
+            ]);
+            const client = new NsHttpClient({ logging: { enabled: false } });
+
+            await client.request({
+                method: 'GET',
+                url: 'https://example.com/start',
+                headers: {
+                    Host: 'example.com',
+                    Authorization: 'Bearer secret'
+                }
+            });
+
+            expect(headerValue(calls[1].headers, 'host')).to.equal(undefined);
+            expect(headerValue(calls[1].headers, 'authorization')).to.equal('Bearer secret');
+        });
+
+        it('303 应该改成 GET 并去掉 content 头和 body', async () => {
+            const calls = stubResponses([
+                redirectResponse(303, 'https://example.com/done'),
+                okResponse()
+            ]);
+            const client = new NsHttpClient({ logging: { enabled: false } });
+
+            await client.request({
+                method: 'POST',
+                url: 'https://example.com/start',
+                headers: {
+                    Authorization: 'Bearer secret',
+                    'Content-Type': 'application/json',
+                    'Content-Length': '7'
+                },
+                body: '{"a":1}'
+            });
+
+            expect(calls[1].method).to.equal('GET');
+            expect(calls[1].body).to.equal(undefined);
+            expect(headerValue(calls[1].headers, 'content-type')).to.equal(undefined);
+            expect(headerValue(calls[1].headers, 'content-length')).to.equal(undefined);
+            expect(headerValue(calls[1].headers, 'authorization')).to.equal('Bearer secret');
+        });
+
+        it('下一跳的私网地址应该被拒绝', async () => {
+            const calls = stubResponses([
+                redirectResponse(302, 'http://127.0.0.1/secret')
+            ]);
+            const client = new NsHttpClient({
+                logging: { enabled: false },
+                security: {
+                    enableIpValidation: true,
+                    enableDnsValidation: false,
+                    allowPrivateIp: false
+                }
+            });
+
+            try {
+                await client.request({
+                    method: 'GET',
+                    url: 'https://example.com/start'
+                });
+                expect.fail('应该抛出 SecurityError');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(SecurityError);
+                expect(error.code).to.equal('SSRF_VALIDATION_FAILED');
+                expect(error.url).to.equal('http://127.0.0.1/secret');
+                expect(calls).to.have.length(1);
+            }
+        });
+
+        it('下一跳应该按新地址重新决定是否走代理', async () => {
+            const calls = stubResponses([
+                redirectResponse(302, 'https://internal.local/next'),
+                okResponse()
+            ]);
+            const client = new NsHttpClient({ logging: { enabled: false } });
+            client.withForwardProxy({
+                enabled: true,
+                http_proxy: 'http://proxy.example.com:8080',
+                https_proxy: 'https://proxy.example.com:8443',
+                no_proxy: ['internal.local']
+            });
+
+            await client.request({
+                method: 'GET',
+                url: 'https://example.com/start',
+                meta: { scene: 'redirect' }
+            });
+
+            expect(calls[0].meta?.__forwardProxy.proxyUrl).to.equal('https://proxy.example.com:8443');
+            expect(calls[1].meta?.__forwardProxy).to.equal(undefined);
+            expect(calls[1].meta?.scene).to.equal('redirect');
+        });
+    });
 });

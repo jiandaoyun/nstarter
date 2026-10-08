@@ -17,6 +17,7 @@ import axios from 'axios';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import * as https from 'https';
 import { EClientAdapter } from '../const';
+import { RedirectUtils } from '../utils';
 
 
 /**
@@ -82,6 +83,9 @@ export class AxiosAdapter extends BaseHttpAdapter {
             url,
             headers: options.headers || {},
             maxRedirects: this.requestConfig.maxRedirects,
+            validateStatus: (status: number) => {
+                return (status >= 200 && status < 300) || status === 304 || RedirectUtils.isRedirectStatus(status);
+            },
             maxContentLength: this.requestConfig.maxResponseBodySize,
             maxBodyLength: this.requestConfig.maxRequestBodySize,
             httpsAgent: new https.Agent({

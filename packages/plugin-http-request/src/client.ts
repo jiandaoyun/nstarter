@@ -32,6 +32,7 @@ import { EClientAdapter } from './const';
 import { HttpError } from './types';
 import {
     DomainUtils,
+    RedirectUtils,
     TraceContextUtils
 } from './utils';
 import {
@@ -189,84 +190,106 @@ export class NsHttpClient implements IHttpClient {
         const startTime = Date.now();
 
         try {
-            const forwardProxyDecision = this.resolveForwardProxyDecision(options.url);
-
-            // 安全验证
-            const { safeUrl, result: ssrfResult } = await this.ssrfGuard.validateAndGetSafeUrl(
-                options.url,
-                {
-                    skipDnsValidation: forwardProxyDecision.shouldProxy,
-                    skipDnsValidationReason: forwardProxyDecision.shouldProxy ? 'forward_proxy' : undefined
-                }
-            );
-
-            this.logger.debug('URL validation passed', {
-                originalUrl: options.url,
-                safeUrl,
-                resolvedIps: ssrfResult.resolvedIps,
-                dnsValidationSkipped: ssrfResult.dnsValidationSkipped,
-                dnsValidationSkipReason: ssrfResult.dnsValidationSkipReason,
-                scenario: options.scenario
-            });
-
-            if (ssrfResult.dnsValidationSkipped && forwardProxyDecision.shouldProxy) {
-                this.logger.debug('Skipped target DNS validation because request uses forward proxy', {
-                    hostname: forwardProxyDecision.hostname,
-                    proxyUrl: forwardProxyDecision.proxyUrl
-                });
-            }
-
-            // 使用安全的 URL 发起请求
-            const safeOptions: HttpRequestOptions = {
-                ...options,
-                url: safeUrl
-            };
-
-            // 处理 W3C Trace Context traceparent 头
-            if (options.traceparent) {
-                // 验证 traceparent 格式
-                if (!TraceContextUtils.isValidTraceParent(options.traceparent)) {
-                    this.logger.warn('Invalid traceparent format, ignoring', {
-                        traceparent: options.traceparent
-                    });
-                } else {
-                    safeOptions.headers = {
-                        ...safeOptions.headers,
-                        traceparent: options.traceparent
-                    };
-
-                    this.logger.debug('Traceparent header added', {
-                        traceparent: options.traceparent,
-                        sampled: TraceContextUtils.isSampled(options.traceparent)
-                    });
-                }
-            }
-
-            // 应用正向代理配置
-            if (this.forwardProxy) {
-                this.applyForwardProxy(safeOptions, forwardProxyDecision);
-            }
-
-            // 发起请求
-            const response = await this.adapter.request<T>(safeOptions);
-
-            // 首次响应时间（TTFB）
-            const ttfb = Date.now() - startTime;
-
-            // 如果是流式响应，包装流对象以追踪完整生命周期
-            if (options.responseType === 'stream' && this.isStreamResponse(response.data)) {
-                return this.wrapStreamResponse(safeOptions, response, startTime, ttfb);
-            }
-
-            // 记录非流式响应日志
-            this.logResponse(safeOptions, response, ttfb);
-
-            return response;
+            return await this.safeRequest<T>(options, this.config.request.maxRedirects);
         } catch (error) {
             // 记录错误日志
             this.logError(options, error, Date.now() - startTime);
             throw error;
         }
+    }
+
+    /**
+     * 
+     * @param options 请求选项
+     * @param remainedRedirects 剩余可重定向次数
+     * @returns 响应结果
+     */
+    private async safeRequest<T>(options: HttpRequestOptions, remainedRedirects: number): Promise<HttpResponse<T>> {
+        const startTime = Date.now();
+        const forwardProxyDecision = this.resolveForwardProxyDecision(options.url);
+
+        // 安全验证
+        const { safeUrl, result: ssrfResult } = await this.ssrfGuard.validateAndGetSafeUrl(
+            options.url,
+            {
+                skipDnsValidation: forwardProxyDecision.shouldProxy,
+                skipDnsValidationReason: forwardProxyDecision.shouldProxy ? 'forward_proxy' : undefined
+            }
+        );
+
+        this.logger.debug('URL validation passed', {
+            originalUrl: options.url,
+            safeUrl,
+            resolvedIps: ssrfResult.resolvedIps,
+            dnsValidationSkipped: ssrfResult.dnsValidationSkipped,
+            dnsValidationSkipReason: ssrfResult.dnsValidationSkipReason,
+            scenario: options.scenario
+        });
+
+        if (ssrfResult.dnsValidationSkipped && forwardProxyDecision.shouldProxy) {
+            this.logger.debug('Skipped target DNS validation because request uses forward proxy', {
+                hostname: forwardProxyDecision.hostname,
+                proxyUrl: forwardProxyDecision.proxyUrl
+            });
+        }
+
+        // 使用安全的 URL 发起请求
+        const safeOptions: HttpRequestOptions = {
+            ...options,
+            url: safeUrl
+        };
+
+        // 处理 W3C Trace Context traceparent 头
+        if (options.traceparent) {
+            // 验证 traceparent 格式
+            if (!TraceContextUtils.isValidTraceParent(options.traceparent)) {
+                this.logger.warn('Invalid traceparent format, ignoring', {
+                    traceparent: options.traceparent
+                });
+            } else {
+                safeOptions.headers = {
+                    ...safeOptions.headers,
+                    traceparent: options.traceparent
+                };
+
+                this.logger.debug('Traceparent header added', {
+                    traceparent: options.traceparent,
+                    sampled: TraceContextUtils.isSampled(options.traceparent)
+                });
+            }
+        }
+
+        // 应用正向代理配置
+        if (this.forwardProxy) {
+            this.applyForwardProxy(safeOptions, forwardProxyDecision);
+        }
+
+        // 发起请求
+        const response = await this.adapter.request<T>(safeOptions);
+
+        // 需要重定向时，继续跟跳
+        if (RedirectUtils.isRedirectStatus(response.status)) {
+            if (remainedRedirects == undefined || remainedRedirects <= 0) {
+                throw new Error('max redirects');
+            }
+            const redirectOptions = RedirectUtils.buildRedirectOptions(safeOptions, response);
+            if (redirectOptions) {
+                return await this.safeRequest<T>(redirectOptions, --remainedRedirects);
+            }
+        }
+
+        // 首次响应时间（TTFB）
+        const ttfb = Date.now() - startTime;
+
+        // 如果是流式响应，包装流对象以追踪完整生命周期
+        if (options.responseType === 'stream' && this.isStreamResponse(response.data)) {
+            return this.wrapStreamResponse(safeOptions, response, startTime, ttfb);
+        }
+
+        // 记录非流式响应日志
+        this.logResponse(safeOptions, response, ttfb);
+
+        return response;
     }
 
     /**

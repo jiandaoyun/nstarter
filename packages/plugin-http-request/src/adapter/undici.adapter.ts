@@ -16,6 +16,7 @@ import undici, {
 } from 'undici';
 import { STATUS_CODES } from 'http';
 import { EClientAdapter } from '../const';
+import { RedirectUtils } from '../utils';
 
 interface RequestTimeoutState {
     signal?: AbortSignal;
@@ -338,10 +339,14 @@ export class UndiciAdapter extends BaseHttpAdapter {
     }
 
     /**
-     * 按 axios 默认行为处理非 2xx 状态码。
+     * 2xx 和 304 作为成功结果返回。undici 未跟跳的 3xx 交回调用方。
      */
     private ensureSuccessStatus(response: HttpResponse): void {
-        if (response.status >= 200 && response.status < 300) {
+        if (
+            (response.status >= 200 && response.status < 300)
+            || response.status === 304
+            || RedirectUtils.isRedirectStatus(response.status)
+        ) {
             return;
         }
 

@@ -506,25 +506,38 @@ describe('AxiosAdapter', () => {
     });
 
     describe('重定向处理', () => {
-        it('应该正确处理重定向', async () => {
-            // 模拟重定向
+        it('应该把 3xx 交回调用方', async () => {
             nock('https://httpbin.nstarter')
                 .get('/redirect/1')
                 .reply(302, undefined, {
                     'Location': 'https://httpbin.nstarter/get'
-                })
-                .get('/get')
-                .reply(200, {
-                    url: 'https://httpbin.nstarter/get'
                 });
 
-            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                maxRedirects: 0
+            }, defaultSecurityConfig);
             const response = await adapter.request({
                 method: 'GET',
                 url: 'https://httpbin.nstarter/redirect/1'
             });
 
-            expect(response.status).to.equal(200);
+            expect(response.status).to.equal(302);
+            expect(response.headers.location).to.equal('https://httpbin.nstarter/get');
+        });
+
+        it('应该把 304 交回调用方', async () => {
+            nock('https://httpbin.nstarter')
+                .get('/cached')
+                .reply(304);
+
+            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const response = await adapter.request({
+                method: 'GET',
+                url: 'https://httpbin.nstarter/cached'
+            });
+
+            expect(response.status).to.equal(304);
         });
     });
 

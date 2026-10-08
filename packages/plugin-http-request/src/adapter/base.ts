@@ -15,6 +15,8 @@ import type { EClientAdapter } from '../const';
 
 /**
  * HTTP 适配器抽象基类
+ * 
+ * g-7114106599：不允许直接跟跳3XX，防止SSRF。调用方需要自行处理 3XX 响应。
  */
 export abstract class BaseHttpAdapter implements IHttpAdapter {
     protected requestConfig: RequestConfig;
@@ -22,7 +24,7 @@ export abstract class BaseHttpAdapter implements IHttpAdapter {
     protected logger?: ILogger;
 
     constructor(requestConfig: RequestConfig, securityConfig: SecurityConfig, logger?: ILogger) {
-        this.requestConfig = requestConfig;
+        this.requestConfig = { ...requestConfig, maxRedirects: 0 };
         this.securityConfig = securityConfig;
         this.logger = logger;
     }
