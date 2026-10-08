@@ -40,6 +40,7 @@ import {
     pipeline,
     Readable
 } from 'node:stream';
+import { finished } from 'node:stream/promises';
 import { MetricsTransform } from './stream';
 
 type ForwardProxyDecision = {
@@ -269,12 +270,19 @@ export class NsHttpClient implements IHttpClient {
 
         // 需要重定向时，继续跟跳
         if (RedirectUtils.isRedirectStatus(response.status)) {
-            if (remainedRedirects == undefined || remainedRedirects <= 0) {
-                throw new Error('max redirects');
-            }
-            const redirectOptions = RedirectUtils.buildRedirectOptions(safeOptions, response);
-            if (redirectOptions) {
-                return await this.safeRequest<T>(redirectOptions, --remainedRedirects);
+            try {
+                if (remainedRedirects == undefined || remainedRedirects <= 0) {
+                    throw new Error('max redirects');
+                }
+                const redirectOptions = RedirectUtils.buildRedirectOptions(safeOptions, response);
+                if (redirectOptions) {
+                    // 下一跳前，把中间响应的流先丢掉，以免占用连接
+                    await this.discardResponseStream(response);
+                    return await this.safeRequest<T>(redirectOptions, --remainedRedirects);
+                }
+            } catch (error) {
+                await this.discardResponseStream(response);
+                throw error;
             }
         }
 
@@ -375,6 +383,19 @@ export class NsHttpClient implements IHttpClient {
             retryCount,
             streamMetrics
         });
+    }
+
+    /**
+     * 销毁不再交给调用方的响应流
+     */
+    private async discardResponseStream(response: HttpResponse): Promise<void> {
+        const data = response.data;
+        if (!(data instanceof Readable) || data.destroyed) {
+            return;
+        }
+        const done = finished(data);
+        data.destroy();
+        await done.catch(() => undefined);
     }
 
     /**
