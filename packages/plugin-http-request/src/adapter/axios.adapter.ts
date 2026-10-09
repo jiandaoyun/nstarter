@@ -91,6 +91,7 @@ export class AxiosAdapter extends BaseHttpAdapter {
      * 构建 Axios 配置
      * @param options 请求选项
      * @param url 完整 URL
+     * @param signal 中止信号
      */
     private buildAxiosConfig(
         options: HttpRequestOptions,
