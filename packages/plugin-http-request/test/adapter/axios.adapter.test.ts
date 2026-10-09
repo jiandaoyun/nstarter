@@ -12,6 +12,11 @@ import type {
     HttpRequestOptions
 } from '../../src';
 import { HttpsProxyAgent } from 'https-proxy-agent';
+import {
+    createServer
+} from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { Readable } from 'node:stream';
 
 describe('AxiosAdapter', () => {
     const defaultRequestConfig: RequestConfig = {
@@ -383,6 +388,56 @@ describe('AxiosAdapter', () => {
                 expect(error.message).to.match(/timeout|aborted/i);
             }
         });
+
+        it('持续上传时应该按总时间超时', async () => {
+            const server = createServer((req, res) => {
+                req.on('data', () => undefined);
+                req.on('end', () => {
+                    res.writeHead(200);
+                    res.end('ok');
+                });
+            });
+            await new Promise<void>((resolve) => {
+                server.listen(0, '127.0.0.1', resolve);
+            });
+            const { port } = server.address() as AddressInfo;
+            const body = new Readable({ read() { /* 由定时器推送 */ } });
+            let sent = 0;
+            const feed = setInterval(() => {
+                sent += 1;
+                if (sent <= 6) {
+                    body.push(`chunk-${ sent }`);
+                    return;
+                }
+                clearInterval(feed);
+                body.push(null);
+            }, 100);
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                timeout: undefined
+            }, defaultSecurityConfig);
+            const started = Date.now();
+
+            try {
+                await adapter.request({
+                    method: 'PUT',
+                    url: `http://127.0.0.1:${ port }/upload`,
+                    body,
+                    timeout: 250
+                });
+                expect.fail('应该在总超时时中止持续上传');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(HttpError);
+                expect(error.code).to.equal('ECONNABORTED');
+                expect(Date.now() - started).to.be.lessThan(500);
+            } finally {
+                clearInterval(feed);
+                body.destroy();
+                await new Promise<void>((resolve) => {
+                    server.close(() => resolve());
+                });
+            }
+        });
     });
 
     describe('重试机制', () => {
@@ -506,25 +561,38 @@ describe('AxiosAdapter', () => {
     });
 
     describe('重定向处理', () => {
-        it('应该正确处理重定向', async () => {
-            // 模拟重定向
+        it('应该把 3xx 交回调用方', async () => {
             nock('https://httpbin.nstarter')
                 .get('/redirect/1')
                 .reply(302, undefined, {
                     'Location': 'https://httpbin.nstarter/get'
-                })
-                .get('/get')
-                .reply(200, {
-                    url: 'https://httpbin.nstarter/get'
                 });
 
-            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                maxRedirects: 0
+            }, defaultSecurityConfig);
             const response = await adapter.request({
                 method: 'GET',
                 url: 'https://httpbin.nstarter/redirect/1'
             });
 
-            expect(response.status).to.equal(200);
+            expect(response.status).to.equal(302);
+            expect(response.headers.location).to.equal('https://httpbin.nstarter/get');
+        });
+
+        it('应该把 304 交回调用方', async () => {
+            nock('https://httpbin.nstarter')
+                .get('/cached')
+                .reply(304);
+
+            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const response = await adapter.request({
+                method: 'GET',
+                url: 'https://httpbin.nstarter/cached'
+            });
+
+            expect(response.status).to.equal(304);
         });
     });
 

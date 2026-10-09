@@ -640,6 +640,48 @@ describe('UndiciAdapter', () => {
         });
     });
 
+    describe('重定向处理', () => {
+        it('应该把 3xx 交回调用方', async () => {
+            const mockPool = mockAgent.get('https://httpbin.nstarter');
+            mockPool.intercept({
+                path: '/redirect/1',
+                method: 'GET'
+            }).reply(302, '', {
+                headers: {
+                    location: 'https://httpbin.nstarter/get'
+                }
+            });
+
+            const adapter = new UndiciAdapter({
+                ...defaultRequestConfig,
+                maxRedirects: 0
+            }, defaultSecurityConfig);
+            const response = await adapter.request({
+                method: 'GET',
+                url: 'https://httpbin.nstarter/redirect/1'
+            });
+
+            expect(response.status).to.equal(302);
+            expect(response.headers.location).to.equal('https://httpbin.nstarter/get');
+        });
+
+        it('应该把 304 交回调用方', async () => {
+            const mockPool = mockAgent.get('https://httpbin.nstarter');
+            mockPool.intercept({
+                path: '/cached',
+                method: 'GET'
+            }).reply(304, '');
+
+            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const response = await adapter.request({
+                method: 'GET',
+                url: 'https://httpbin.nstarter/cached'
+            });
+
+            expect(response.status).to.equal(304);
+        });
+    });
+
     describe('超时处理', () => {
         it('应该在超时时抛出错误', async () => {
             const mockPool = mockAgent.get('https://httpbin.nstarter');
