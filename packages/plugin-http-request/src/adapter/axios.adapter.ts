@@ -43,7 +43,11 @@ export class AxiosAdapter extends BaseHttpAdapter {
         }
 
         const url = this.buildUrl(options.url, options.params);
-        const axiosConfig = this.buildAxiosConfig(options, url);
+        const timeout = options.timeout ?? this.requestConfig.timeout;
+        // maxRedirects 为 0 时 axios 使用原生 http 而不是 follow-redirects。
+        // 原生 timeout 是套接字空闲超时，在比如持续上传的场景下会被不断重置，需要使用中止信号来结束请求。
+        const deadline = this.createDeadline(timeout);
+        const axiosConfig = this.buildAxiosConfig(options, url, deadline.signal);
 
         try {
             const startTime = Date.now();
@@ -68,7 +72,18 @@ export class AxiosAdapter extends BaseHttpAdapter {
 
             return response;
         } catch (error: any) {
+            if (deadline.timedOut()) {
+                throw new HttpError(
+                    `timeout of ${ timeout }ms exceeded`,
+                    'ECONNABORTED',
+                    undefined,
+                    undefined,
+                    options
+                );
+            }
             throw this.handleAxiosError(error, options);
+        } finally {
+            deadline.cleanup();
         }
     }
 
@@ -77,7 +92,11 @@ export class AxiosAdapter extends BaseHttpAdapter {
      * @param options 请求选项
      * @param url 完整 URL
      */
-    private buildAxiosConfig(options: HttpRequestOptions, url: string): AxiosRequestConfig {
+    private buildAxiosConfig(
+        options: HttpRequestOptions,
+        url: string,
+        signal?: AbortSignal
+    ): AxiosRequestConfig {
         const axiosConfig: AxiosRequestConfig = {
             method: options.method.toLowerCase(),
             url,
@@ -90,7 +109,8 @@ export class AxiosAdapter extends BaseHttpAdapter {
             maxBodyLength: this.requestConfig.maxRequestBodySize,
             httpsAgent: new https.Agent({
                 rejectUnauthorized: this.securityConfig.rejectUnauthorized
-            })
+            }),
+            ...(signal ? { signal } : {})
         };
         const timeout = options.timeout ?? this.requestConfig.timeout;
         if (timeout !== undefined) {
@@ -229,5 +249,35 @@ export class AxiosAdapter extends BaseHttpAdapter {
         }
 
         return config;
+    }
+
+    /**
+     * 按墙钟时间中止请求，到点后 timedOut 为 true
+     * @param timeout 超时时间，单位毫秒
+     * @returns 中止信号、是否超时、清理函数
+     */
+    private createDeadline(timeout?: number): {
+        signal?: AbortSignal,
+        timedOut: () => boolean,
+        cleanup: () => void
+    } {
+        if (typeof timeout !== 'number' || !Number.isFinite(timeout) || timeout <= 0) {
+            return {
+                timedOut: () => false,
+                cleanup: () => undefined
+            };
+        }
+        const controller = new AbortController();
+        let timedOut = false;
+        const timer = setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+        }, timeout);
+        timer.unref?.();
+        return {
+            signal: controller.signal,
+            timedOut: () => timedOut,
+            cleanup: () => clearTimeout(timer)
+        };
     }
 }

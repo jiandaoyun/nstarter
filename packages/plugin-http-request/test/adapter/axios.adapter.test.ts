@@ -12,6 +12,11 @@ import type {
     HttpRequestOptions
 } from '../../src';
 import { HttpsProxyAgent } from 'https-proxy-agent';
+import {
+    createServer
+} from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { Readable } from 'node:stream';
 
 describe('AxiosAdapter', () => {
     const defaultRequestConfig: RequestConfig = {
@@ -381,6 +386,56 @@ describe('AxiosAdapter', () => {
             } catch (error: any) {
                 expect(error).to.be.instanceOf(HttpError);
                 expect(error.message).to.match(/timeout|aborted/i);
+            }
+        });
+
+        it('持续上传时应该按总时间超时', async () => {
+            const server = createServer((req, res) => {
+                req.on('data', () => undefined);
+                req.on('end', () => {
+                    res.writeHead(200);
+                    res.end('ok');
+                });
+            });
+            await new Promise<void>((resolve) => {
+                server.listen(0, '127.0.0.1', resolve);
+            });
+            const { port } = server.address() as AddressInfo;
+            const body = new Readable({ read() { /* 由定时器推送 */ } });
+            let sent = 0;
+            const feed = setInterval(() => {
+                sent += 1;
+                if (sent <= 6) {
+                    body.push(`chunk-${ sent }`);
+                    return;
+                }
+                clearInterval(feed);
+                body.push(null);
+            }, 100);
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                timeout: undefined
+            }, defaultSecurityConfig);
+            const started = Date.now();
+
+            try {
+                await adapter.request({
+                    method: 'PUT',
+                    url: `http://127.0.0.1:${ port }/upload`,
+                    body,
+                    timeout: 250
+                });
+                expect.fail('应该在总超时时中止持续上传');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(HttpError);
+                expect(error.code).to.equal('ECONNABORTED');
+                expect(Date.now() - started).to.be.lessThan(500);
+            } finally {
+                clearInterval(feed);
+                body.destroy();
+                await new Promise<void>((resolve) => {
+                    server.close(() => resolve());
+                });
             }
         });
     });
