@@ -5,7 +5,10 @@
 import { expect } from 'chai';
 import nock from 'nock';
 import { AxiosAdapter } from '../../src';
-import { HttpError } from '../../src';
+import {
+    HttpError,
+    ResponseTooLargeError
+} from '../../src';
 import type {
     RequestConfig,
     SecurityConfig,
@@ -13,7 +16,9 @@ import type {
 } from '../../src';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import {
-    createServer
+    createServer,
+    type RequestListener,
+    type Server
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
@@ -468,6 +473,216 @@ describe('AxiosAdapter', () => {
                 expect(error.status).to.equal(503);
                 expect(error.response?.status).to.equal(503);
             }
+        });
+    });
+
+    describe('maxResponseBodySize 响应体大小限制', () => {
+        let server: Server | undefined;
+
+        const startServer = async (handler: RequestListener): Promise<string> => {
+            server = createServer(handler);
+            await new Promise<void>((resolve) => {
+                server!.listen(0, '127.0.0.1', resolve);
+            });
+            return `http://127.0.0.1:${ (server.address() as AddressInfo).port }/`;
+        };
+
+        afterEach(async () => {
+            if (!server) {
+                return;
+            }
+            server.closeAllConnections?.();
+            await new Promise<void>((resolve) => {
+                server!.close(() => resolve());
+            });
+            server = undefined;
+        });
+
+        it('响应体超限时应转换为不可重试的 ResponseTooLargeError', async () => {
+            const url = await startServer((_req, res) => {
+                res.writeHead(200, { 'content-type': 'text/plain' });
+                res.write('x'.repeat(20));
+                res.end();
+            });
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                maxResponseBodySize: 10
+            }, defaultSecurityConfig);
+
+            try {
+                await adapter.request({ method: 'GET', url, responseType: 'text' });
+                expect.fail('应该抛出响应体超限错误');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(ResponseTooLargeError);
+                expect(error.code).to.equal('ERR_BAD_RESPONSE');
+                expect(error.message).to.equal('maxContentLength size of 10 exceeded');
+                expect(error.retriable).to.equal(false);
+                expect(error.response).to.equal(undefined);
+            }
+        });
+
+        it('响应体超限时不应触发重试', async () => {
+            let requestCount = 0;
+            const url = await startServer((_req, res) => {
+                requestCount += 1;
+                res.writeHead(200, { 'content-type': 'text/plain' });
+                res.write('x'.repeat(20));
+                res.end();
+            });
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                maxResponseBodySize: 10,
+                retries: 2,
+                retryDelay: 10
+            }, defaultSecurityConfig);
+
+            try {
+                await adapter.request({ method: 'GET', url, responseType: 'text' });
+                expect.fail('应该抛出响应体超限错误');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(ResponseTooLargeError);
+                expect(error.retriable).to.equal(false);
+            }
+            expect(requestCount).to.equal(1);
+        });
+
+        it('Content-Length 声明超限时应在首个分块到达后立即中止，而不是等到下载超过上限', async () => {
+            // 只发送少量数据后停住：如果只靠分块累计，会一直等待直到超时
+            const url = await startServer((_req, res) => {
+                res.writeHead(200, { 'content-type': 'text/plain', 'content-length': String(100 * 1024 * 1024) });
+                res.write('x'.repeat(1024));
+            });
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                maxResponseBodySize: 10 * 1024 * 1024,
+                timeout: 5000
+            }, defaultSecurityConfig);
+            const started = Date.now();
+
+            try {
+                await adapter.request({ method: 'GET', url, responseType: 'arraybuffer' });
+                expect.fail('应该抛出响应体超限错误');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(ResponseTooLargeError);
+                expect(error.code).to.equal('ERR_BAD_RESPONSE');
+                expect(error.message).to.equal(`maxContentLength size of ${ 10 * 1024 * 1024 } exceeded`);
+                expect(error.retriable).to.equal(false);
+                expect(error.response).to.equal(undefined);
+            }
+            expect(Date.now() - started).to.be.lessThan(1000);
+        });
+
+        it('Content-Length 预检超限时不应触发重试', async () => {
+            let requestCount = 0;
+            const url = await startServer((_req, res) => {
+                requestCount += 1;
+                res.writeHead(200, { 'content-type': 'text/plain', 'content-length': String(100 * 1024 * 1024) });
+                res.write('x'.repeat(1024));
+            });
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                maxResponseBodySize: 1024 * 1024,
+                retries: 2,
+                retryDelay: 10
+            }, defaultSecurityConfig);
+
+            try {
+                await adapter.request({ method: 'GET', url, responseType: 'text' });
+                expect.fail('应该抛出响应体超限错误');
+            } catch (error: any) {
+                expect(error.retriable).to.equal(false);
+            }
+            expect(requestCount).to.equal(1);
+        });
+
+        it('HEAD 响应的 Content-Length 不应触发超限', async () => {
+            const url = await startServer((_req, res) => {
+                res.writeHead(200, { 'content-length': '999999' });
+                res.end();
+            });
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                maxResponseBodySize: 10
+            }, defaultSecurityConfig);
+
+            const response = await adapter.request({ method: 'HEAD', url });
+            expect(response.status).to.equal(200);
+        });
+
+        it('stream 响应在未超限时不受 Content-Length 预检影响', async () => {
+            const url = await startServer((_req, res) => {
+                res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': '2048' });
+                res.end(Buffer.alloc(2048, 1));
+            });
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                maxResponseBodySize: 1024 * 1024
+            }, defaultSecurityConfig);
+
+            const response = await adapter.request<Readable>({ method: 'GET', url, responseType: 'stream' });
+            let total = 0;
+            for await (const chunk of response.data) {
+                total += (chunk as Buffer).length;
+            }
+            expect(total).to.equal(2048);
+        });
+
+        it('Content-Length 等于上限时应放行', async () => {
+            const url = await startServer((_req, res) => {
+                res.writeHead(200, { 'content-type': 'text/plain', 'content-length': '100' });
+                res.end('a'.repeat(100));
+            });
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                maxResponseBodySize: 100
+            }, defaultSecurityConfig);
+
+            const response = await adapter.request<string>({ method: 'GET', url, responseType: 'text' });
+            expect(response.data).to.have.length(100);
+        });
+
+        it('整次请求超时与预检同时启用时仍应报超时', async () => {
+            const url = await startServer((_req, res) => {
+                res.writeHead(200, { 'content-type': 'text/plain' });
+                res.write('a');
+                // 不结束响应，等待超时
+            });
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                maxResponseBodySize: 1024,
+                timeout: 100
+            }, defaultSecurityConfig);
+
+            try {
+                await adapter.request({ method: 'GET', url, responseType: 'text' });
+                expect.fail('应该抛出超时错误');
+            } catch (error: any) {
+                expect(error.code).to.equal('ECONNABORTED');
+            }
+        });
+
+        it('5xx 响应仍应按 retries 重试，不被误判为超限', async () => {
+            let requestCount = 0;
+            const url = await startServer((_req, res) => {
+                requestCount += 1;
+                res.writeHead(503);
+                res.end();
+            });
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                retries: 2,
+                retryDelay: 10
+            }, defaultSecurityConfig);
+
+            try {
+                await adapter.request({ method: 'GET', url });
+                expect.fail('应该抛出 503 错误');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(HttpError);
+                expect(error.retriable).to.equal(true);
+                expect(error.status).to.equal(503);
+            }
+            expect(requestCount).to.equal(3);
         });
     });
 

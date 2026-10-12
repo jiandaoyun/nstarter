@@ -7,9 +7,13 @@ import type {
     HttpResponse,
     ProxyConfig
 } from '../types';
-import { HttpError } from '../types';
+import {
+    HttpError,
+    ResponseTooLargeError
+} from '../types';
 import { BaseHttpAdapter } from './base';
 import type {
+    AxiosProgressEvent,
     AxiosProxyConfig,
     AxiosRequestConfig
 } from 'axios';
@@ -44,10 +48,8 @@ export class AxiosAdapter extends BaseHttpAdapter {
 
         const url = this.buildUrl(options.url, options.params);
         const timeout = options.timeout ?? this.requestConfig.timeout;
-        // maxRedirects 为 0 时 axios 使用原生 http 而不是 follow-redirects。
-        // 原生 timeout 是套接字空闲超时，在比如持续上传的场景下会被不断重置，需要使用中止信号来结束请求。
-        const deadline = this.createDeadline(timeout);
-        const axiosConfig = this.buildAxiosConfig(options, url, deadline.signal);
+        const axiosConfig = this.buildAxiosConfig(options, url);
+        const signalState = this.buildAxiosSignals(axiosConfig, options, timeout);
 
         try {
             const startTime = Date.now();
@@ -72,32 +74,87 @@ export class AxiosAdapter extends BaseHttpAdapter {
 
             return response;
         } catch (error: any) {
-            if (deadline.timedOut()) {
-                throw new HttpError(
-                    `timeout of ${ timeout }ms exceeded`,
-                    'ECONNABORTED',
-                    undefined,
-                    undefined,
-                    options
-                );
-            }
-            throw this.handleAxiosError(error, options);
+            throw signalState.abortError() ?? this.handleAxiosError(error, options);
         } finally {
-            deadline.cleanup();
+            signalState.cleanup();
         }
+    }
+
+    /**
+     * 创建整次请求超时与响应体超限两个中止信号，合并后写入 axiosConfig（原地修改）。
+     * 返回 catch 中还原中止原因的 abortError（非本方法中止时返回 undefined），以及 finally 中清理定时器的 cleanup。
+     */
+    private buildAxiosSignals(axiosConfig: AxiosRequestConfig, options: HttpRequestOptions, timeout?: number): {
+        abortError: () => HttpError | undefined,
+        cleanup: () => void
+    } {
+        // maxRedirects 为 0 时 axios 使用原生 http 而不是 follow-redirects。
+        // 原生 timeout 是套接字空闲超时，在比如持续上传的场景下会被不断重置，需要使用中止信号来结束请求。
+        const deadline = this.createDeadline(timeout);
+        const bodySizeGuard = this.createBodySizeGuard(options);
+        const signals = [deadline.signal, bodySizeGuard.signal].filter((item): item is AbortSignal => !!item);
+        axiosConfig.signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
+        axiosConfig.onDownloadProgress = bodySizeGuard.onDownloadProgress;
+
+        return {
+            abortError: () => {
+                if (deadline.timedOut()) {
+                    return new HttpError(
+                        `timeout of ${ timeout }ms exceeded`,
+                        'ECONNABORTED',
+                        undefined,
+                        undefined,
+                        options
+                    );
+                }
+                if (bodySizeGuard.exceeded()) {
+                    return new ResponseTooLargeError(this.requestConfig.maxResponseBodySize, options);
+                }
+                return undefined;
+            },
+            cleanup: deadline.cleanup
+        };
+    }
+
+    /**
+     * 创建 Content-Length 预检。
+     *
+     * axios 的 Node http 适配器只按已收到的分块累计 maxContentLength，响应头已声明超限时仍会下载到上限才中断。
+     * 这里借助 onDownloadProgress 的 total（响应头 Content-Length），在首个分块到达时就中止请求。
+     * - 无 Content-Length（chunked）时不触发，由 axios 的分块累计兜底；
+     * - stream 响应不启用，避免额外插入转换流；
+     * - total 是线上字节，对几乎不可压缩的 gzip 响应可能略大于解压后的大小。
+     */
+    private createBodySizeGuard(options: HttpRequestOptions): {
+        signal?: AbortSignal,
+        onDownloadProgress?: (event: AxiosProgressEvent) => void,
+        exceeded: () => boolean
+    } {
+        const maxRespBodySize = this.resolveMaxResponseBodySize();
+        if (options.responseType === 'stream' || maxRespBodySize === undefined) {
+            return { exceeded: () => false };
+        }
+
+        const controller = new AbortController();
+        let exceeded = false;
+        return {
+            signal: controller.signal,
+            onDownloadProgress: (event) => {
+                if (typeof event.total === 'number' && event.total > maxRespBodySize) {
+                    exceeded = true;
+                    controller.abort();
+                }
+            },
+            exceeded: () => exceeded
+        };
     }
 
     /**
      * 构建 Axios 配置
      * @param options 请求选项
      * @param url 完整 URL
-     * @param signal 中止信号
      */
-    private buildAxiosConfig(
-        options: HttpRequestOptions,
-        url: string,
-        signal?: AbortSignal
-    ): AxiosRequestConfig {
+    private buildAxiosConfig(options: HttpRequestOptions, url: string): AxiosRequestConfig {
         const axiosConfig: AxiosRequestConfig = {
             method: options.method.toLowerCase(),
             url,
@@ -110,8 +167,7 @@ export class AxiosAdapter extends BaseHttpAdapter {
             maxBodyLength: this.requestConfig.maxRequestBodySize,
             httpsAgent: new https.Agent({
                 rejectUnauthorized: this.securityConfig.rejectUnauthorized
-            }),
-            ...(signal ? { signal } : {})
+            })
         };
         const timeout = options.timeout ?? this.requestConfig.timeout;
         if (timeout !== undefined) {
@@ -206,6 +262,12 @@ export class AxiosAdapter extends BaseHttpAdapter {
      * @param options 请求选项
      */
     private handleAxiosError(error: any, options: HttpRequestOptions): HttpError {
+        // axios 没有为 maxContentLength 超限提供专用错误码（与 5xx 共用 ERR_BAD_RESPONSE），
+        // 只能靠固定的消息前缀识别，识别后转成不可重试的 ResponseTooLargeError。
+        if (error.isAxiosError && error.code === 'ERR_BAD_RESPONSE' && error.message.startsWith('maxContentLength size of')) {
+            return new ResponseTooLargeError(this.requestConfig.maxResponseBodySize, options);
+        }
+
         if (error.isAxiosError) {
             return new HttpError(
                 error.message,

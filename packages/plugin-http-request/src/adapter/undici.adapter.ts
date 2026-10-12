@@ -4,10 +4,12 @@
 
 import type {
     HttpRequestOptions,
-    HttpResponse,
-    ResponseType,
+    HttpResponse
 } from '../types';
-import { HttpError } from '../types';
+import {
+    HttpError,
+    ResponseTooLargeError
+} from '../types';
 import { BaseHttpAdapter } from './base';
 import undici, {
     Agent,
@@ -70,7 +72,8 @@ export class UndiciAdapter extends BaseHttpAdapter {
                 timeoutState.cleanup();
             }
 
-            const data = await this.readResponseBody<T>(response, options.responseType);
+            // 读取过程中会按 maxResponseBodySize 提前拒绝/中断，超限时不会把完整响应体读入内存
+            const data = await this.readResponseBody<T>(response, options);
 
             const httpResponse: HttpResponse<T> = {
                 status: response.statusCode,
@@ -80,7 +83,6 @@ export class UndiciAdapter extends BaseHttpAdapter {
                 config: options
             };
 
-            this.ensureResponseBodySize(httpResponse, options.responseType);
             this.ensureSuccessStatus(httpResponse);
 
             return httpResponse;
@@ -97,6 +99,8 @@ export class UndiciAdapter extends BaseHttpAdapter {
             throw this.handleUndiciError(error, options);
         } finally {
             timeoutState.cleanup();
+            // buildDispatcher 为每个请求单独创建 Agent/ProxyAgent，用完需要关闭，否则连接池与 keep-alive 连接会一直保留。
+            dispatcher?.close().catch(() => undefined);
         }
     }
 
@@ -360,116 +364,119 @@ export class UndiciAdapter extends BaseHttpAdapter {
     }
 
     /**
-     * 按 axios maxContentLength 行为限制非流式响应体大小。
+     * 解析 Content-Length 响应头。仅接受合法的非负整数，重复头/非法值视为未知。
      */
-    private ensureResponseBodySize(response: HttpResponse, responseType?: ResponseType): void {
-        if (responseType === 'stream') {
-            return;
+    private parseContentLength(value: string | string[] | undefined): number | undefined {
+        if (typeof value !== 'string' || !/^\d+$/.test(value.trim())) {
+            return undefined;
         }
-        const maxResponseBodySize = this.requestConfig.maxResponseBodySize;
-        if (
-            typeof maxResponseBodySize !== 'number' ||
-            !Number.isFinite(maxResponseBodySize) ||
-            maxResponseBodySize <= 0
-        ) {
-            // NsHttpClient 会先做配置合并和校验；这里防御直接实例化 Adapter 的异常配置。
-            return;
-        }
-        const bodySize = this.getBodySize(response.data);
-        if (bodySize <= maxResponseBodySize) {
-            return;
-        }
-        throw new HttpError(
-            `maxContentLength size of ${ maxResponseBodySize } exceeded`,
-            'ERR_BAD_RESPONSE',
-            response.status,
-            response,
-            response.config
-        );
+        const length = Number(value.trim());
+        return Number.isSafeInteger(length) ? length : undefined;
     }
 
     /**
-     * 计算已读取响应体的字节大小。
+     * 丢弃未读完的响应体并终止下载。
+     * undici 的 BodyReadable.destroy() 不带错误时会以 RequestAbortedError 触发 error 事件，
+     * 没有监听器会变成未捕获异常，因此先挂空监听器。
      */
-    private getBodySize(body: any): number {
-        if (body === undefined || body === null) {
-            return 0;
+    private discardBody(response: Dispatcher.ResponseData): void {
+        response.body.on('error', () => undefined);
+        response.body.destroy();
+    }
+
+    /**
+     * 带大小上限地读取非流式响应体。
+     *
+     * 1. Content-Length 预检：响应头已声明超限时，不读取响应体，直接销毁并拒绝。
+     * 2. 逐分块累计字节数，累计值超过上限（等于上限放行）立即销毁响应流并拒绝，后续数据不再下载；
+     *    该行为对齐 axios（Node http 适配器）的 maxContentLength。
+     */
+    private async readBodyWithLimit(response: Dispatcher.ResponseData, options: HttpRequestOptions): Promise<Buffer> {
+        const maxRespBodySize = this.resolveMaxResponseBodySize();
+
+        // HEAD / 204 / 304 没有响应体，其 Content-Length 描述的是对应实体而不是本次响应体：
+        // 不能用于预检；服务端携带时 undici 还会一直等待并不存在的响应体，因此不进入读取，直接丢弃。
+        if (options.method === 'HEAD' || response.statusCode === 204 || response.statusCode === 304) {
+            this.discardBody(response);
+            return Buffer.alloc(0);
         }
-        if (Buffer.isBuffer(body)) {
-            return body.byteLength;
+
+        if (maxRespBodySize !== undefined) {
+            const contentLength = this.parseContentLength(response.headers['content-length']);
+            if (contentLength !== undefined && contentLength > maxRespBodySize) {
+                this.discardBody(response);
+                throw new ResponseTooLargeError(maxRespBodySize, options, response.statusCode);
+            }
         }
-        if (body instanceof ArrayBuffer) {
-            return body.byteLength;
+
+        const chunks: Buffer[] = [];
+        let total = 0;
+        for await (const chunk of response.body) {
+            const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            total += buffer.byteLength;
+            if (maxRespBodySize !== undefined && total > maxRespBodySize) {
+                this.discardBody(response);
+                throw new ResponseTooLargeError(maxRespBodySize, options, response.statusCode);
+            }
+            chunks.push(buffer);
         }
-        if (ArrayBuffer.isView(body)) {
-            return body.byteLength;
-        }
-        if (typeof Blob !== 'undefined' && body instanceof Blob) {
-            return body.size;
-        }
-        if (typeof body === 'string') {
-            return Buffer.byteLength(body);
-        }
-        return Buffer.byteLength(JSON.stringify(body));
+        return Buffer.concat(chunks, total);
+    }
+
+    /**
+     * 基于已读取（已受大小限制）的字节构造 Response，复用运行时的 blob/formData 解析逻辑。
+     */
+    private toFetchResponse(buffer: Buffer, response: Dispatcher.ResponseData): Response {
+        const contentType = response.headers['content-type'];
+        return new Response(buffer, {
+            headers: typeof contentType === 'string' ? { 'content-type': contentType } : undefined
+        });
     }
 
     /**
      * 读取响应体
      * @param response Undici 响应对象
-     * @param responseType 响应类型
+     * @param options 请求选项
      */
-    private async readResponseBody<T>(response: Dispatcher.ResponseData, responseType?: ResponseType): Promise<T> {
+    private async readResponseBody<T>(response: Dispatcher.ResponseData, options: HttpRequestOptions): Promise<T> {
+        if (options.responseType === 'stream') {
+            // undici 返回 BodyReadable (继承自 Node.js Readable)，流式响应由调用方自行消费，不受 maxResponseBodySize 限制
+            return response.body as T;
+        }
+
         try {
-            switch (responseType) {
+            const buffer = await this.readBodyWithLimit(response, options);
+            const decoder = new TextDecoder();
+            switch (options.responseType) {
                 case 'text': {
-                    return (await response.body.text()) as T;
+                    return decoder.decode(buffer) as T;
                 }
                 case 'arraybuffer': {
-                    return Buffer.from(await response.body.arrayBuffer()) as T;
-                }
-                case 'stream': {
-                    // undici 返回 BodyReadable (继承自 Node.js Readable)
-                    return response.body as T;
+                    return buffer as T;
                 }
                 case 'blob': {
-                    return (await response.body.blob()) as T;
+                    return (await this.toFetchResponse(buffer, response).blob()) as T;
                 }
                 case 'formdata': {
-                    return (await response.body.formData()) as T;
+                    return (await this.toFetchResponse(buffer, response).formData()) as T;
                 }
-                case 'json': {
-                    return await this.readJsonResponseBody<T>(response);
-                }
+                case 'json':
                 default: {
-                    const text = await response.body.text();
+                    // 按 axios 的默认兼容行为：空响应体或非 JSON 文本不应让成功状态码请求因为解析失败变成异常
+                    const text = decoder.decode(buffer);
                     try {
                         return JSON.parse(text) as T;
                     } catch {
-                        // 如果不是有效的 JSON，返回原文本
                         return text as T;
                     }
                 }
-
             }
         } catch (error) {
+            // 响应体超限错误需要原样抛出，保留错误码、文案与不可重试标记
+            if (error instanceof ResponseTooLargeError) {
+                throw error;
+            }
             throw new Error(`Failed to read response body: ${ error instanceof Error ? error.message : String(error) }`);
-        }
-    }
-
-    /**
-     * 按 axios 的默认兼容行为读取 JSON 响应。
-     * 空响应体或非 JSON 文本不应让成功状态码请求因为解析失败变成异常。
-     */
-    private async readJsonResponseBody<T>(response: Dispatcher.ResponseData): Promise<T> {
-        const text = await response.body.text();
-        if (!text) {
-            return text as T;
-        }
-
-        try {
-            return JSON.parse(text) as T;
-        } catch {
-            return text as T;
         }
     }
 
