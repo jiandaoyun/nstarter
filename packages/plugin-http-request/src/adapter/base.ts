@@ -10,6 +10,7 @@ import type {
     SecurityConfig,
     ILogger
 } from '../types';
+import { HttpError } from '../types';
 import { CommonUtils } from '../utils';
 import type { EClientAdapter } from '../const';
 
@@ -87,6 +88,16 @@ export abstract class BaseHttpAdapter implements IHttpAdapter {
                     error: error instanceof Error ? error.message : String(error)
                 });
 
+                // 默认所有错误均可重试；仅在 HttpError 的 retriable 为 false 时终止重试
+                if (error instanceof HttpError && !error.retriable) {
+                    this.logger?.debug('HTTP request error is not retriable, skip remaining retries', {
+                        method: options.method,
+                        url: options.url,
+                        attempt: attempt + 1
+                    });
+                    break;
+                }
+
                 // 最后一次尝试，不再重试
                 if (attempt === retries) {
                     break;
@@ -106,6 +117,14 @@ export abstract class BaseHttpAdapter implements IHttpAdapter {
         });
 
         throw lastError;
+    }
+
+    /**
+     * @returns 有效的响应体大小上限；不限制时返回 undefined
+     */
+    protected resolveMaxResponseBodySize(): number | undefined {
+        const max = this.requestConfig.maxResponseBodySize;
+        return typeof max === 'number' && max > 0 ? max : undefined;
     }
 
     /**

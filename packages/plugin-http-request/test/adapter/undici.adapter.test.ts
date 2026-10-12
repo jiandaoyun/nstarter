@@ -13,12 +13,16 @@ import {
 } from 'undici';
 import {
     createServer,
+    type RequestListener,
     type Server
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
 import { UndiciAdapter } from '../../src';
-import { HttpError } from '../../src';
+import {
+    HttpError,
+    ResponseTooLargeError
+} from '../../src';
 import type {
     RequestConfig,
     SecurityConfig
@@ -62,6 +66,20 @@ const stopServer = async (server: Server): Promise<void> => {
         server.close(() => resolve());
     });
 };
+
+/**
+ * 构造读取响应体时抛错的假响应：body 在迭代阶段失败。
+ */
+const createFailingResponse = (message: string): any => ({
+    statusCode: 200,
+    headers: {},
+    body: {
+        destroy: () => undefined,
+        [Symbol.asyncIterator]: async function* () {
+            throw new Error(message);
+        }
+    }
+});
 
 const getSymbolValue = (target: object, description: string): any => {
     const symbol = Object.getOwnPropertySymbols(target)
@@ -573,6 +591,438 @@ describe('UndiciAdapter', () => {
             expect(response.status).to.equal(200);
             // 默认应该尝试解析为 JSON，失败后返回文本
             expect(response.data).to.exist;
+        });
+    });
+
+    describe('maxResponseBodySize 下载期限制', () => {
+        const servers: Server[] = [];
+
+        const listen = async (handler: RequestListener): Promise<string> => {
+            const server = createServer(handler);
+            servers.push(server);
+            await new Promise<void>((resolve) => {
+                server.listen(0, '127.0.0.1', resolve);
+            });
+            return `http://127.0.0.1:${ (server.address() as AddressInfo).port }/`;
+        };
+
+        const createAdapter = (max: number, extra: Partial<RequestConfig> = {}): UndiciAdapter => {
+            return new UndiciAdapter({
+                ...defaultRequestConfig,
+                maxResponseBodySize: max,
+                ...extra
+            }, defaultSecurityConfig);
+        };
+
+        const waitFor = async (condition: () => boolean, timeoutMs = 2000): Promise<boolean> => {
+            const deadline = Date.now() + timeoutMs;
+            while (Date.now() < deadline) {
+                if (condition()) {
+                    return true;
+                }
+                await new Promise((resolve) => setTimeout(resolve, 10));
+            }
+            return condition();
+        };
+
+        const expectTooLarge = async (task: Promise<unknown>, max: number): Promise<ResponseTooLargeError> => {
+            try {
+                await task;
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(ResponseTooLargeError);
+                expect(error).to.be.instanceOf(HttpError);
+                expect(error.retriable).to.equal(false);
+                expect(error.code).to.equal('ERR_BAD_RESPONSE');
+                expect(error.message).to.equal(`maxContentLength size of ${ max } exceeded`);
+                return error;
+            }
+            throw new Error('应该抛出响应体超限错误');
+        };
+
+        beforeEach(() => {
+            // 使用真实网络，而不是 MockAgent
+            setGlobalDispatcher(originalDispatcher);
+        });
+
+        afterEach(async () => {
+            await Promise.all(servers.splice(0).map((server) => stopServer(server)));
+        });
+
+        it('Content-Length 声明超限时应在读取响应体前拒绝', async () => {
+            // 只发送响应头与少量数据：如果适配器去读响应体，会一直等待直到超时
+            const url = await listen((_req, res) => {
+                res.writeHead(200, { 'content-type': 'text/plain', 'content-length': String(10 * 1024 * 1024) });
+                res.write('x'.repeat(1024));
+            });
+            const started = Date.now();
+
+            await expectTooLarge(createAdapter(1024, { timeout: 5000 }).request({
+                method: 'GET',
+                url,
+                responseType: 'text'
+            }), 1024);
+
+            expect(Date.now() - started).to.be.lessThan(1000);
+        });
+
+        it('无 Content-Length 的无限响应应在超限后中断下载', async () => {
+            let closed = false;
+            const url = await listen((_req, res) => {
+                res.writeHead(200, { 'content-type': 'application/octet-stream' });
+                const chunk = Buffer.alloc(64 * 1024, 1);
+                const write = (): void => {
+                    while (!res.destroyed) {
+                        if (!res.write(chunk)) {
+                            res.once('drain', write);
+                            return;
+                        }
+                    }
+                };
+                res.on('close', () => {
+                    closed = true;
+                });
+                write();
+            });
+            const started = Date.now();
+
+            await expectTooLarge(createAdapter(256 * 1024, { timeout: 5000 }).request({
+                method: 'GET',
+                url,
+                responseType: 'arraybuffer'
+            }), 256 * 1024);
+
+            expect(Date.now() - started).to.be.lessThan(2000);
+            expect(await waitFor(() => closed), '服务端应感知到客户端已断开连接').to.equal(true);
+        });
+
+        it('响应体大小恰好等于上限时放行，超过 1 字节时拒绝', async () => {
+            const url = await listen((req, res) => {
+                const size = Number(new URL(req.url!, 'http://localhost').searchParams.get('size'));
+                res.writeHead(200, { 'content-type': 'text/plain' });
+                // write + end 分开调用，强制使用 chunked，不带 Content-Length
+                res.write('a'.repeat(size));
+                res.end();
+            });
+            const adapter = createAdapter(100);
+
+            const ok = await adapter.request<string>({ method: 'GET', url: `${ url }?size=100`, responseType: 'text' });
+            expect(ok.data).to.have.length(100);
+
+            await expectTooLarge(adapter.request({
+                method: 'GET',
+                url: `${ url }?size=101`,
+                responseType: 'text'
+            }), 100);
+        });
+
+        it('Content-Length 等于上限时应放行', async () => {
+            const url = await listen((_req, res) => {
+                res.writeHead(200, { 'content-type': 'text/plain', 'content-length': '100' });
+                res.end('a'.repeat(100));
+            });
+
+            const response = await createAdapter(100).request<string>({ method: 'GET', url, responseType: 'text' });
+            expect(response.data).to.have.length(100);
+        });
+
+        it('HEAD 响应的 Content-Length 不应触发超限', async () => {
+            // HEAD 响应的 Content-Length 描述的是对应 GET 的实体，响应本身没有响应体
+            const url = await listen((_req, res) => {
+                res.writeHead(200, { 'content-length': '999999' });
+                res.end();
+            });
+
+            const head = await createAdapter(10).request({ method: 'HEAD', url });
+            expect(head.status).to.equal(200);
+            expect(head.headers['content-length']).to.equal('999999');
+        });
+
+        for (const responseType of ['arraybuffer', 'text', 'json', 'blob', 'formdata', undefined] as const) {
+            it(`responseType 为 ${ responseType } 时均应受限`, async () => {
+                const url = await listen((_req, res) => {
+                    res.writeHead(200, { 'content-type': 'text/plain' });
+                    res.write('x'.repeat(20));
+                    res.end();
+                });
+
+                await expectTooLarge(createAdapter(10).request({ method: 'GET', url, responseType }), 10);
+            });
+        }
+
+        it('超限错误不应携带 response，且保留状态码', async () => {
+            const url = await listen((_req, res) => {
+                res.writeHead(200, { 'content-type': 'text/plain' });
+                res.write('x'.repeat(20));
+                res.end();
+            });
+
+            const error = await expectTooLarge(createAdapter(10).request({
+                method: 'GET',
+                url,
+                responseType: 'text'
+            }), 10);
+
+            expect(error.status).to.equal(200);
+            expect(error.response).to.equal(undefined);
+            expect(error.request?.url).to.equal(url);
+        });
+
+        it('超限错误不应触发重试', async () => {
+            let requestCount = 0;
+            const url = await listen((_req, res) => {
+                requestCount += 1;
+                res.writeHead(200, { 'content-type': 'text/plain' });
+                res.write('x'.repeat(20));
+                res.end();
+            });
+
+            await expectTooLarge(createAdapter(10, { retries: 2, retryDelay: 10 }).request({
+                method: 'GET',
+                url,
+                responseType: 'text'
+            }), 10);
+
+            expect(requestCount).to.equal(1);
+        });
+
+        it('非超限的失败仍应按 retries 重试', async () => {
+            let requestCount = 0;
+            const url = await listen((_req, res) => {
+                requestCount += 1;
+                res.destroy();
+            });
+
+            try {
+                await createAdapter(10, { retries: 2, retryDelay: 10 }).request({
+                    method: 'GET',
+                    url,
+                    responseType: 'text'
+                });
+                expect.fail('应该抛出错误');
+            } catch (error: any) {
+                expect(error.retriable).to.equal(true);
+            }
+            expect(requestCount).to.equal(3);
+        });
+
+        it('非 2xx 响应体超限时同样应中断', async () => {
+            const url = await listen((_req, res) => {
+                res.writeHead(500, { 'content-type': 'text/plain' });
+                res.write('x'.repeat(20));
+                res.end();
+            });
+
+            const error = await expectTooLarge(createAdapter(10).request({
+                method: 'GET',
+                url,
+                responseType: 'text'
+            }), 10);
+            expect(error.status).to.equal(500);
+        });
+
+        it('text 应去掉 BOM，并正确解码被拆在不同分块中的多字节字符', async () => {
+            const payload = Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), Buffer.from('你好')]);
+            const url = await listen((_req, res) => {
+                res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+                // 在多字节字符中间切分
+                res.write(payload.subarray(0, 5));
+                setTimeout(() => res.end(payload.subarray(5)), 20);
+            });
+
+            const response = await createAdapter(1024).request<string>({ method: 'GET', url, responseType: 'text' });
+            expect(response.data).to.equal('你好');
+        });
+
+        it('json 应去掉 BOM 后解析', async () => {
+            const url = await listen((_req, res) => {
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), Buffer.from('{"name":"你好"}')]));
+            });
+
+            const response = await createAdapter(1024).request<any>({ method: 'GET', url, responseType: 'json' });
+            expect(response.data).to.deep.equal({ name: '你好' });
+        });
+
+        it('未超限时 blob 应保留内容与 content-type', async () => {
+            const url = await listen((_req, res) => {
+                res.writeHead(200, { 'content-type': 'text/plain' });
+                res.end('hello');
+            });
+
+            const response = await createAdapter(1024).request<Blob>({ method: 'GET', url, responseType: 'blob' });
+            expect(response.data.size).to.equal(5);
+            expect(response.data.type).to.equal('text/plain');
+            expect(await response.data.text()).to.equal('hello');
+        });
+
+        it('未超限时 formdata 应能解析 multipart 响应', async () => {
+            const form = new FormData();
+            form.append('name', 'nstarter');
+            const multipart = new Response(form);
+            const contentType = multipart.headers.get('content-type')!;
+            const payload = Buffer.from(await multipart.arrayBuffer());
+            const url = await listen((_req, res) => {
+                res.writeHead(200, { 'content-type': contentType });
+                res.end(payload);
+            });
+
+            const response = await createAdapter(10 * 1024).request<FormData>({
+                method: 'GET',
+                url,
+                responseType: 'formdata'
+            });
+            expect(response.data.get('name')).to.equal('nstarter');
+        });
+
+        it('stream 响应不受 maxResponseBodySize 限制', async () => {
+            const url = await listen((_req, res) => {
+                res.writeHead(200, { 'content-type': 'application/octet-stream' });
+                res.end(Buffer.alloc(2048, 1));
+            });
+
+            const response = await createAdapter(10).request<Readable>({ method: 'GET', url, responseType: 'stream' });
+            let total = 0;
+            for await (const chunk of response.data) {
+                total += (chunk as Buffer).length;
+            }
+            expect(total).to.equal(2048);
+        });
+
+        // 小于与大于 undici body.dump() 默认上限（128KB）各一例：dump() 对小于上限的情况仍会挂住
+        [ '1000', '999999' ].forEach((contentLength) => {
+            it(`304 响应携带 Content-Length: ${ contentLength } 时不应一直等待不存在的响应体`, async () => {
+                const url = await listen((_req, res) => {
+                    res.writeHead(304, { 'content-length': contentLength });
+                    res.end();
+                });
+
+                const startedAt = Date.now();
+                const response = await createAdapter(10, { timeout: 0 }).request<string>({
+                    method: 'GET',
+                    url,
+                    responseType: 'text',
+                    timeout: 3000
+                });
+
+                expect(response.status).to.equal(304);
+                expect(response.data).to.equal('');
+                expect(Date.now() - startedAt).to.be.lessThan(1000);
+            });
+        });
+
+        it('maxResponseBodySize 为 0、负数、NaN、Infinity、null 或 undefined 时不应限制', async () => {
+            const url = await listen((_req, res) => {
+                res.writeHead(200, { 'content-type': 'text/plain' });
+                res.end('x'.repeat(2048));
+            });
+
+            for (const invalid of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, undefined, null]) {
+                const response = await createAdapter(invalid as any).request<string>({
+                    method: 'GET',
+                    url,
+                    responseType: 'text'
+                });
+                expect(response.data).to.have.length(2048);
+            }
+        });
+    });
+
+    describe('请求级 dispatcher 释放', () => {
+        let server: Server;
+        let url: string;
+        let closeCalls: number;
+        const originalClose = Agent.prototype.close;
+
+        beforeEach(async () => {
+            setGlobalDispatcher(originalDispatcher);
+            closeCalls = 0;
+            (Agent.prototype as any).close = function (...args: any[]) {
+                // undici 的 close() 不带回调时会在内部再调用一次带回调的 close()，只统计外部的调用
+                if (typeof args[0] !== 'function') {
+                    closeCalls += 1;
+                }
+                return (originalClose as any).apply(this, args);
+            };
+            server = createServer((req, res) => {
+                if (req.url === '/stream') {
+                    res.writeHead(200);
+                    let sent = 0;
+                    const timer = setInterval(() => {
+                        res.write('x'.repeat(1000));
+                        sent += 1;
+                        if (sent >= 5) {
+                            clearInterval(timer);
+                            res.end();
+                        }
+                    }, 30);
+                    res.on('close', () => clearInterval(timer));
+                    return;
+                }
+                res.writeHead(200, { 'content-type': 'text/plain' });
+                res.end('ok');
+            });
+            await new Promise<void>((resolve) => {
+                server.listen(0, '127.0.0.1', resolve);
+            });
+            url = `http://127.0.0.1:${ (server.address() as AddressInfo).port }`;
+        });
+
+        afterEach(async () => {
+            (Agent.prototype as any).close = originalClose;
+            await stopServer(server);
+        });
+
+        const insecureAdapter = (): UndiciAdapter => new UndiciAdapter(defaultRequestConfig, {
+            ...defaultSecurityConfig,
+            rejectUnauthorized: false
+        });
+
+        it('需要独立 Agent 的请求完成后应关闭该 Agent', async () => {
+            const response = await insecureAdapter().request<string>({
+                method: 'GET',
+                url: `${ url }/ok`,
+                responseType: 'text'
+            });
+
+            expect(response.data).to.equal('ok');
+            expect(closeCalls).to.equal(1);
+        });
+
+        it('请求失败时同样应关闭独立 Agent', async () => {
+            try {
+                await insecureAdapter().request({ method: 'GET', url: 'http://127.0.0.1:1/', responseType: 'text' });
+                expect.fail('应该抛出连接错误');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(HttpError);
+            }
+            expect(closeCalls).to.equal(1);
+        });
+
+        it('stream 响应在 Agent 关闭后仍应能读完', async () => {
+            const response = await insecureAdapter().request<Readable>({
+                method: 'GET',
+                url: `${ url }/stream`,
+                responseType: 'stream'
+            });
+
+            // sendRequest 已返回并触发了 close()，流仍应完整可读
+            expect(closeCalls).to.equal(1);
+            let total = 0;
+            for await (const chunk of response.data) {
+                total += (chunk as Buffer).length;
+            }
+            expect(total).to.equal(5000);
+        });
+
+        it('使用全局 dispatcher 的请求不应关闭任何 Agent', async () => {
+            const response = await new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig).request<string>({
+                method: 'GET',
+                url: `${ url }/ok`,
+                responseType: 'text'
+            });
+
+            expect(response.data).to.equal('ok');
+            expect(closeCalls).to.equal(0);
         });
     });
 
@@ -1328,15 +1778,14 @@ describe('UndiciAdapter', () => {
 
         it('readResponseBody 在 formdata 读取失败时应抛出包装错误', async () => {
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const fakeResponse: any = {
-                body: {
-                    formData: async () => { throw new Error('no formdata'); }
-                },
-                headers: {}
-            };
+            const fakeResponse = createFailingResponse('no formdata');
 
             try {
-                await (adapter as any).readResponseBody(fakeResponse, 'formdata');
+                await (adapter as any).readResponseBody(fakeResponse, {
+                    method: 'GET',
+                    url: 'https://api.test',
+                    responseType: 'formdata'
+                });
                 throw new Error('should throw');
             } catch (error) {
                 expect((error as Error).message).to.include('Failed to read response body');
@@ -1423,15 +1872,13 @@ describe('UndiciAdapter', () => {
 
         it('readResponseBody default 分支抛错时应包装错误', async () => {
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const fakeResponse: any = {
-                body: {
-                    text: async () => { throw new Error('text fail'); }
-                },
-                headers: {}
-            };
+            const fakeResponse = createFailingResponse('text fail');
 
             try {
-                await (adapter as any).readResponseBody(fakeResponse, undefined);
+                await (adapter as any).readResponseBody(fakeResponse, {
+                    method: 'GET',
+                    url: 'https://api.test'
+                });
                 throw new Error('should throw');
             } catch (error) {
                 expect((error as Error).message).to.include('Failed to read response body');
@@ -1441,34 +1888,34 @@ describe('UndiciAdapter', () => {
 
         it('readResponseBody text 分支抛错时应包装错误', async () => {
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const fakeResponse: any = {
-                body: {
-                    text: async () => { throw new Error('text error'); }
-                },
-                headers: {}
-            };
+            const fakeResponse = createFailingResponse('text error');
 
             try {
-                await (adapter as any).readResponseBody(fakeResponse, 'text');
+                await (adapter as any).readResponseBody(fakeResponse, {
+                    method: 'GET',
+                    url: 'https://api.test',
+                    responseType: 'text'
+                });
                 throw new Error('should throw');
             } catch (error) {
+                expect((error as Error).message).to.include('Failed to read response body');
                 expect((error as Error).message).to.include('text error');
             }
         });
 
         it('readResponseBody blob 分支抛错时应包装错误', async () => {
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const fakeResponse: any = {
-                body: {
-                    blob: async () => { throw new Error('blob error'); }
-                },
-                headers: {}
-            };
+            const fakeResponse = createFailingResponse('blob error');
 
             try {
-                await (adapter as any).readResponseBody(fakeResponse, 'blob');
+                await (adapter as any).readResponseBody(fakeResponse, {
+                    method: 'GET',
+                    url: 'https://api.test',
+                    responseType: 'blob'
+                });
                 throw new Error('should throw');
             } catch (error) {
+                expect((error as Error).message).to.include('Failed to read response body');
                 expect((error as Error).message).to.include('blob error');
             }
         });

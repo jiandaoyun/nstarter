@@ -4,7 +4,8 @@
 
 import { expect } from 'chai';
 import {
-    BaseHttpAdapter
+    BaseHttpAdapter,
+    HttpError
 } from '../../src';
 import type {
     HttpRequestOptions,
@@ -223,6 +224,58 @@ describe('BaseHttpAdapter', () => {
                 expect.fail('应该抛出错误');
             } catch (error) {
                 expect(adapter.requestCount).to.equal(3); // 1 + 2 retries
+            }
+        });
+
+        const expectRequestCount = async (
+            retries: number,
+            failureError: unknown,
+            expected: number
+        ): Promise<void> => {
+            const adapter = new TestAdapter({ ...defaultRequestConfig, retries, retryDelay: 10 }, defaultSecurityConfig);
+            adapter.shouldFail = true;
+            adapter.failureError = failureError;
+
+            try {
+                await adapter.request({
+                    method: 'GET',
+                    url: 'https://example.com'
+                });
+                expect.fail('应该抛出错误');
+            } catch (error) {
+                expect(error).to.equal(failureError);
+            }
+            expect(adapter.requestCount).to.equal(expected);
+        };
+
+        it('HttpError 默认可重试', async () => {
+            const error = new HttpError('temporary', 'ECONNRESET');
+            expect(error.retriable).to.equal(true);
+            await expectRequestCount(2, error, 3);
+        });
+
+        it('HttpError 声明 retriable 为 false 时不应重试', async () => {
+            await expectRequestCount(
+                2,
+                new HttpError('deterministic', 'ERR_DETERMINISTIC', undefined, undefined, undefined, false),
+                1
+            );
+        });
+
+        it('抛出非对象错误时应按默认策略重试', async () => {
+            const adapter = new TestAdapter({ ...defaultRequestConfig, retries: 1, retryDelay: 10 }, defaultSecurityConfig);
+            adapter.shouldFail = true;
+            adapter.failureError = 'boom';
+
+            try {
+                await adapter.request({
+                    method: 'GET',
+                    url: 'https://example.com'
+                });
+                expect.fail('应该抛出错误');
+            } catch (error) {
+                expect(error).to.equal('boom');
+                expect(adapter.requestCount).to.equal(2);
             }
         });
 
