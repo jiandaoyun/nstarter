@@ -6,6 +6,7 @@ import { expect } from 'chai';
 import nock from 'nock';
 import { AxiosAdapter } from '../../src';
 import {
+    MAX_RESPONSE_SIZE_TOLERANCE_RATIO,
     HttpError,
     ResponseTooLargeError
 } from '../../src';
@@ -649,7 +650,7 @@ describe('AxiosAdapter', () => {
             const raw = randomBytes(max);
             const compressed = gzipSync(raw);
             expect(compressed.length).to.be.greaterThan(max);
-            expect(compressed.length - max).to.be.lessThan(Math.ceil(max * 0.01));
+            expect(compressed.length - max).to.be.lessThan(Math.ceil(max * MAX_RESPONSE_SIZE_TOLERANCE_RATIO));
 
             const url = await startServer((_req, res) => {
                 res.writeHead(200, {
@@ -670,7 +671,7 @@ describe('AxiosAdapter', () => {
 
         it('Content-Length 超过上限加容差时应仍由预检提前中止', async () => {
             const max = 1024 * 1024;
-            const declared = max + Math.ceil(max * 0.01) + 1;
+            const declared = max + Math.ceil(max * MAX_RESPONSE_SIZE_TOLERANCE_RATIO) + 1;
             const url = await startServer((_req, res) => {
                 res.writeHead(200, {
                     'content-type': 'application/octet-stream',

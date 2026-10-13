@@ -49,6 +49,13 @@ export const DEFAULT_REQUEST_CONFIG: RequestConfig = {
 };
 
 /**
+ * 响应体大小预检的线上长度容差比例。
+ * axios 的 onDownloadProgress.total 是压缩后的 Content-Length，而 maxContentLength 按解压后计数；
+ * 不可压缩数据经 gzip 等压缩后可能略大于解压大小，预检仅在超过上限该比例时提前中止。
+ */
+export const MAX_RESPONSE_SIZE_TOLERANCE_RATIO = 0.01;
+
+/**
  * 默认 HTTP 客户端配置
  */
 export const DEFAULT_HTTP_CLIENT_CONFIG: HttpClientConfig = {
