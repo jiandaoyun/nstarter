@@ -123,7 +123,7 @@ export class AxiosAdapter extends BaseHttpAdapter {
      * 这里借助 onDownloadProgress 的 total（响应头 Content-Length），在首个分块到达时就中止请求。
      * - 无 Content-Length（chunked）时不触发，由 axios 的分块累计兜底；
      * - stream 响应不启用，避免额外插入转换流；
-     * - total 是线上字节，对几乎不可压缩的 gzip 响应可能略大于解压后的大小，因此保留512KB的固定容差。
+     * - total 是线上字节，对几乎不可压缩的 gzip 响应可能略大于解压后的大小，因此比较时保留 1% 的固定容差。
      */
     private createBodySizeGuard(options: HttpRequestOptions): {
         signal?: AbortSignal,
@@ -140,8 +140,7 @@ export class AxiosAdapter extends BaseHttpAdapter {
         return {
             signal: controller.signal,
             onDownloadProgress: (event) => {
-                // 512 * 1024 是线上 Content-Length 相对解压后大小的固定容差（覆盖 gzip/deflate/br 对不可压缩数据的格式开销）
-                if (typeof event.total === 'number' && event.total > maxRespBodySize + 512 * 1024) {
+                if (typeof event.total === 'number' && event.total > maxRespBodySize + Math.ceil(maxRespBodySize * 0.01)) {
                     exceeded = true;
                     controller.abort();
                 }
