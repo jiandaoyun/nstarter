@@ -271,7 +271,7 @@ export class NsHttpClient implements IHttpClient {
         // 需要重定向时，继续跟跳
         if (RedirectUtils.isRedirectStatus(response.status)) {
             try {
-                if (remainedRedirects == undefined || remainedRedirects <= 0) {
+                if (remainedRedirects === undefined || remainedRedirects <= 0) {
                     throw new Error('max redirects');
                 }
                 const redirectOptions = RedirectUtils.buildRedirectOptions(
@@ -284,7 +284,8 @@ export class NsHttpClient implements IHttpClient {
                     RedirectUtils.consumeRedirectTimeout(redirectOptions, startTime);
                     // 下一跳前，把中间响应的流先丢掉，以免占用连接
                     await this.discardResponseStream(response);
-                    return await this.safeRequest<T>(redirectOptions, --remainedRedirects);
+                    const nextRemainedRedirects = remainedRedirects - 1;
+                    return await this.safeRequest<T>(redirectOptions, nextRemainedRedirects);
                 }
             } catch (error) {
                 await this.discardResponseStream(response);
