@@ -284,8 +284,8 @@ export class NsHttpClient implements IHttpClient {
                     RedirectUtils.consumeRedirectTimeout(redirectOptions, startTime);
                     // 下一跳前，把中间响应的流先丢掉，以免占用连接
                     await this.discardResponseStream(response);
-                    const nextRedirects = remainedRedirects - 1;
-                    return await this.safeRequest<T>(redirectOptions, nextRedirects);
+                    const nextRemainedRedirects = remainedRedirects - 1;
+                    return await this.safeRequest<T>(redirectOptions, nextRemainedRedirects);
                 }
             } catch (error) {
                 await this.discardResponseStream(response);
