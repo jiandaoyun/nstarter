@@ -108,7 +108,8 @@ function shouldRewriteToGet(adapter: EClientAdapter, status: number, method: Htt
  */
 function isReplayable(body: unknown): boolean {
     if (
-        body == null
+        body === null
+        || body === undefined
         || typeof body === 'string'
         || typeof body === 'number'
         || typeof body === 'boolean'
