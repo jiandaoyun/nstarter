@@ -20,7 +20,10 @@ import type {
 import axios from 'axios';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import * as https from 'https';
-import { EClientAdapter } from '../const';
+import {
+    MAX_RESPONSE_SIZE_TOLERANCE_RATIO,
+    EClientAdapter
+} from '../const';
 import { RedirectUtils } from '../utils';
 
 
@@ -123,7 +126,8 @@ export class AxiosAdapter extends BaseHttpAdapter {
      * 这里借助 onDownloadProgress 的 total（响应头 Content-Length），在首个分块到达时就中止请求。
      * - 无 Content-Length（chunked）时不触发，由 axios 的分块累计兜底；
      * - stream 响应不启用，避免额外插入转换流；
-     * - total 是线上字节，对几乎不可压缩的 gzip 响应可能略大于解压后的大小。
+     * - total 是线上字节，对几乎不可压缩的 gzip 响应可能略大于解压后的大小，
+     *   因此比较时保留 MAX_RESPONSE_SIZE_TOLERANCE_RATIO 的容差。
      */
     private createBodySizeGuard(options: HttpRequestOptions): {
         signal?: AbortSignal,
@@ -140,7 +144,7 @@ export class AxiosAdapter extends BaseHttpAdapter {
         return {
             signal: controller.signal,
             onDownloadProgress: (event) => {
-                if (typeof event.total === 'number' && event.total > maxRespBodySize) {
+                if (typeof event.total === 'number' && event.total > maxRespBodySize + Math.ceil(maxRespBodySize * MAX_RESPONSE_SIZE_TOLERANCE_RATIO)) {
                     exceeded = true;
                     controller.abort();
                 }

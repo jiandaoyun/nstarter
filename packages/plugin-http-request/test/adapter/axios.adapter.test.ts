@@ -6,6 +6,7 @@ import { expect } from 'chai';
 import nock from 'nock';
 import { AxiosAdapter } from '../../src';
 import {
+    MAX_RESPONSE_SIZE_TOLERANCE_RATIO,
     HttpError,
     ResponseTooLargeError
 } from '../../src';
@@ -22,6 +23,8 @@ import {
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
+import { gzipSync } from 'node:zlib';
+import { randomBytes } from 'node:crypto';
 
 describe('AxiosAdapter', () => {
     const defaultRequestConfig: RequestConfig = {
@@ -639,6 +642,58 @@ describe('AxiosAdapter', () => {
 
             const response = await adapter.request<string>({ method: 'GET', url, responseType: 'text' });
             expect(response.data).to.have.length(100);
+        });
+
+        it('gzip 响应解压后未超限、Content-Length 略大于上限时不应被预检误拒', async () => {
+            // 用不可压缩数据构造「解压后 = 上限、压缩后略大」；体积保持较小，避免与测试文件中的 nock 在大响应上的交互问题
+            const max = 64 * 1024;
+            const raw = randomBytes(max);
+            const compressed = gzipSync(raw);
+            expect(compressed.length).to.be.greaterThan(max);
+            expect(compressed.length - max).to.be.lessThan(Math.ceil(max * MAX_RESPONSE_SIZE_TOLERANCE_RATIO));
+
+            const url = await startServer((_req, res) => {
+                res.writeHead(200, {
+                    'content-type': 'application/octet-stream',
+                    'content-encoding': 'gzip',
+                    'content-length': String(compressed.length)
+                });
+                res.end(compressed);
+            });
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                maxResponseBodySize: max
+            }, defaultSecurityConfig);
+
+            const response = await adapter.request<Buffer>({ method: 'GET', url, responseType: 'arraybuffer' });
+            expect(response.data.byteLength).to.equal(max);
+        });
+
+        it('Content-Length 超过上限加容差时应仍由预检提前中止', async () => {
+            const max = 1024 * 1024;
+            const declared = max + Math.ceil(max * MAX_RESPONSE_SIZE_TOLERANCE_RATIO) + 1;
+            const url = await startServer((_req, res) => {
+                res.writeHead(200, {
+                    'content-type': 'application/octet-stream',
+                    'content-length': String(declared)
+                });
+                res.write(Buffer.alloc(1024, 1));
+            });
+            const adapter = new AxiosAdapter({
+                ...defaultRequestConfig,
+                maxResponseBodySize: max,
+                timeout: 5000
+            }, defaultSecurityConfig);
+            const started = Date.now();
+
+            try {
+                await adapter.request({ method: 'GET', url, responseType: 'arraybuffer' });
+                expect.fail('应该抛出响应体超限错误');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(ResponseTooLargeError);
+                expect(error.retriable).to.equal(false);
+            }
+            expect(Date.now() - started).to.be.lessThan(1000);
         });
 
         it('整次请求超时与预检同时启用时仍应报超时', async () => {
