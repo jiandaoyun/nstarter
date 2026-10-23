@@ -60,6 +60,31 @@ export class ResponseTooLargeError extends HttpError {
 }
 
 /**
+ * 整次请求超时错误
+ */
+export class RequestTimeoutError extends HttpError {
+    /**
+     * @param timeout 整次请求的超时时间（毫秒）
+     * @param request 请求选项
+     * @param cause 底层错误
+     */
+    constructor(
+        public readonly timeout: number | undefined,
+        request: HttpRequestOptions,
+        public readonly cause?: unknown
+    ) {
+        // cause 保留底层错误，调用方可以据此判断超时发生在哪个阶段, 比如TCP 建连阶段超时为 UND_ERR_CONNECT_TIMEOUT
+        super(
+            `timeout of ${ timeout }ms exceeded`,
+            'ECONNABORTED',
+            undefined,
+            undefined,
+            request
+        );
+    }
+}
+
+/**
  * 安全验证错误
  */
 export class SecurityError extends Error {
