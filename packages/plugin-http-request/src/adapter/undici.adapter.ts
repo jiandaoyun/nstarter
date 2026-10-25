@@ -204,7 +204,7 @@ export class UndiciAdapter extends BaseHttpAdapter {
         const agent = new ProxyAgent({
             uri: proxyUrl,
             connectTimeout: timeout,
-            connect: {
+            requestTls: {
                 rejectUnauthorized: this.securityConfig.rejectUnauthorized
             }
         });
@@ -228,7 +228,7 @@ export class UndiciAdapter extends BaseHttpAdapter {
         const agent = new ProxyAgent({
             uri: proxyUrl,
             connectTimeout: timeout,
-            connect: {
+            requestTls: {
                 rejectUnauthorized: this.securityConfig.rejectUnauthorized
             }
         });
