@@ -8,6 +8,7 @@ import type {
 } from '../types';
 import {
     HttpError,
+    RequestTimeoutError,
     ResponseTooLargeError
 } from '../types';
 import { BaseHttpAdapter } from './base';
@@ -88,13 +89,7 @@ export class UndiciAdapter extends BaseHttpAdapter {
             return httpResponse;
         } catch (error: unknown) {
             if (timeoutState.timedOut) {
-                throw new HttpError(
-                    `timeout of ${ timeoutState.timeout }ms exceeded`,
-                    'ECONNABORTED',
-                    undefined,
-                    undefined,
-                    options
-                );
+                throw new RequestTimeoutError(timeoutState.timeout, options, error);
             }
             throw this.handleUndiciError(error, options);
         } finally {

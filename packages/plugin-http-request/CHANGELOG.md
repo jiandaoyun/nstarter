@@ -1,5 +1,7 @@
 # Changelog
 
+* 0.1.14
+    * `undici` 适配器的整次请求超时附加底层错误信息. 
 * 0.1.13
     * 第三方请求库不再自行跟跳 3XX，由客户端逐跳重新做 SSRF 校验，避免重定向绕过防护.
     * `undici` 适配器的 `maxResponseBodySize` 改为下载期限制：预检 `Content-Length` 并逐分块累计字节数，超限立即中断，不再先读入内存再比较；`axios` 适配器同步补充 `Content-Length` 预检.

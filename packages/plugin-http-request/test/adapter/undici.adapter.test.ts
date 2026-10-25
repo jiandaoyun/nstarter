@@ -9,7 +9,8 @@ import {
     setGlobalDispatcher,
     getGlobalDispatcher,
     Agent,
-    ProxyAgent
+    ProxyAgent,
+    errors
 } from 'undici';
 import {
     createServer,
@@ -21,6 +22,7 @@ import { Readable } from 'node:stream';
 import { UndiciAdapter } from '../../src';
 import {
     HttpError,
+    RequestTimeoutError,
     ResponseTooLargeError
 } from '../../src';
 import type {
@@ -1182,6 +1184,66 @@ describe('UndiciAdapter', () => {
                 expect(error.message).to.equal('timeout of 90ms exceeded');
             } finally {
                 await stopServer(server);
+            }
+        });
+
+        it('连上后等不到响应时，整次请求超时应保留底层的中断错误', async () => {
+            setGlobalDispatcher(originalDispatcher);
+            // 收下请求但一直不响应
+            const server = createServer(() => undefined);
+            await new Promise<void>((resolve) => {
+                server.listen(0, '127.0.0.1', () => resolve());
+            });
+            const { port } = server.address() as AddressInfo;
+            const adapter = new UndiciAdapter({
+                ...defaultRequestConfig,
+                timeout: 90
+            }, defaultSecurityConfig);
+
+            try {
+                await adapter.request({
+                    method: 'POST',
+                    url: `http://127.0.0.1:${ port }/`,
+                    body: { a: 1 }
+                });
+                expect.fail('应该抛出整次请求超时错误');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(RequestTimeoutError);
+                expect(error.code).to.equal('ECONNABORTED');
+                expect(error.message).to.equal('timeout of 90ms exceeded');
+                expect(error.cause?.name).to.equal('AbortError');
+            } finally {
+                await stopServer(server);
+            }
+        });
+
+        it('TCP 建连阶段超时时，整次请求超时应保留底层的建连超时错误', async () => {
+            // 握手一直完成不了，150 毫秒后以建连超时失败
+            const hangingAgent = new Agent({
+                connect: (_options, callback) => {
+                    setTimeout(() => callback(new errors.ConnectTimeoutError(), null), 150);
+                }
+            });
+            setGlobalDispatcher(hangingAgent);
+            const adapter = new UndiciAdapter({
+                ...defaultRequestConfig,
+                timeout: 90
+            }, defaultSecurityConfig);
+
+            try {
+                await adapter.request({
+                    method: 'POST',
+                    url: 'http://127.0.0.1:9/',
+                    body: { a: 1 }
+                });
+                expect.fail('应该抛出整次请求超时错误');
+            } catch (error: any) {
+                expect(error).to.be.instanceOf(RequestTimeoutError);
+                expect(error.code).to.equal('ECONNABORTED');
+                expect(error.message).to.equal('timeout of 90ms exceeded');
+                expect(error.cause?.code).to.equal('UND_ERR_CONNECT_TIMEOUT');
+            } finally {
+                await hangingAgent.close();
             }
         });
     });
