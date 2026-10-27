@@ -20,6 +20,8 @@ describe('Config', () => {
             expect(config.security.allowPrivateIp).to.be.false;
             expect(config.security.rejectUnauthorized).to.be.true;
             expect(config.request.timeout).to.be.undefined;
+            expect(config.request.maxRequestBodySize).to.equal(10 * 1024 * 1024);
+            expect(config.request.maxResponseBodySize).to.equal(50 * 1024 * 1024);
         });
 
         it('应该将用户配置与默认配置合并', () => {
@@ -140,15 +142,17 @@ describe('Config', () => {
             expect(() => validateConfig(config)).to.throw(/max redirects/i);
         });
 
-        it('应该拒绝非正数最大请求体大小', () => {
-            const config = mergeConfig({ request: { maxRequestBodySize: 0 } as any });
-            expect(() => validateConfig(config)).to.throw(/max request body size/i);
-        });
+        for (const size of [0, -2, -10]) {
+            it(`应该拒绝最大请求体大小 ${ size }`, () => {
+                const config = mergeConfig({ request: { maxRequestBodySize: size } });
+                expect(() => validateConfig(config)).to.throw(/max request body size/i);
+            });
 
-        it('应该拒绝非正数最大响应体大小', () => {
-            const config = mergeConfig({ request: { maxResponseBodySize: 0 } as any });
-            expect(() => validateConfig(config)).to.throw(/max response body size/i);
-        });
+            it(`应该拒绝最大响应体大小 ${ size }`, () => {
+                const config = mergeConfig({ request: { maxResponseBodySize: size } });
+                expect(() => validateConfig(config)).to.throw(/max response body size/i);
+            });
+        }
 
         it('应该拒绝非正数日志体最大长度', () => {
             const config = mergeConfig({ logging: { bodyMaxLength: 0 } as any });

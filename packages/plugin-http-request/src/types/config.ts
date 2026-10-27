@@ -78,9 +78,9 @@ export interface RequestConfig {
     proxy?: ProxyConfig;
     /** 最大重定向次数 */
     maxRedirects: number;
-    /** 最大请求体大小（字节） */
+    /** 最大请求体大小（字节）；-1 表示不限制 */
     maxRequestBodySize: number;
-    /** 最大响应体大小（字节） */
+    /** 最大响应体大小（字节）；-1 表示不限制 */
     maxResponseBodySize: number;
 }
 

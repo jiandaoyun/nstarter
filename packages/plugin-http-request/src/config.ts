@@ -86,12 +86,12 @@ export function validateConfig(config: HttpClientConfig): void {
         throw new Error('Max redirects must be non-negative.');
     }
 
-    if (config.request.maxRequestBodySize <= 0) {
-        throw new Error('Max request body size must be positive.');
+    if (config.request.maxRequestBodySize !== -1 && config.request.maxRequestBodySize <= 0) {
+        throw new Error('Max request body size must be positive or -1 (unlimited).');
     }
 
-    if (config.request.maxResponseBodySize <= 0) {
-        throw new Error('Max response body size must be positive.');
+    if (config.request.maxResponseBodySize !== -1 && config.request.maxResponseBodySize <= 0) {
+        throw new Error('Max response body size must be positive or -1 (unlimited).');
     }
 
     // 验证日志配置

@@ -67,8 +67,8 @@ const client = new NsHttpClient({
     retries: 3,                      // 重试次数（默认 0）
     retryDelay: 1000,                // 重试延迟（毫秒，默认 1 秒）
     maxRedirects: 5,                 // 最大重定向次数（默认 5）
-    maxRequestBodySize: 10 * 1024 * 1024,   // 最大请求体大小（字节，默认 10MB）
-    maxResponseBodySize: 50 * 1024 * 1024,  // 最大响应体大小（字节，默认 50MB）
+    maxRequestBodySize: 10 * 1024 * 1024,   // 最大请求体大小（字节，默认 10MB）；-1 表示不限制
+    maxResponseBodySize: 50 * 1024 * 1024,  // 最大响应体大小（字节，默认 50MB）；-1 表示不限制
     proxy: {                         // HTTP 代理配置（可选，不同于正向代理）
       host: 'proxy.example.com',
       port: 8080,
@@ -102,8 +102,8 @@ const client = new NsHttpClient({
 - `retries`: 请求失败时的重试次数
 - `retryDelay`: 重试延迟时间（毫秒）
 - `maxRedirects`: 最大重定向次数
-- `maxRequestBodySize`: 最大请求体大小限制（字节）
-- `maxResponseBodySize`: 最大响应体大小限制（字节）
+- `maxRequestBodySize`: 最大请求体大小限制（字节），`-1` 表示不限制，其他值必须为正数
+- `maxResponseBodySize`: 最大响应体大小限制（字节），`-1` 表示不限制，其他值必须为正数
 - `proxy`: HTTP 代理配置（注意：这与正向代理不同，详见 [正向代理配置](../proxy)）
 
 ## 默认配置值
@@ -150,6 +150,6 @@ const client = new NsHttpClient({
 | `retries` | `0` | 默认不重试 |
 | `retryDelay` | `1000` | 重试延迟时间，默认 1 秒（1000 毫秒） |
 | `maxRedirects` | `5` | 最大重定向次数，默认 5 次 |
-| `maxRequestBodySize` | `10485760` | 最大请求体大小，默认 10MB（10 * 1024 * 1024 字节） |
-| `maxResponseBodySize` | `52428800` | 最大响应体大小，默认 50MB（50 * 1024 * 1024 字节） |
+| `maxRequestBodySize` | `10485760` | 最大请求体大小，默认 10MB（10 * 1024 * 1024 字节）；`-1` 表示不限制 |
+| `maxResponseBodySize` | `52428800` | 最大响应体大小，默认 50MB（50 * 1024 * 1024 字节）；`-1` 表示不限制 |
 | `proxy` | `undefined` | 默认不使用 HTTP 代理 |
