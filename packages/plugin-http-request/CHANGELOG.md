@@ -1,5 +1,8 @@
 # Changelog
 
+* 0.1.15
+    * `maxRequestBodySize` 和 `maxResponseBodySize` 支持 `-1` 表示不限制大小.
+
 * 0.1.14
     * `undici` 适配器的整次请求超时附加底层错误信息. 
 * 0.1.13
