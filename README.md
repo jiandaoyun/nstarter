@@ -52,6 +52,8 @@ nstarter 是一套面向 Node.js + TypeScript 工程开发，设计的工程治�
 
 ### 开发准备
 
+最低环境要求为 Node.js `24.22.3` 和 npm `11.19.1`。Node.js `24.22.3` 已内置该版本的 npm。
+
 * 依赖安装
 
   ```bash

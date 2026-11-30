@@ -8,7 +8,7 @@ sidebar_position: 1
 使用 nstarter，需要预先安装 Node.js 环境和 npm 包管理器。
 
 - 操作系统：支持 Windows, macOS, Linux
-- 运行环境：Node.js >= 22.19.0, npm >= 10.9.0
+- 运行环境：Node.js >= 24.22.3，npm >= 11.19.1（Node.js 24.22.3 内置）
 - git 版本控制管理工具
 
 

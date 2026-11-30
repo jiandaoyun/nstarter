@@ -9,8 +9,8 @@ sidebar_position: 1
 
 ## 环境要求
 
-* node.js >= 22.19.0
-* npm >= 10.9.0
+* Node.js >= 24.22.3
+* npm >= 11.19.1（Node.js 24.22.3 内置）
 * git
 
 
