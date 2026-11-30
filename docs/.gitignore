@@ -4,6 +4,9 @@
 # Production
 /build
 
+# Local drafts
+/draft/
+
 # Generated files
 .docusaurus
 .cache-loader

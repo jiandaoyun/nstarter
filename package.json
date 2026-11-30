@@ -10,14 +10,14 @@
     "ci/toolbox/*"
   ],
   "scripts": {
-    "build": "npx nx run-many -t build",
-    "eslint": "npx nx run-many -t eslint",
-    "eslint:html": "npx nx run-many -t eslint:html",
-    "test": "npx nx run-many -t test",
+    "build": "nx run-many -t build",
+    "eslint": "nx run-many -t eslint",
+    "eslint:html": "nx run-many -t eslint:html",
+    "test": "nx run-many -t test",
     "pack": "mkdirp ./build && npm pack --workspaces --pack-destination ./build",
-    "upload": "npx nx run-many -t upload",
-    "clean": "npx nx run-many -t clean && rimraf .nx/cache && rimraf ./build",
-    "reset": "npx nx reset",
+    "upload": "nx run-many -t upload",
+    "clean": "nx run-many -t clean && rimraf .nx/cache && rimraf ./build",
+    "reset": "nx reset",
     "test:request": "nx run nstarter-http-request:test",
     "build:request": "nx run nstarter-http-request:build"
   },
@@ -27,19 +27,28 @@
     "@types/node": "^24.10.1",
     "@types/sinon": "^21.0.0",
     "@typescript-eslint/eslint-plugin": "^7.18.0",
+    "@typescript-eslint/parser": "^7.18.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
     "chai": "^6.0.1",
     "eslint": "^8.56.0",
-    "eslint-config-nstarter": "^4.0.1",
+    "eslint-config-nstarter": "4.1.0",
+    "eslint-plugin-import": "^2.29.1",
+    "eslint-plugin-node": "^11.1.0",
     "mkdirp": "^3.0.1",
     "mocha": "^11.7.2",
     "nstarter-tsconfig": "*",
-    "nx": "21.5.2",
+    "nx": "24.1.0",
     "nyc": "^17.1.0",
     "rimraf": "^6.0.1",
     "semver": "^7.7.2",
     "sinon": "^21.0.0",
     "ts-node": "^10.9.2",
-    "typescript": "~5.9.2"
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
+  },
+  "overrides": {
+    "eslint-config-nstarter@4.1.0": {
+      "typescript": "$typescript"
+    }
   },
   "engines": {
     "node": ">=24.22.3",
