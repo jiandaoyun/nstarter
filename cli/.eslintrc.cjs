@@ -3,6 +3,9 @@ module.exports = {
         "nstarter",
         "nstarter/typescript",
     ],
+    parserOptions: {
+        tsconfigRootDir: __dirname
+    },
     rules: {
         "max-lines-per-function": "off"
     },
