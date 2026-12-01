@@ -1,6 +1,6 @@
 {
   "name": "nstarter-otel-trace",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "nstarter OpenTelemetry 链路跟踪观测组件",
   "license": "MIT",
   "repository": {
@@ -10,10 +10,11 @@
   },
   "scripts": {
     "build": "rimraf dist && tsc --build tsconfig.json tsconfig.esm.json",
-    "test": "nyc --nycrc-path ../../.nycrc mocha --config ../../.mocharc.yml --require ts-node/register,test/setup.ts",
+    "pretest": "npm run build",
+    "test": "tsc -p test && c8 node --preserve-symlinks --stack-trace-limit=100 --test --test-timeout=5000 \"dist/.build/test/**/*.test.js\"",
     "eslint": "eslint --ext .js,.ts --config ../../.eslintrc.js ./src",
     "eslint:html": "npm run eslint -- --output-file ./lint/eslint.html --format html",
-    "clean": "rimraf dist && rimraf lint && rimraf coverage && rimraf .nyc_output",
+    "clean": "rimraf dist lint coverage",
     "upload": "npm-publish ./"
   },
   "main": "./dist/cjs/index.js",
@@ -28,12 +29,13 @@
     }
   },
   "dependencies": {
-    "@opentelemetry/api": "^1.9.0",
-    "@opentelemetry/instrumentation": "^0.200.0",
-    "@opentelemetry/sdk-node": "^0.200.0"
+    "@opentelemetry/api": "~1.10.0",
+    "@opentelemetry/instrumentation": "^0.301.2",
+    "@opentelemetry/sdk-node": "^0.301.2",
+    "@opentelemetry/sdk-trace": "~3.1.1"
   },
   "peerDependencies": {
-    "nstarter-core": ">=1.2.0 <2.0.0"
+    "nstarter-core": ">=1.4.0 <2.0.0"
   },
   "devDependencies": {
     "nstarter-core": "*"

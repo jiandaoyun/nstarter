@@ -1,1 +1,1 @@
-export * from './CustomBaggageSpanProcessor';
+export * from './CustomBaggageSpanProcessor.js';

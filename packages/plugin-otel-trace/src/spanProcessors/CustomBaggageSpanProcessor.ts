@@ -1,6 +1,6 @@
 import { propagation } from '@opentelemetry/api';
 import type { Context, BaggageEntry } from '@opentelemetry/api';
-import type { Span, ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace-base';
+import type { Span, ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace';
 
 /**
  * A custom span processor that extracts baggage from the parent context
@@ -22,15 +22,15 @@ export class CustomBaggageSpanProcessor implements SpanProcessor {
      */
     private _filter: (entry: [key: string, baggageEntry: BaggageEntry]) => boolean;
 
+    constructor(filter?: (entry: [key: string, baggageEntry: BaggageEntry]) => boolean) {
+        this._filter = filter || CustomBaggageSpanProcessor.defaultFilter;
+    }
+
     /**
      * Default filter function that accepts all baggage entries.
      * This can be overridden by passing a custom filter function to the constructor.
      */
     private static defaultFilter = (entry: [key: string, baggageEntry: BaggageEntry]) => true;
-
-    constructor(filter?: (entry: [key: string, baggageEntry: BaggageEntry]) => boolean) {
-        this._filter = filter || CustomBaggageSpanProcessor.defaultFilter;
-    }
 
     /**
      * Called when a {@link Span} is started, if the `span.isRecording()`

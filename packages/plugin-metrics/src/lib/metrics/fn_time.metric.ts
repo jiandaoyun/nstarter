@@ -1,6 +1,6 @@
-import { Counter } from 'prom-client';
-import { BaseMetric } from '../index';
-import type { IFnLabels } from '../../types';
+import { Counter } from '@prometheus-io/client';
+import { BaseMetric } from './base.metric.js';
+import type { IFnLabels } from '../../types.js';
 
 class FnTimeMetric extends BaseMetric<Counter<string>> {
     protected _metric = new Counter({

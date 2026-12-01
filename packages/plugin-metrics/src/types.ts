@@ -1,4 +1,4 @@
-import type { LabelValues } from 'prom-client';
+import type { LabelValues } from '@prometheus-io/client';
 
 export interface IReqLabels extends LabelValues<string> {
     method: string;

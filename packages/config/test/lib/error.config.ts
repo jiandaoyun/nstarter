@@ -1,4 +1,4 @@
-import { IConfig } from '../../src';
+import type { IConfig } from 'nstarter-config';
 
 /**
  * 异常配置

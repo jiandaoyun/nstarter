@@ -5,7 +5,7 @@
 
 ## 安装
 
-> `nstarter-otel-trace` 需要配合 `nstarter-core` 版本 >= 1.2.3 使用
+> `nstarter-otel-trace` 需要配合 `nstarter-core` 版本 `>=1.4.0 <2.0.0` 使用
 
 ```bash
 npm install -S nstarter-otel-trace
@@ -31,10 +31,11 @@ Node.js 开发中常用的 open-telemetry 组件还包括：
 
 ```typescript
 import { TraceSDK } from 'nstarter-otel-trace';
+import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace';
 
 // 跟踪配置
 const trace = new TraceSDK({
-    traceExporter: {},
+    traceExporter: new ConsoleSpanExporter(),
     instrumentations: [],
 });
 
@@ -43,7 +44,7 @@ trace.start();
 
 // 优雅关闭
 process.on("SIGTERM", () => {
-    sdk.shutdown()
+    trace.shutdown()
         .then(
             () => { console.log("SDK shut down successfully"); },
             (err) => { console.log("Error shutting down SDK", err); }
@@ -52,7 +53,7 @@ process.on("SIGTERM", () => {
 });
 ```
 
-下面给再出一个更符合实际场景应用的配置示例，通过 http 形式 otlp 协议将跟踪记录推送给中心化采集端，并自动注如常见 Node.js 工具框架的采集跟踪逻辑，同时指定了对 request id 的跟踪记录。 
+下面给出一个更符合实际场景应用的配置示例，通过 http 形式 otlp 协议将跟踪记录推送给中心化采集端，并自动注入常见 Node.js 工具框架的采集跟踪逻辑，同时指定了对 traceId 的跟踪记录。
 
 ```typescript
 import { TraceSDK, NStarterInstrumentation } from 'nstarter-otel-trace';
@@ -60,12 +61,12 @@ import { TraceSDK, NStarterInstrumentation } from 'nstarter-otel-trace';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { ExpressLayerType } from '@opentelemetry/instrumentation-express';
-import { Resource } from '@opentelemetry/resources';
+import { resourceFromAttributes } from '@opentelemetry/resources';
 import {
     ATTR_SERVICE_NAME,
     ATTR_SERVICE_VERSION,
 } from '@opentelemetry/semantic-conventions';
-import { TraceIdRatioBasedSampler } from '@opentelemetry/sdk-trace-base';
+import { TraceIdRatioBasedSampler } from '@opentelemetry/sdk-trace';
 
 import { ContextProvider } from 'nstarter-core';
 
@@ -84,14 +85,14 @@ export const trace = new TraceSDK({
                 requestHook: (span, info) => {
                     const context = ContextProvider.getContext();
                     if (context) {
-                        span.setAttribute('request_id', context.traceId);
+                        span.setAttribute('traceId', context.traceId);
                     }
                 }
             }
         }),
         new NStarterInstrumentation({})
     ],
-    resource: new Resource({
+    resource: resourceFromAttributes({
         [ATTR_SERVICE_NAME]: 'ns-app',
         [ATTR_SERVICE_VERSION]: '1.0',
     }),
@@ -149,7 +150,7 @@ Baggage 的信息只存在于上下文中，并不会直接出现在Span 的属�
 ```typescript
 import { span, CustomBaggageSpanProcessor } from 'nstarter-otel-trace';
 
-import { SimpleSpanProcessor, ConsoleSpanExporter } from '@opentelemetry/sdk-trace-base';
+import { SimpleSpanProcessor, ConsoleSpanExporter } from '@opentelemetry/sdk-trace';
 import { TraceSDK } from 'nstarter-otel-trace';
 import { propagation, context, trace as otelTrace } from '@opentelemetry/api';
 
@@ -160,7 +161,7 @@ const trace = new TraceSDK({
     // 其他配置
     spanProcessors: [
         new CustomBaggageSpanProcessor(),   // 自动将 Baggage 信息添加到 Span 属性中
-        new SimpleSpanProcessor(traceExporter)
+        new SimpleSpanProcessor({ exporter: traceExporter })
     ]
 });
 
@@ -204,7 +205,7 @@ service.f1();
 
 > ℹ️ `NStarterInstrumentation` 目前为实验性功能，其实现依赖了原型链对象属性注入的特性，可能会与其他依赖注入实现的包装工具存在行为冲突。
 
-使用方法示例:
+在加载通过 CommonJS 引入 `nstarter-core` 的业务服务前启动 SDK，使 instrumentation 能拦截服务注册。
 
 ```typescript
 import { TraceSDK, NStarterInstrumentation } from 'nstarter-otel-trace';

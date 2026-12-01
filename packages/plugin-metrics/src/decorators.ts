@@ -1,4 +1,4 @@
-import { metricsMonitor } from './lib';
+import { metricsMonitor } from './lib/index.js';
 
 /**
  * 性能统计

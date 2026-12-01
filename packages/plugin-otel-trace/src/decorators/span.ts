@@ -1,8 +1,8 @@
-import type { ISpanFunctionWrapOptions } from '../utils';
+import type { ISpanFunctionWrapOptions } from '../utils.js';
 import { trace } from '@opentelemetry/api';
-import { getAsyncActiveSpanFunctionWrap, getActiveSpanFunctionWrap } from '../utils';
+import { getAsyncActiveSpanFunctionWrap, getActiveSpanFunctionWrap } from '../utils.js';
 
-import { pkg } from '../pkg';
+import { pkg } from '../pkg.js';
 
 /**
  * 跨度跟踪装饰器
@@ -15,15 +15,8 @@ export function span(name?: string, options?: ISpanFunctionWrapOptions) {
         const spanName = name || `${ target.constructor.name }::${ String(propertyKey) }`;
         const original = descriptor.value;
         const tracer = trace.getTracer(pkg.name);
-        if (original[Symbol.toStringTag] === 'AsyncFunction') {
-            // AsyncFunction
-            descriptor.value = async (...args: any[]) => {
-                return getAsyncActiveSpanFunctionWrap(original, tracer, spanName, options).apply(target, args);
-            };
-        } else {
-            descriptor.value = (...args: any[])=> {
-                return getActiveSpanFunctionWrap(original, tracer, spanName, options).apply(target, args);
-            };
-        }
+        descriptor.value = original[Symbol.toStringTag] === 'AsyncFunction'
+            ? getAsyncActiveSpanFunctionWrap(original, tracer, spanName, options)
+            : getActiveSpanFunctionWrap(original, tracer, spanName, options);
     };
 }

@@ -4,6 +4,9 @@ title: "变更记录"
 
 ## 未发布
 
+> [!NOTE]
+> 为后续兼容原生 ESM，各包升级时逐步为源码中的相对导入和再导出补全 `.js` 后缀。
+
 ### CI 构建环境
 
 * CI 切换至 Dockerfile 1.20 稳定语法，移除 `-labs`。使用内置 BuildKit 时，建议 Docker Engine 29.1+。

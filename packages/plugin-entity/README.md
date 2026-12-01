@@ -192,15 +192,29 @@ npm install -D typescript-json-schema
 
 ```bash
 typescript-json-schema \
-   ./src/entities/*.ts * \
+   ./tsconfig.schema.json "*" \
    --out ./resources/schema.entities.json \
    --required \
    --excludePrivate \
-   --ignoreErrors \
    --noExtraProps
 ```
 
-可以根据实际工程目录情况，自行指定需要包含的实体对象 Typescript 定义文件或者目录，并指定输出目录。schema 生成过程的参数也可以按照实际使用情况。
+在 `tsconfig.schema.json` 的 `include` 中列出实体源码目录。对于跨文件引用的 ESM 实体，可使用以下配置。
+
+```json
+{
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "experimentalDecorators": true,
+    "strictNullChecks": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "src/entities/**/*.ts"
+  ]
+}
+```
 
 另外，允许采用多种不同的方式生成多个不同的 JSON Schema 结构定义文件，以用于不同类型的数据结构校验。
 

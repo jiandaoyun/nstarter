@@ -1,10 +1,10 @@
 import 'reflect-metadata';
 import type { ValidateFunction } from 'ajv';
 
-import { SchemaManager } from './schema.manager';
+import { SchemaManager } from './schema.manager.js';
 import type { Definition } from 'typescript-json-schema';
-import { ValidationError } from './error';
-import { metaKey } from './enums';
+import { ValidationError } from './error.js';
+import { metaKey } from './enums.js';
 
 /**
  * 实体对象基类

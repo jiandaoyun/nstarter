@@ -1,2 +1,2 @@
-export { IConfig, IConfigLoaderOptions, ConfigLoadEvents } from './types';
-export { ConfigLoader } from './config_loader';
+export { IConfig, IConfigLoaderOptions, ConfigLoadEvents } from './types.js';
+export { ConfigLoader } from './config_loader.js';
