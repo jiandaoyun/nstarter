@@ -2,7 +2,10 @@
 
 ## v0.5.0
 
-* 升级配置加载依赖：`chokidar` 6.0.0、`js-yaml` 5.5.0，移除 `lodash` 和 `@types/js-yaml`
+* 升级基础组件依赖
+  - `chokidar` -> `6.0.0`
+  - `js-yaml` -> `5.5.0`
+* 移除 `lodash`、`@types/lodash` 和 `@types/js-yaml`
 * 修正 `ConfigLoader` 类型声明对工程全局 `Constructor` 的依赖
 
 ### Breaking changes
