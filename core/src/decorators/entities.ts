@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { entityMetaKey } from '../lib';
+import { entityMetaKey } from '../lib/index.js';
 
 /**
  * entities 注入嵌套 properties 装饰器

@@ -1,8 +1,8 @@
 import { injectable } from 'inversify';
 import { EventEmitter } from 'events';
 
-import { Logger } from '../loggers';
-import { ComponentEvents, ComponentState } from './types';
+import { Logger } from '../loggers/index.js';
+import { ComponentEvents, ComponentState } from './types.js';
 
 @injectable()
 export class BaseComponent extends EventEmitter {

@@ -11,6 +11,9 @@
 * 单元测试迁移到 `node:test` 和 `node:assert/strict`。
 * update: `requestId` 和 `traceId` 改用 Node.js 内置的 `crypto.randomUUID()`。
 
+> [!NOTE]
+> 为后续兼容原生 ESM，源码中的相对导入和再导出统一使用 `.js` 后缀。
+
 ## v1.3.0
 
 * 基础框架组件升级

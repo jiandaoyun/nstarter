@@ -6,7 +6,7 @@
 
 import { injectable } from 'inversify';
 import getDecorators from 'inversify-inject-decorators';
-import { controllerContainer, controllerMetaKey } from '../lib';
+import { controllerContainer, controllerMetaKey } from '../lib/index.js';
 
 const { lazyInject } = getDecorators(controllerContainer);
 

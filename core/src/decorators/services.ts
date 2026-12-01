@@ -1,8 +1,8 @@
 import getDecorators from 'inversify-inject-decorators';
 import { injectable } from 'inversify';
-import type { IServiceMeta } from '../lib';
-import { serviceMetaKey, getSvcContainer, defaultSvcScope } from '../lib';
-import { camelCase } from '../utils';
+import type { IServiceMeta } from '../lib/index.js';
+import { serviceMetaKey, getSvcContainer, defaultSvcScope } from '../lib/index.js';
+import { camelCase } from '../utils.js';
 /**
  * 服务注册装饰器生成方法
  * @param scope - 服务注册域
