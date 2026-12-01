@@ -100,6 +100,12 @@ build!: 将最低 Node.js 版本提高到 24
 BREAKING CHANGE: 使用 Node.js 22 的项目需要先升级到 Node.js 24。
 ```
 
+### Changelog 编写
+
+沿用各组件历史 CHANGELOG 的格式，用中文短句记录用户可感知的变化。破坏性变更简述影响和必要的迁移动作。
+
+提高 Node.js、npm 等基础环境的最低版本时，在“基础框架组件升级”下列出版本要求即可。
+
 ### 子目录规范
 
 维护 `docs/` 下的内容时，遵循 @docs/AGENTS.md 中的维护规范。

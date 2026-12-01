@@ -11,24 +11,6 @@ sidebar_position: 1
 - 运行环境：Node.js >= 24.22.3，npm >= 11.19.1（Node.js 24.22.3 内置）
 - git 版本控制管理工具
 
-### 现有项目何时切换到 TypeScript 7
-
-下游项目可以按自己的发布节奏升级编译器。切换前先确认项目使用的 `nstarter-tsconfig` 和自定义配置能通过 TS 7 编译，尤其要检查继承配置里的 `baseUrl`，TS 7 已移除该选项。
-
-如果项目的构建脚本调用 `tsc`，同时 Nx、ts-node 等工具还需要旧版编译器 API，可以在项目根目录并行安装两个稳定版：
-
-```json
-{
-  "devDependencies": {
-    "@typescript/native": "npm:typescript@^7.0.2",
-    "typescript": "npm:@typescript/typescript6@^6.0.2"
-  }
-}
-```
-
-运行 `npm install` 后，用 `npm exec -- tsc --version` 确认构建使用 7.x，用 `npm exec -- tsc6 --version` 确认兼容工具使用的 6.x 编译器已安装。若沿用 `eslint-config-nstarter@4.1.0`，其 TypeScript peer 声明为 5.x；本仓库在根目录用 `"overrides": { "eslint-config-nstarter@4.1.0": { "typescript": "$typescript" } }` 复用 TS 6。下游应在自己的 CI 中通过构建、lint 和测试后再切换发布构建。[Nx 官方配置说明](https://nx.dev/docs/kb/typescript-7)
-
-
 ## 安装/配置启动器
 
 为了方便快速启动新工程，nstarter 提供了 CLI 启动器工具方便项目初始化配置。
@@ -155,3 +137,30 @@ npm run start
 ```
 
 随后可以打开浏览器访问 `http://127.0.0.1:3000`
+
+## Typscript 7 适配建议
+
+如果 Nx、ts-node 等工具仍依赖旧版编译器 API，可将以下配置合并到根目录的 `package.json`。构建脚本中的 `tsc` 使用 TypeScript 7，工具通过 `typescript` 加载 TS 6 API。
+
+```json
+{
+  "devDependencies": {
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
+  }
+}
+```
+
+若项目使用 `eslint-config-nstarter@4.1.0`，请将该依赖固定为 `4.1.0`，并在根目录合并以下配置，让它复用 TS 6：
+
+```json
+{
+  "overrides": {
+    "eslint-config-nstarter@4.1.0": {
+      "typescript": "$typescript"
+    }
+  }
+}
+```
+
+升级前检查 tsconfig 及其继承配置，迁移已移除的 `baseUrl`。在 CI 中确认构建、lint 和测试通过后，再切换发布构建。[Nx 官方配置说明](https://nx.dev/docs/kb/typescript-7)
