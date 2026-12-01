@@ -15,6 +15,7 @@
 
 ### Breaking changes
 
+* MongoDB 驱动的服务端连接下限由 4.2 提高至 4.4，使用 MongoDB 4.2 的项目需先升级服务端
 * Mongoose 9 主要行为变化
   - `updateOne()`、`updateMany()` 和 `findOneAndUpdate()` 使用数组更新管道时，需显式启用 `updatePipeline: true`
   - `Schema.index()` 移除 `background` 选项

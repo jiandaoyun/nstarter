@@ -80,7 +80,7 @@ export interface RedisAdapter extends IRedis {
 
 nstarter-redis 提供了以下的配置参数，可用于配置服务器连接方式，支持 Standalone, Sentinels, Cluster 三种不同的服务器拓扑架构。支持 SSL 和密码认证。
 
-默认使用 RESP2。Redis 6.0 及以上可配置 `protocol: 3`，经代理连接时需确认代理支持 `HELLO 3`。连接器沿用 ioredis 的 `legacy` 返回值映射，例如 `ZSCORE` 仍返回字符串。
+ioredis 6.x 支持 Redis Server >= 6.2。连接器默认使用 RESP2，可配置 `protocol: 3` 启用 RESP3。经代理连接时需确认代理支持 `HELLO 3`。连接器沿用 ioredis 的 `legacy` 返回值映射，例如 `ZSCORE` 仍返回字符串。
 
 ```yaml
 redis:
