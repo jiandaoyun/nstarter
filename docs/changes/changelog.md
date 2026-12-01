@@ -2,6 +2,13 @@
 title: "变更记录"
 ---
 
+## 未发布
+
+### CI 构建环境
+
+* CI 切换至 Dockerfile 1.20 稳定语法，移除 `-labs`。使用内置 BuildKit 时，建议 Docker Engine 29.1+。
+* 文档站运行镜像升级至 `nginx:1.30.8-alpine`。
+
 ## 2026-04 变更记录
 
 - ![nstarter-http-request](https://img.shields.io/badge/nstarter--http--request-v0%2E1%2E4-orange?logo=npm&style=flat)

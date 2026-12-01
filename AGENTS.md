@@ -1,0 +1,111 @@
+## 工程简介
+
+nstarter 是一套面向 Node.js + TypeScript 工程开发，设计的工程治理脚手架，目标是简化团队协作场景下多工程维护复杂度。
+
+通过不同的模块组件，配合工程启动模板，可以实现 Node.js 项目的快速搭建，统一工程结构组织形式，降低团队协作负担。框架中已提供的模块包括公共核心组件，外围扩展包，开发环境配置管理等一系列工具。
+
+
+## 组件介绍
+
+- 通过相关组件目录下中 `README.md` 中的内容来进一步获取组件信息。
+- `nstarter` 框架工程采用 NX 配合 npm workspace 的方式，将各独立组件以 monorepo 的形式统一纳入管理。
+
+### 框架核心组件
+
+- [`nstarter-core`](./core) - 框架核心组件
+
+### 扩展包
+
+- [`nstartre-config`](./packages/config) - 配置装载管理器
+- [`nstarter-cache`](./packages/plugin-cache) - 缓存管理
+- [`nstarter-entity`](./packages/plugin-entity) - 数据传输结构实体化管理工具
+- [`nstarter-grpc`](./packages/plugin-grpc) - GRPC 通信插件
+- [`nstarter-lock`](./packages/plugin-lock) - 分布式锁插件，基于 Redis 实现
+- [`nstarter-metrics`](./packages/plugin-metrics) - 监控指标采集跟踪组件，基于 prometheus 规范
+- [`nstarter-mongodb`](./packages/plugin-mongodb) - mongodb 连接管理组件
+- [`nstarter-otel-trace`](./packages/plugin-otel-trace) - OpenTelemetry 分布式链路跟踪插件，用于业务方法的执行跟踪与性能分析
+- [`nstarter-rabbitmq`](./packages/plugin-rabbitmq) - rabbitmq 连接管理组件
+- [`nstarter-redis`](./packages/plugin-redis) - redis 连接管理组件
+- [`nstarter-utils`](./packages/utils) - 通用工具包
+
+
+### 开发组件
+
+- [`nstarter-cli`](./cli) - 工程启命令行工具
+- [`nstarter-circular`](./tools/circular) - 循环依赖检测工具
+- [`nstarter-tsconfig`](./development/tsconfig) - TypeScript 规则模板
+
+
+## 工程目录结构
+
+```text
+<nstarter>
+├── ci/
+│   └── toolbox/                # CI 构建工具
+├── cli/                        # 命令行启动器
+├── core/                       # 框架核心 (nstarter-core)
+├── development/                # 开发组件
+│   └── tsconfig/               # TypeScript 配置模板 (nstarter-tsconfig)
+├── docs/                       # 文档
+│   ├── changes/                # 变更说明
+│   └── docs/                   # 使用文档
+├── packages/                   # 扩展组件包
+│   ├── config                  # 配置装载管理 (nstarter-config)
+│   ├── package-*/              # 插件包
+│   └── utils/                  # 通用工具包 (nstarter-utils)
+├── tools/                      # 开发工具组件
+├── typings/                    # TypeScript 公共类型定义
+├── package.json                # 全局 npm 工作目录配置
+├── nx.json                     # nx 配置
+├── README.md                   # 工程说明文件
+└── LICENSE                     # 许可证文件
+```
+
+
+## 关键指令
+
+- `npm install`: 依赖安装
+- `npm run build`: 编译构建
+- `npm run test`: 单元测试
+- `npm run eslint`: 代码质量检测
+
+
+## 开发规范
+
+### Git 提交信息
+
+编写 Git 提交信息时，遵循 [Conventional Commits 1.0.0（约定式提交）](https://www.conventionalcommits.org/zh-hans/v1.0.0/)。
+
+```text
+<type>[可选 scope][!]: [任务号 ]<description>
+
+[可选正文]
+
+[可选脚注]
+```
+
+- 新增功能使用 `feat`，修复缺陷使用 `fix`。其他变更可按用途选用 `docs`、`build`、`ci`、`refactor`、`perf`、`test`、`style` 或 `chore` 等类型。
+- `scope` 可省略。填写时用圆括号包住范围，优先使用受影响的组件名，如 `(core)` 或 `(plugin-http-request)`。
+- 标题使用英文冒号和一个空格分隔前缀与简短描述。有关联任务时，在描述前写任务号并以空格分隔。同一任务拆分的每笔提交都沿用该任务号。需要补充原因或影响时，可添加正文。各部分之间留一个空行。
+- 破坏性变更必须在标题的冒号前加 `!`，或在脚注使用 `BREAKING CHANGE: <说明>`。仅使用 `!` 时，标题应说明不兼容的变化。
+
+```text
+fix(plugin-http-request): 保留请求超时的底层错误
+docs: g-7181922983 补充 Git 提交信息规范
+```
+
+```text
+build!: 将最低 Node.js 版本提高到 24
+
+BREAKING CHANGE: 使用 Node.js 22 的项目需要先升级到 Node.js 24。
+```
+
+### Changelog 编写
+
+沿用各组件历史 CHANGELOG 的格式，用中文短句记录用户可感知的变化。破坏性变更简述影响和必要的迁移动作。
+
+提高 Node.js、npm 等基础环境的最低版本时，在“基础框架组件升级”下列出版本要求即可。
+
+### 子目录规范
+
+维护 `docs/` 下的内容时，遵循 @docs/AGENTS.md 中的维护规范。

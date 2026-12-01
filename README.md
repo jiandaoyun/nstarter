@@ -52,6 +52,10 @@ nstarter 是一套面向 Node.js + TypeScript 工程开发，设计的工程治�
 
 ### 开发准备
 
+最低环境要求为 Node.js `24.22.3` 和 npm `11.19.1`。Node.js `24.22.3` 已内置该版本的 npm。
+
+根目录统一安装 Nx。各 workspace 通过 `tsc` 使用 TypeScript 7 编译，可用 `npm exec -- tsc --version` 查看版本。Nx 使用 TypeScript 6 的编译器 API。
+
 * 依赖安装
 
   ```bash

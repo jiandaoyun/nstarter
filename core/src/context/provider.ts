@@ -1,12 +1,12 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { AsyncLocalStorage } from 'async_hooks';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 
 import type { BaseContext } from './base.context';
 import type { IRequestContextIdGenerator, ContextItem, IContextMiddlewareOptions } from './types';
 
 export const defaultIdGenerator: IRequestContextIdGenerator = (req) => {
-    return uuidv4();
+    return randomUUID();
 };
 
 /**

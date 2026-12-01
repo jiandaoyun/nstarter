@@ -12,7 +12,9 @@
         "sourceMap": true,
         "declaration": false,
         "outDir": "${configDir}/dist",
-        "baseUrl": "${configDir}/src",
+        "rootDir": "${configDir}/src",
+        "paths": { "*": ["${configDir}/src/*"] },
+        "strict": false,
         "allowUnreachableCode": false,
         "allowUnusedLabels": false,
         "forceConsistentCasingInFileNames": true,
@@ -43,7 +45,10 @@
         ]
     },
     "include": [
-        "${configDir}/src/**/*"
+        "${configDir}/src/**/*",
+        "${configDir}/typings/**/*.d.ts",
+        "${configDir}/../typings/**/*.d.ts",
+        "${configDir}/../../typings/**/*.d.ts"
     ],
     "exclude": [
         "${configDir}/node_modules"

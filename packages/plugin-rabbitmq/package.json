@@ -8,7 +8,7 @@
     "directory": "packages/plugin-rabbitmq"
   },
   "scripts": {
-    "build": "rimraf dist && tsc --build tsconfig.json && tsc --build tsconfig.esm.json",
+    "build": "rimraf dist && tsc --build tsconfig.json tsconfig.esm.json",
     "test": "nyc --nycrc-path ../../.nycrc mocha --config ../../.mocharc.yml --unhandled-rejections=none",
     "eslint": "eslint --ext .js,.ts --config ../../.eslintrc.js ./src",
     "eslint:html": "npm run eslint -- --output-file ./lint/eslint.html --format html",
@@ -17,11 +17,11 @@
   },
   "exports": {
     ".": {
-      "default": "./dist/cjs/index.js",
       "types": "./dist/types/index.d.ts",
       "development": "./src/index.ts",
-      "import": "./dist/esm/index.js",
-      "require": "./dist/cjs/index.js"
+      "import": "./dist/cjs/index.js",
+      "require": "./dist/cjs/index.js",
+      "default": "./dist/cjs/index.js"
     }
   },
   "dependencies": {

@@ -8,9 +8,8 @@ sidebar_position: 1
 使用 nstarter，需要预先安装 Node.js 环境和 npm 包管理器。
 
 - 操作系统：支持 Windows, macOS, Linux
-- 运行环境：Node.js >= 22.19.0, npm >= 10.9.0
+- 运行环境：Node.js >= 24.22.3，npm >= 11.19.1（Node.js 24.22.3 内置）
 - git 版本控制管理工具
-
 
 ## 安装/配置启动器
 
@@ -138,3 +137,30 @@ npm run start
 ```
 
 随后可以打开浏览器访问 `http://127.0.0.1:3000`
+
+## Typscript 7 适配建议
+
+如果 Nx、ts-node 等工具仍依赖旧版编译器 API，可将以下配置合并到根目录的 `package.json`。构建脚本中的 `tsc` 使用 TypeScript 7，工具通过 `typescript` 加载 TS 6 API。
+
+```json
+{
+  "devDependencies": {
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
+  }
+}
+```
+
+若项目使用 `eslint-config-nstarter@4.1.0`，请将该依赖固定为 `4.1.0`，并在根目录合并以下配置，让它复用 TS 6：
+
+```json
+{
+  "overrides": {
+    "eslint-config-nstarter@4.1.0": {
+      "typescript": "$typescript"
+    }
+  }
+}
+```
+
+升级前检查 tsconfig 及其继承配置，迁移已移除的 `baseUrl`。在 CI 中确认构建、lint 和测试通过后，再切换发布构建。[Nx 官方配置说明](https://nx.dev/docs/kb/typescript-7)

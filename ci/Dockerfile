@@ -1,5 +1,5 @@
-# syntax=docker/dockerfile:1.7-labs
-ARG NODE_IMAGE=node:22.19.0-alpine
+# syntax=docker/dockerfile:1.20
+ARG NODE_IMAGE=node:24.22.3-alpine
 
 # 基础构建环境
 FROM ${NODE_IMAGE} as build-env

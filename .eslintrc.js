@@ -9,6 +9,8 @@ module.exports = {
         NodeJS: "readable"
     },
     parserOptions: {
+        project: true,
+        tsconfigRootDir: __dirname,
         warnOnUnsupportedTypeScriptVersion: false
     }
 };
