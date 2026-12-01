@@ -1,7 +1,6 @@
 {
   "extends": "nstarter-tsconfig",
   "compilerOptions": {
-    "module": "node20",
     "rootDir": ".",
     "outDir": "../dist/.build/test",
     "typeRoots": [

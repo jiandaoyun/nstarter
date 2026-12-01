@@ -1,9 +1,6 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "moduleResolution": "Node16",
-    "module": "node16",
-    "outDir": "${configDir}/dist/cjs",
-    "declarationDir": "${configDir}/dist/types"
+    "outDir": "${configDir}/dist/cjs"
   }
 }
