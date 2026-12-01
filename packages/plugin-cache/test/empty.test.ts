@@ -1,71 +1,39 @@
-import chai from 'chai';
-import { emptyService } from './services/empty.service';
-import { demoCacheStore } from './caches/demo.cache';
-import { demoService } from './services/demo.service';
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it } from 'node:test';
+import { createCacheService, MemoryCache } from './helpers/cache.js';
 
-const expect = chai.expect;
+describe('Cache values', () => {
+    const key = 'test';
+    let cache: MemoryCache;
+    let service: ReturnType<typeof createCacheService>;
 
-describe('Empty Value Cache Test', () => {
-    const cacheKey = 'test';
-    before(async () => {
-        // 初始值
-        demoCacheStore[cacheKey] = 0;
+    beforeEach(() => {
+        cache = new MemoryCache();
+        service = createCacheService(cache);
     });
 
-    it('cache undefined', async () => {
-        const result = await emptyService.updateData(cacheKey, undefined);
-        expect(result).to.be.undefined;
-        expect(demoCacheStore[cacheKey]).to.equal(0);
-        let value = await demoService.getData(cacheKey);
-        // undefined 为无效缓存
-        expect(value).not.to.be.undefined;
+    it('does not overwrite a cached value with undefined', async () => {
+        cache.store.set(key, 0);
+
+        assert.equal(await service.updateData(key, undefined), undefined);
+        assert.equal(cache.store.get(key), 0);
+        assert.equal(await service.getData(key), 0);
     });
 
-    it('cache null', async () => {
-        const result = await emptyService.updateData(cacheKey, null);
-        expect(result).to.be.null;
-        expect(demoCacheStore[cacheKey]).to.equal(null);
-        const value = await demoService.getData(cacheKey);
-        expect(value).to.be.null;
+    it('does not cache undefined returned on a miss', async () => {
+        await service.updateData(key, undefined);
+
+        assert.equal(await service.getData(key), undefined);
+        assert.equal(service.reads, 1);
+        assert.equal(cache.store.has(key), false);
     });
 
-    it('cache 0', async () => {
-        const result = await emptyService.updateData(cacheKey, 0);
-        expect(result).to.equal(0);
-        expect(demoCacheStore[cacheKey]).to.equal(0);
-        const value = await demoService.getData(cacheKey);
-        expect(value).to.equal(0);
-    });
-
-    it('cache NaN', async () => {
-        const result = await emptyService.updateData(cacheKey, NaN);
-        expect(result).is.NaN;
-        expect(demoCacheStore[cacheKey]).is.NaN;
-        const value = await demoService.getData(cacheKey);
-        expect(value).is.NaN;
-    });
-
-    it('cache Infinity', async () => {
-        const result = await emptyService.updateData(cacheKey, Infinity);
-        expect(result).to.equal(Infinity);
-        expect(demoCacheStore[cacheKey]).to.equal(Infinity);
-        const value = await demoService.getData(cacheKey);
-        expect(value).to.equal(Infinity);
-    });
-
-    it('cache ""', async () => {
-        const result = await emptyService.updateData(cacheKey, "");
-        expect(result).to.equal("");
-        expect(demoCacheStore[cacheKey]).to.equal("");
-        const value = await demoService.getData(cacheKey);
-        expect(value).to.equal("");
-    });
-
-    it('cache false', async () => {
-        const result = await emptyService.updateData(cacheKey, false);
-        expect(result).to.equal(false);
-        expect(demoCacheStore[cacheKey]).to.equal(false);
-        const value = await demoService.getData(cacheKey);
-        expect(value).to.equal(false);
-    });
+    for (const value of [null, 0, NaN, Infinity, '', false]) {
+        it(`caches ${ value === '' ? 'an empty string' : String(value) }`, async () => {
+            assert.equal(await service.updateData(key, value), value);
+            assert.equal(cache.store.get(key), value);
+            assert.equal(await service.getData(key), value);
+            assert.equal(service.reads, 0);
+        });
+    }
 });

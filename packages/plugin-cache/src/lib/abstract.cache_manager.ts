@@ -1,6 +1,6 @@
 import { EventEmitter } from 'events';
-import type { ICacheOptions } from '../types';
-import { CacheEvents } from '../types';
+import type { ICacheOptions } from '../types.js';
+import { CacheEvents } from '../types.js';
 
 /**
  * 缓存事件定义
