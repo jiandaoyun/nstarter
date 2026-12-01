@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 
-import { monitorRegistry } from './lib';
+import { monitorRegistry } from './lib/index.js';
 
 /**
  * 监控数据采集页面

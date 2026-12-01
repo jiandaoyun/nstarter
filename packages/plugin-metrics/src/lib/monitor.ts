@@ -1,5 +1,5 @@
-import type { IFnLabels, IReqLabels } from '../types';
-import { reqCountMetric, reqTimeMetric, fnCountMetric, fnTimeMetric } from './metrics';
+import type { IFnLabels, IReqLabels } from '../types.js';
+import { reqCountMetric, reqTimeMetric, fnCountMetric, fnTimeMetric } from './metrics/index.js';
 
 export class MetricsMonitor {
     public recordRequest(labels: IReqLabels, time: number) {

@@ -1,5 +1,5 @@
-import type { Metric } from 'prom-client';
-import { monitorRegistry } from '../registry';
+import type { Metric } from '@prometheus-io/client';
+import { monitorRegistry } from '../registry.js';
 
 export abstract class BaseMetric<T extends Metric<any>> {
     protected abstract _metric: T;

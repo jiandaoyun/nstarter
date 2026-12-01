@@ -131,6 +131,8 @@ PR 正文使用 Markdown，按以下三级标题组织。验证清单只勾选�
 
 提高 Node.js、npm 等基础环境的最低版本时，在“基础框架组件升级”下列出版本要求即可。
 
+相对导入和再导出补全 `.js` 后缀的说明，仅记录在 Core 和框架总变更记录（`docs/changes/changelog.md`）中。
+
 ### 单元测试维护
 
 - 新增或迁移单元测试时，使用 `node:test` 和 `node:assert/strict`，文件沿用 `*.test.ts`。通过 `npm test --workspace <包名>` 编译并运行用例，默认超时 5 秒。

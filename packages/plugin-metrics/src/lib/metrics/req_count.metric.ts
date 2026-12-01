@@ -1,6 +1,6 @@
-import { BaseMetric } from '../index';
-import { Counter } from 'prom-client';
-import type { IReqLabels } from '../../types';
+import { BaseMetric } from './base.metric.js';
+import { Counter } from '@prometheus-io/client';
+import type { IReqLabels } from '../../types.js';
 
 class ReqCountMetric extends BaseMetric<Counter<string>> {
     protected _metric = new Counter({
