@@ -1,6 +1,7 @@
 {
   "extends": "nstarter-tsconfig/cjs",
   "compilerOptions": {
+    "module": "node20",
     "declaration": true,
     "declarationMap": true
   }
