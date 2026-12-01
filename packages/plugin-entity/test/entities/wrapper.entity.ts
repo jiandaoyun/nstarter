@@ -1,6 +1,6 @@
-import { AbstractEntity } from '../../src';
-import { TestEntity } from './test.entity';
-import { entityAttr } from '../../src';
+import { AbstractEntity } from 'nstarter-entity';
+import { TestEntity } from './test.entity.js';
+import { entityAttr } from 'nstarter-entity';
 
 /**
  * 递归测试实体

@@ -1,4 +1,4 @@
-import { AbstractEntity } from '../../src';
+import { AbstractEntity } from 'nstarter-entity';
 
 /**
  * 泛型类型测试
