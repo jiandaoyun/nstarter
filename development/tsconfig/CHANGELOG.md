@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.6.0
+
+* 基础和 CJS 模板升级至 `module: node20`
+* 新增 `nstarter-tsconfig/npm`，供发布包构建 CJS 产物并输出类型声明和声明映射
+* 更新源码及公共类型路径配置，适配 TypeScript 7
+
+### Breaking changes
+
+* 基础、CJS 和 npm 模板要求 TypeScript >= 5.9
+* 原先继承 CJS 模板并将声明发布到 `dist/types` 的包，改为继承 `nstarter-tsconfig/npm`
+
 ## v0.5.0
 
 * 引入 `${configDir}` 模板变量，支持注入上下文工程实际路径

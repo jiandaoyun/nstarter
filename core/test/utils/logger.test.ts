@@ -1,10 +1,13 @@
-import chai from 'chai';
+import { before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 
-import { Logger } from '../../src';
+import { Logger } from 'nstarter-core';
 
-const should = chai.should();
+import { beforeLoad } from '../example/components/before.js';
 
-describe('utils', () => {
+describe('Logger', () => {
+    before(beforeLoad);
+
     it('debug', () => {
         Logger.debug('debug');
     });
@@ -25,12 +28,9 @@ describe('utils', () => {
     });
 
     it('multiple register', () => {
-        try {
-            Logger.registerMetaKeyWhitelist(Object.values({
-                EXTRA: 'extra'
-            }));
-        } catch (err) {
-            should.exist(err);
-        }
+        assert.throws(
+            () => Logger.registerMetaKeyWhitelist(['extra']),
+            /Meta key whitelist is already initialized/
+        );
     });
 });

@@ -1,4 +1,4 @@
-import type { ContextItem } from './types';
+import type { ContextItem } from './types.js';
 import { randomUUID } from 'node:crypto';
 
 /**

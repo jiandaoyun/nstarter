@@ -1,4 +1,4 @@
-import { BaseComponent, component } from '../../../src';
+import { BaseComponent, component } from 'nstarter-core';
 
 @component()
 export class FooComponent extends BaseComponent {

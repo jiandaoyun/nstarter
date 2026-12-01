@@ -1,6 +1,6 @@
-import { ContextProvider, Logger } from '../../../src';
-import { Context } from '../context';
-import { defaultTransports } from './lib/logger';
+import { ContextProvider, Logger } from 'nstarter-core';
+import { Context } from '../context.js';
+import { defaultTransports } from './lib/logger/index.js';
 
 export const beforeLoad = () => {
     // 初始化上下文

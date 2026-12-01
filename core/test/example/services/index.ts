@@ -1,7 +1,7 @@
-import { getSvc, registerSvc } from '../../../src';
+import { getSvc, registerSvc } from 'nstarter-core';
 
-import { PingService } from './ping.service';
-import { PongService } from './pong.service';
+import { PingService } from './ping.service.js';
+import { PongService } from './pong.service.js';
 
 
 registerSvc(PingService);

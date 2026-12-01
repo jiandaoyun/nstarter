@@ -1,3 +1,3 @@
-export { ContextProvider } from './provider';
-export { BaseContext } from './base.context';
-export { ContextItem } from './types';
+export { ContextProvider } from './provider.js';
+export { BaseContext } from './base.context.js';
+export { ContextItem } from './types.js';

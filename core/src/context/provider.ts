@@ -2,8 +2,8 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { AsyncLocalStorage } from 'async_hooks';
 import { randomUUID } from 'node:crypto';
 
-import type { BaseContext } from './base.context';
-import type { IRequestContextIdGenerator, ContextItem, IContextMiddlewareOptions } from './types';
+import type { BaseContext } from './base.context.js';
+import type { IRequestContextIdGenerator, ContextItem, IContextMiddlewareOptions } from './types.js';
 
 export const defaultIdGenerator: IRequestContextIdGenerator = (req) => {
     return randomUUID();

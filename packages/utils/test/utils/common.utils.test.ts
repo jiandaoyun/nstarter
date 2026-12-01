@@ -1,70 +1,71 @@
-import { expect } from 'chai';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 
-import NsUtils  from '../../src';
+import NsUtils from 'nstarter-utils';
 
 describe('common utils', () => {
     it('randomString', async () => {
-        expect(typeof NsUtils.randomString(8)).eq('string');
-        expect(typeof NsUtils.randomString(8, '我能吞下玻璃而不伤身体')).eq('string');
-        expect(typeof NsUtils.randomString(8, '🚀🚁🛶')).eq('string');
+        assert.strictEqual(typeof NsUtils.randomString(8), 'string');
+        assert.strictEqual(typeof NsUtils.randomString(8, '我能吞下玻璃而不伤身体'), 'string');
+        assert.strictEqual(typeof NsUtils.randomString(8, '🚀🚁🛶'), 'string');
     });
 
     it('isString', async () => {
-        expect(NsUtils.isString('')).eq(true);
-        expect(NsUtils.isString(1)).eq(false);
-        expect(NsUtils.isString(null)).eq(false);
+        assert.strictEqual(NsUtils.isString(''), true);
+        assert.strictEqual(NsUtils.isString(1), false);
+        assert.strictEqual(NsUtils.isString(null), false);
     });
     const noop = function noop() {
 
     };
     it('isObjectLike', async () => {
-        expect(NsUtils.isObjectLike('')).eq(false);
-        expect(NsUtils.isObjectLike(1)).eq(false);
-        expect(NsUtils.isObjectLike(null)).eq(false);
-        expect(NsUtils.isObjectLike({})).eq(true);
-        expect(NsUtils.isObjectLike(new Set())).eq(true);
-        expect(NsUtils.isObjectLike(noop)).eq(false);
-        expect(NsUtils.isObjectLike([1, 2, 3])).eq(true);
+        assert.strictEqual(NsUtils.isObjectLike(''), false);
+        assert.strictEqual(NsUtils.isObjectLike(1), false);
+        assert.strictEqual(NsUtils.isObjectLike(null), false);
+        assert.strictEqual(NsUtils.isObjectLike({}), true);
+        assert.strictEqual(NsUtils.isObjectLike(new Set()), true);
+        assert.strictEqual(NsUtils.isObjectLike(noop), false);
+        assert.strictEqual(NsUtils.isObjectLike([1, 2, 3]), true);
     });
 
     it('isObject', async () => {
-        expect(NsUtils.isObject('')).eq(false);
-        expect(NsUtils.isObject(1)).eq(false);
-        expect(NsUtils.isObject(null)).eq(false);
-        expect(NsUtils.isObject({})).eq(true);
-        expect(NsUtils.isObject(new Set())).eq(true);
-        expect(NsUtils.isObject(noop)).eq(true);
-        expect(NsUtils.isObject([1, 2, 3])).eq(true);
+        assert.strictEqual(NsUtils.isObject(''), false);
+        assert.strictEqual(NsUtils.isObject(1), false);
+        assert.strictEqual(NsUtils.isObject(null), false);
+        assert.strictEqual(NsUtils.isObject({}), true);
+        assert.strictEqual(NsUtils.isObject(new Set()), true);
+        assert.strictEqual(NsUtils.isObject(noop), true);
+        assert.strictEqual(NsUtils.isObject([1, 2, 3]), true);
     });
 
     it('isNumber', async () => {
-        expect(NsUtils.isNumber('')).eq(false);
-        expect(NsUtils.isNumber(1)).eq(true);
-        expect(NsUtils.isNumber('1')).eq(false);
-        expect(NsUtils.isNumber({})).eq(false);
-        expect(NsUtils.isNumber(Number(12))).eq(true);
-        expect(NsUtils.isNumber(new Number(12))).eq(true);
+        assert.strictEqual(NsUtils.isNumber(''), false);
+        assert.strictEqual(NsUtils.isNumber(1), true);
+        assert.strictEqual(NsUtils.isNumber('1'), false);
+        assert.strictEqual(NsUtils.isNumber({}), false);
+        assert.strictEqual(NsUtils.isNumber(Number(12)), true);
+        assert.strictEqual(NsUtils.isNumber(new Number(12)), true);
     });
 
     it('isPlainObject', async () => {
-        expect(NsUtils.isPlainObject({})).eq(true);
-        expect(NsUtils.isPlainObject([1, 2, 3])).eq(false);
-        expect(NsUtils.isPlainObject(noop)).eq(false);
-        expect(NsUtils.isPlainObject(new Set())).eq(false);
-        expect(NsUtils.isPlainObject('12')).eq(false);
-        expect(NsUtils.isPlainObject(Number(12))).eq(false);
-        expect(NsUtils.isPlainObject(new Number(12))).eq(false);
-        expect(NsUtils.isPlainObject(Object.create(null))).eq(true);
+        assert.strictEqual(NsUtils.isPlainObject({}), true);
+        assert.strictEqual(NsUtils.isPlainObject([1, 2, 3]), false);
+        assert.strictEqual(NsUtils.isPlainObject(noop), false);
+        assert.strictEqual(NsUtils.isPlainObject(new Set()), false);
+        assert.strictEqual(NsUtils.isPlainObject('12'), false);
+        assert.strictEqual(NsUtils.isPlainObject(Number(12)), false);
+        assert.strictEqual(NsUtils.isPlainObject(new Number(12)), false);
+        assert.strictEqual(NsUtils.isPlainObject(Object.create(null)), true);
     });
 
     it('isMobileUA', () => {
-        expect(NsUtils.isMobileUA('Android')).eq(true);
-        expect(NsUtils.isMobileUA('Mac OS')).eq(false);
-        expect(NsUtils.isMobileUA('Fuchsia')).eq(false);
-        expect(NsUtils.isMobileUA('Mozilla/5.0 (Phone; OpenHarmony 5.0)')).eq(true);
+        assert.strictEqual(NsUtils.isMobileUA('Android'), true);
+        assert.strictEqual(NsUtils.isMobileUA('Mac OS'), false);
+        assert.strictEqual(NsUtils.isMobileUA('Fuchsia'), false);
+        assert.strictEqual(NsUtils.isMobileUA('Mozilla/5.0 (Phone; OpenHarmony 5.0)'), true);
         // @ts-ignore 错误类型检查
-        expect(NsUtils.isMobileUA(null)).eq(false);
+        assert.strictEqual(NsUtils.isMobileUA(null), false);
         // @ts-ignore 错误类型检查
-        expect(NsUtils.isMobileUA(undefined)).eq(false);
+        assert.strictEqual(NsUtils.isMobileUA(undefined), false);
     });
 });

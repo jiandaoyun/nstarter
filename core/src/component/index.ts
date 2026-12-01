@@ -1,2 +1,2 @@
-export { BaseComponent } from './base.component';
-export { ComponentState, ComponentEvents } from './types';
+export { BaseComponent } from './base.component.js';
+export { ComponentState, ComponentEvents } from './types.js';

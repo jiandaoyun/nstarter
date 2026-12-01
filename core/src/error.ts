@@ -1,4 +1,4 @@
-import { LogLevel } from './constants';
+import { LogLevel } from './constants/index.js';
 
 interface ErrorOptions {
     meta?: any;

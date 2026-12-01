@@ -3,8 +3,8 @@
  * @author Henry.Zeng
  * @date 2023/4/6
  */
-import type { NULL } from './types';
-import { isNil, isString, isObject } from './common.utils';
+import type { NULL } from './types.js';
+import { isNil, isString, isObject } from './common.utils.js';
 
 /**
  * 对象工具方法
