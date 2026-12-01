@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+* 组件依赖升级
+  - ioredis -> 6.1.0
+* 默认使用 RESP2，支持通过 `protocol: 3` 启用 RESP3
+  - RESP3 要求 Redis Server >= 6.0.0，经代理连接时需支持 `HELLO 3`
+  - 启用 RESP3 后沿用兼容返回类型，例如 `ZSCORE` 仍返回字符串
+* 修复集群模式下 `lazyConnect` 配置未生效的问题
+
 ## 0.4.0
 
 * 升级 ioredis -> 5.7.0

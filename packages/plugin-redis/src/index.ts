@@ -1,2 +1,2 @@
-export { RedisConnector, IRedis } from './connector';
-export { IRedisConfig, ILuaScriptConfig } from './types';
+export { RedisConnector, IRedis } from './connector.js';
+export { IRedisConfig, ILuaScriptConfig } from './types.js';
