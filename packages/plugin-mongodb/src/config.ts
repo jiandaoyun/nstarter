@@ -77,6 +77,10 @@ export const mongodbConfigSchema = {
                 "string"
             ]
         },
+        "startupGraceMs": {
+            "type": ["integer"],
+            "minimum": 0
+        },
         "timeoutMs": {
             "type": [
                 "integer"

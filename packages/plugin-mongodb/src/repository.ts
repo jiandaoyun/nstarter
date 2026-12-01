@@ -14,7 +14,7 @@ export interface IRepoRegistry {
 
 const _defaultRepositories: IRepoRegistry = {};
 
-export const repoProvider = <T extends MongodbRepo>(Repository: Constructor<T>, registry: IRepoRegistry = _defaultRepositories) =>
+export const repoProvider = <T extends MongodbRepo>(Repository: new (session?: ClientSession) => T, registry: IRepoRegistry = _defaultRepositories) =>
     (sess?: ClientSession): T => {
         if (!sess) {
             const repoKey = Repository.name;
