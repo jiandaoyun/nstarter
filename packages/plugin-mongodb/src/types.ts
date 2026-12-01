@@ -17,20 +17,31 @@ interface IX509Config {
     readonly key: string;
 }
 
-export type MongodbConnectionEvent = {
-    connection: string,
-    attempt: number,
-    elapsedMs: number
-} & (
-    | {
-        status: 'retry' | 'timeout' | 'failure',
-        error: unknown
-    }
-    | { status: 'recovered' }
-) | {
-    connection: string,
-    status: 'disconnected' | 'reconnected'
-};
+interface ConnectionInfo {
+    /** 构造连接器时传入的逻辑名称。 */
+    connectionName: string;
+}
+
+interface ConnectionAttempt extends ConnectionInfo {
+    attempt: number;
+    elapsedMs: number;
+}
+
+interface ConnectionAttemptError extends ConnectionAttempt {
+    error: unknown;
+}
+
+export interface MongodbConnectionEvents {
+    /** 以下事件由 connect() 的建连尝试触发。 */
+    retry: [event: ConnectionAttemptError];
+    timeout: [event: ConnectionAttemptError];
+    failure: [event: ConnectionAttemptError];
+    recovered: [event: ConnectionAttempt];
+    /** 已建立的连接意外断开。 */
+    disconnected: [event: ConnectionInfo];
+    /** 驱动已重新建立连接。 */
+    reconnected: [event: ConnectionInfo];
+}
 
 export interface IMongodbConfig {
     readonly servers: IMongodbServer[];

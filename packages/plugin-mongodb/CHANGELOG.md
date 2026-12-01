@@ -8,7 +8,7 @@
 * MongoDB Node.js 驱动由 `6.18.0` 升至 `7.9.1`
   - MongoDB 8.3：已验证聚合表达式 `$map` 的 `arrayIndexAs` 参数
   - MongoDB 9.0：已验证时序集合重命名
-* 新增首次连接宽限期 `startupGraceMs` 和统一的 `connectionState` 事件
+* 新增首次连接宽限期 `startupGraceMs`，支持按事件监听启动重试、恢复和运行期断连
   - 启用宽限期后，启动网络故障达到期限时记录一次错误日志
 * 移除旧版 Mongoose 回调的 `@mongoosejs/async-hooks` 补丁
 * `findOneAndUpdate()` 和 `findOneAndReplace()` 的 `new`、`returnOriginal` 选项已弃用，改用 `returnDocument: 'before' | 'after'`

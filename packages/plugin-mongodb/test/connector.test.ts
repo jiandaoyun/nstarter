@@ -3,7 +3,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { it } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { Logger } from 'nstarter-core';
-import type { MongodbConnectionEvent } from 'nstarter-mongodb';
 import mongoose, { Schema } from 'mongoose';
 import { MongodbConnector } from 'nstarter-mongodb';
 
@@ -80,8 +79,12 @@ it('connector: startup grace', async (t) => {
     let elapsed = 0;
     t.mock.method(performance, 'now', () => elapsed);
     const log = t.mock.method(Logger, 'error', () => {});
-    const events: MongodbConnectionEvent[] = [];
-    connector.on('connectionState', event => events.push(event));
+    const events: string[] = [];
+    const timeout = t.mock.fn();
+    connector.on('timeout', timeout);
+    for (const name of ['retry', 'timeout', 'recovered'] as const) {
+        connector.on(name, () => events.push(name));
+    }
     const tcp = Object.assign(new Error('connection refused'), { code: 'ECONNREFUSED' });
     const selection = Object.assign(new mongoose.Error.MongooseServerSelectionError('selection failed'), {
         cause: { servers: new Map([['localhost', { error: new Error('socket', { cause: tcp }) }]]) }
@@ -104,13 +107,12 @@ it('connector: startup grace', async (t) => {
     assert.deepEqual(log.mock.calls.map(call => call.arguments), [
         ['Mongodb mongodb connection failed, retrying...', { error: selection }]
     ]);
-    assert.deepEqual(events.map(event => event.status), ['retry', 'timeout', 'retry', 'recovered']);
-    assert.deepEqual(events[1], {
-        connection: '',
+    assert.deepEqual(events, ['retry', 'timeout', 'retry', 'recovered']);
+    assert.deepEqual(timeout.mock.calls[0].arguments[0], {
+        connectionName: '',
         attempt: 2,
         elapsedMs: 100,
-        error: selection,
-        status: 'timeout'
+        error: selection
     });
 });
 
@@ -128,8 +130,8 @@ for (const [name, startupGraceMs, failure] of [
         t.after(() => connector.connection.destroy());
         t.mock.timers.enable({ apis: ['setTimeout'] });
         const log = t.mock.method(Logger, 'error', () => {});
-        const events: MongodbConnectionEvent[] = [];
-        connector.on('connectionState', event => events.push(event));
+        const onFailure = t.mock.fn();
+        connector.on('failure', onFailure);
         const open = t.mock.method(connector.connection, 'openUri', async () => connector.connection);
         open.mock.mockImplementationOnce(async () => {
             throw failure;
@@ -137,7 +139,7 @@ for (const [name, startupGraceMs, failure] of [
         const pending = connector.connect();
         await setImmediate();
         assert.deepEqual(log.mock.calls[0].arguments, ['Mongodb mongodb connection failed, retrying...', { error: failure }]);
-        assert.equal(events[0]?.status, 'failure');
+        assert.equal(onFailure.mock.calls[0].arguments[0].error, failure);
         t.mock.timers.runAll();
         await pending;
     });
@@ -151,20 +153,13 @@ it('connector: runtime connection events', async (t) => {
     const { connection } = connector;
     t.after(() => connection.destroy());
     const log = t.mock.method(Logger, 'error', () => {});
-    const events: MongodbConnectionEvent[] = [];
-    connector.on('connectionState', event => events.push(event));
+    const events: string[] = [];
+    for (const name of ['disconnected', 'reconnected'] as const) {
+        connector.on(name, ({ connectionName }) => events.push(name + ':' + connectionName));
+    }
     for (const event of ['disconnected', 'connected', 'disconnected', 'connected', 'reconnected', 'disconnecting', 'disconnected']) {
         connection.emit(event);
     }
     assert.deepEqual(log.mock.calls.map(call => call.arguments), [['Mongodb:sample mongodb server disconnected']]);
-    assert.deepEqual(events, [
-        {
-            connection: 'sample',
-            status: 'disconnected'
-        },
-        {
-            connection: 'sample',
-            status: 'reconnected'
-        }
-    ]);
+    assert.deepEqual(events, ['disconnected:sample', 'reconnected:sample']);
 });

@@ -55,11 +55,11 @@ export class MongodbComponent extends AbstractComponent {
 
 ### 启动重试与就绪检查
 
-调用 `connect()` 后，首次连接失败会等待 5 秒再试。建议在统一的数据库初始化入口，为每个连接注册同一个监听函数。业务可在调用前订阅 `connector.on('connectionState', event => { ... })`，获取连接状态。
+调用 `connect()` 后，首次连接失败会等待 5 秒再试。在调用前按需订阅连接器事件，例如 `connector.on('timeout', ({ connectionName, error }) => { ... })`。
 
 - `startupGraceMs` 默认为 `0`，每次失败触发 `failure`。设置宽限期后，临时网络故障触发 `retry`，达到期限后的首次网络故障触发 `timeout`，随后继续重试。认证、证书等错误直接触发 `failure`。
-- 重试成功触发 `recovered`。启动事件包含 `status`、连接名 `connection`、尝试次数 `attempt` 和累计耗时 `elapsedMs`，失败时包含原始 `error`。`failure`、`timeout` 和运行期意外断连会沿用原有 error 日志。
-- 就绪探针可通过 `isReady()` 检查数据库连接，存活探针检查进程自身。运行期意外断连和重连通过同一监听函数接收，状态分别为 `disconnected` 和 `reconnected`，可按连接名区分实例。
+- 重试成功触发 `recovered`。启动事件包含逻辑连接名 `connectionName`、尝试次数 `attempt` 和累计耗时 `elapsedMs`，失败时包含原始 `error`。`failure`、`timeout` 和运行期意外断连会沿用原有 error 日志。
+- 就绪探针可通过 `isReady()` 检查数据库连接，存活探针检查进程自身。运行期意外断连和重连分别触发 `disconnected` 和 `reconnected`，可按连接名区分实例。
 
 > [!NOTE]
 > 宽限期适用于连接器的启动事件和错误日志。直接监听 `connector.connection` 仍会收到 Mongoose 原生事件。如果 Sentry 已采集连接器错误日志，请移除监听器中针对同一故障的重复上报。其他用途的原生监听器可以保留。

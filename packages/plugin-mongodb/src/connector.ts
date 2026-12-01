@@ -3,7 +3,7 @@ import { Logger } from 'nstarter-core';
 import { EventEmitter } from 'node:events';
 import type { Connection, ConnectOptions } from 'mongoose';
 import mongoose from 'mongoose';
-import type { IMongodbConfig, IMongodbQueryParams, MongodbConnectionEvent } from './types.js';
+import type { IMongodbConfig, IMongodbQueryParams, MongodbConnectionEvents } from './types.js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { RECONNECT_DELAY, STARTUP_NETWORK_CODES } from './constants.js';
 
@@ -12,7 +12,7 @@ const _isObjectEmpty = (obj: {}) =>
 
 export let defaultConnection: Connection;
 
-export class MongodbConnector extends EventEmitter<{ connectionState: [MongodbConnectionEvent] }> {
+export class MongodbConnector extends EventEmitter<MongodbConnectionEvents> {
     public readonly connection: Connection;
     private readonly _options: IMongodbConfig;
     private readonly _name: string = '';
@@ -38,16 +38,14 @@ export class MongodbConnector extends EventEmitter<{ connectionState: [MongodbCo
             if (established) {
                 established = false;
                 Logger.error(`${ this._tag } mongodb server disconnected`);
-                this.emit('connectionState', {
-                    connection: this._name,
-                    status: 'disconnected'
+                this.emit('disconnected', {
+                    connectionName: this._name
                 });
             }
         });
         this.connection.on('reconnected', () => {
-            this.emit('connectionState', {
-                connection: this._name,
-                status: 'reconnected'
+            this.emit('reconnected', {
+                connectionName: this._name
             });
         });
         // 关闭 mongoose 严格查询，保留 non-schema 过滤条件
@@ -91,20 +89,18 @@ export class MongodbConnector extends EventEmitter<{ connectionState: [MongodbCo
                 if (status !== 'retry') {
                     Logger.error(`${ this._tag } mongodb connection failed, retrying...`, { error });
                 }
-                this.emit('connectionState', {
-                    connection: this._name,
+                this.emit(status, {
+                    connectionName: this._name,
                     attempt,
                     elapsedMs,
-                    error,
-                    status
+                    error
                 });
                 await delay(RECONNECT_DELAY);
                 continue;
             }
             if (attempt > 1) {
-                this.emit('connectionState', {
-                    status: 'recovered',
-                    connection: this._name,
+                this.emit('recovered', {
+                    connectionName: this._name,
                     attempt,
                     elapsedMs: Math.round(performance.now() - started)
                 });
