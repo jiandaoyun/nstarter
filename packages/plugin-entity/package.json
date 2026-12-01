@@ -16,11 +16,10 @@
     "build": "rimraf dist && tsc --build tsconfig.json tsconfig.esm.json",
     "eslint": "eslint --config ../../.eslintrc.js --ext .ts ./src",
     "eslint:html": "npm run eslint -- --output-file ./lint/eslint.html --format html",
-    "test": "tsc -p test && c8 node --stack-trace-limit=100 --test --test-timeout=5000 \"dist/.build/test/**/*.test.js\"",
+    "test": "npm run schema && tsc -p test && c8 node --stack-trace-limit=100 --test --test-timeout=5000 \"dist/.build/test/**/*.test.js\"",
     "schema": "typescript-json-schema \"./test/tsconfig.schema.json\" \"*\" --out ./dist/.build/schema.entities.json --required --excludePrivate --noExtraProps",
     "clean": "rimraf dist lint coverage",
-    "upload": "npm-publish ./",
-    "pretest": "npm run build && npm run schema"
+    "upload": "npm-publish ./"
   },
   "exports": {
     ".": {
