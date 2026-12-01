@@ -4,3 +4,4 @@ export { transaction, repoSession } from './decorators.js';
 export { IMongodbConfig, ObjectId, MongoId } from './types.js';
 export { mongodbConfigSchema } from './config.js';
 export * from './utils.js';
+export type { MongodbConnectionEvent } from './types.js';

@@ -72,6 +72,8 @@ nstarter 是一套面向 Node.js + TypeScript 工程开发，设计的工程治�
 
 ## 开发规范
 
+每行只写一条语句。JSON 和对象字面量有多个属性时，每个属性单独一行，包括简写属性和展开项。
+
 ### Git 提交信息
 
 编写 Git 提交信息时，遵循 [Conventional Commits 1.0.0（约定式提交）](https://www.conventionalcommits.org/zh-hans/v1.0.0/)。
@@ -135,6 +137,8 @@ PR 正文使用 Markdown，按以下三级标题组织。验证清单只勾选�
 
 ### 单元测试维护
 
+- 单元测试优先采用简单、快速的验证方式。外部服务在调用边界模拟，每个用例只执行覆盖目标行为所需的步骤。
+- 单元测试禁止使用超过 1000 毫秒的固定等待。涉及重试、退避或超时的场景，使用模拟定时器或等待明确的事件。
 - 新增或迁移单元测试时，使用 `node:test` 和 `node:assert/strict`，文件沿用 `*.test.ts`。通过 `npm test --workspace <包名>` 编译并运行用例，默认超时 5 秒。
 - 发布 ESM 的包优先通过包名导入，覆盖使用方实际加载的入口。保留 CommonJS 入口的包，在打包后验证 `require('<包名>')`。
 - ESM 测试在 `test/package.json` 中声明 `"type": "module"`，并将该文件随测试编译到输出目录。`test/tsconfig.json` 供 IDE 和测试命令共用，启用 Node 类型，`include` 每项单独一行。可参考 [Utils 测试配置](./packages/utils/test/tsconfig.json)。

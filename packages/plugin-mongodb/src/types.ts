@@ -17,12 +17,28 @@ interface IX509Config {
     readonly key: string;
 }
 
+export type MongodbConnectionEvent = {
+    connection: string,
+    attempt: number,
+    elapsedMs: number
+} & (
+    | {
+        status: 'retry' | 'timeout' | 'failure',
+        error: unknown
+    }
+    | { status: 'recovered' }
+) | {
+    connection: string,
+    status: 'disconnected' | 'reconnected'
+};
+
 export interface IMongodbConfig {
     readonly servers: IMongodbServer[];
     readonly replicaSet?: string;
     readonly user?: string;
     readonly password?: string;
     readonly timeoutMs?: number;
+    readonly startupGraceMs?: number;
     readonly db: string;
     readonly authSource?: string;
     readonly authMechanism?: mongo.AuthMechanism;
