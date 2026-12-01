@@ -6,6 +6,11 @@
 
 import type { KafkaJS, RdKafka } from '@confluentinc/kafka-javascript';
 
+/** 项目级 topic 配置 */
+export interface KafkaTopic {
+    readonly name: string;
+}
+
 /** Kafka 连接配置，时间单位为毫秒 */
 export interface KafkaConfig {
     readonly brokers: readonly {
@@ -19,13 +24,29 @@ export interface KafkaConfig {
     } & (
         { readonly mechanism: 'PLAIN' | 'SCRAM-SHA-256' | 'SCRAM-SHA-512' } |
         { readonly mechanism?: never }
-    );
+        );
     readonly reconnectInterval?: number;
     readonly client?: RdKafka.GlobalConfig;
     readonly producer?: TProducerClientConfig;
 }
 
+export type TKafkaContent = string | Buffer;
 export type IKafkaHeaders = KafkaJS.IHeaders;
+export type TEncoder = (content?: TKafkaContent) => TKafkaContent | null;
+
+/** 单条消息的生产参数 */
+export interface IProduceOptions {
+    readonly partition?: number;
+    readonly key?: string;
+    readonly headers?: IKafkaHeaders;
+}
+
+/** 生产者的默认发送参数 */
+export interface IProducerConfig extends IProduceOptions {
+    readonly topic: KafkaTopic;
+    /** 按调用方提供的方式编码消息内容，返回 null 时发送 Kafka 空值消息 */
+    readonly encoder?: TEncoder;
+}
 
 export type TProducerClientConfig = Omit<RdKafka.ProducerGlobalConfig, 'transactional.id' | 'transaction.timeout.ms'> &
     RdKafka.ProducerTopicConfig;

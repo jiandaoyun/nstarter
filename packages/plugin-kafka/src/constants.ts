@@ -4,6 +4,13 @@
  * @date 2026/11/27
  */
 
+/**
+ * 消息生产事件
+ */
+export enum ProducerEvents {
+    publish = 'publish'
+}
+
 /** Kafka broker 的默认端口 */
 export const DEFAULT_BROKER_PORT = 9092;
 
