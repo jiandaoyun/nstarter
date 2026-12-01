@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.5.0
+
+* 升级配置加载依赖：`chokidar` 6.0.0、`js-yaml` 5.5.0，移除 `lodash` 和 `@types/js-yaml`
+* 修正 `ConfigLoader` 类型声明对工程全局 `Constructor` 的依赖
+
+### Breaking changes
+
+* YAML 配置改用 1.2 Core Schema。未加引号的日期和 `1_000` 等数字写法会读为字符串；`<<` 会读为普通键，原有合并配置需展开。
+
 ## v0.4.0
 
 * 升级基础组件依赖
