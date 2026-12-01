@@ -77,7 +77,7 @@ nstarter 是一套面向 Node.js + TypeScript 工程开发，设计的工程治�
 编写 Git 提交信息时，遵循 [Conventional Commits 1.0.0（约定式提交）](https://www.conventionalcommits.org/zh-hans/v1.0.0/)。
 
 ```text
-<type>[可选 scope][!]: <description>
+<type>[可选 scope][!]: [任务号 ]<description>
 
 [可选正文]
 
@@ -86,12 +86,12 @@ nstarter 是一套面向 Node.js + TypeScript 工程开发，设计的工程治�
 
 - 新增功能使用 `feat`，修复缺陷使用 `fix`。其他变更可按用途选用 `docs`、`build`、`ci`、`refactor`、`perf`、`test`、`style` 或 `chore` 等类型。
 - `scope` 可省略。填写时用圆括号包住范围，优先使用受影响的组件名，如 `(core)` 或 `(plugin-http-request)`。
-- 标题使用英文冒号和一个空格分隔前缀与简短描述。需要补充变更原因或影响时，可添加正文。有相关任务时，可在脚注使用 `Refs: <任务编号>`。各部分之间留一个空行。
+- 标题使用英文冒号和一个空格分隔前缀与简短描述。有关联任务时，在描述前写任务号并以空格分隔。同一任务拆分的每笔提交都沿用该任务号。需要补充原因或影响时，可添加正文。各部分之间留一个空行。
 - 破坏性变更必须在标题的冒号前加 `!`，或在脚注使用 `BREAKING CHANGE: <说明>`。仅使用 `!` 时，标题应说明不兼容的变化。
 
 ```text
 fix(plugin-http-request): 保留请求超时的底层错误
-docs: 补充 Git 提交信息规范
+docs: g-7181922983 补充 Git 提交信息规范
 ```
 
 ```text
