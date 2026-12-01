@@ -1,11 +1,12 @@
 import os from 'os';
-import winston, { format } from 'winston';
+import winston from 'winston';
 import type Transport from 'winston-transport';
 
-import { LogLevel } from '../../../../../src';
+import { LogLevel } from 'nstarter-core';
 
 export const defaultTransports: Transport[] = [];
 
+const { format } = winston;
 const formatter = format.printf((info) => {
     let output = `${ info.timestamp } - [${ info.level }] ${ info.message }`;
     if (info.error) {

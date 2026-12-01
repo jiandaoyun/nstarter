@@ -1,5 +1,5 @@
-import { injectService, service } from '../../../src';
-import type { PingService } from './ping.service';
+import { injectService, service } from 'nstarter-core';
+import type { PingService } from './ping.service.js';
 
 @service()
 export class PongService {

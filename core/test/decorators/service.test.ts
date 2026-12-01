@@ -1,18 +1,12 @@
-import chai from 'chai';
-import { pingService, pongService } from '../example/services';
-
-const should = chai.should();
+import { describe, it } from 'node:test';
+import { pingService, pongService } from '../example/services/index.js';
 
 describe('Circular Call', () => {
     it('PingPong', async () => {
-        try {
-            await pingService.ping();
-            pingService.pong();
+        await pingService.ping();
+        pingService.pong();
 
-            await pongService.ping();
-            pongService.pong();
-        } catch (err) {
-            should.not.exist(err);
-        }
+        await pongService.ping();
+        pongService.pong();
     });
 });

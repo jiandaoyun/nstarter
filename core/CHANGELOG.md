@@ -8,6 +8,7 @@
 
 * update: Inversify 升级至 v8。[迁移说明](https://inversify.io/zh/docs/guides/migrating-from-v7/)
 * update: winston 升级至 v3.19.0。
+* 单元测试迁移到 `node:test` 和 `node:assert/strict`。
 * update: `requestId` 和 `traceId` 改用 Node.js 内置的 `crypto.randomUUID()`。
 
 ## v1.3.0

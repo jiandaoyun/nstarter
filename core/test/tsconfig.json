@@ -1,0 +1,14 @@
+{
+  "extends": "nstarter-tsconfig",
+  "compilerOptions": {
+    "module": "node20",
+    "rootDir": "..",
+    "outDir": "../dist/.build",
+    "types": ["node"]
+  },
+  "include": [
+    "**/*.ts",
+    "package.json",
+    "../../typings/**/*.d.ts"
+  ]
+}

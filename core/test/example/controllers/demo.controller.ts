@@ -1,6 +1,7 @@
-import { ContextProvider, controller } from '../../../src';
-import { Errors } from '../errors';
-import { demoController } from './index';
+import assert from 'node:assert/strict';
+import type { NextFunction } from 'express';
+import { ContextProvider, controller } from 'nstarter-core';
+import { Errors } from '../errors/index.js';
 
 @controller()
 export class DemoController {
@@ -9,17 +10,18 @@ export class DemoController {
      */
     public async doPing() {
         const context = ContextProvider.getContext();
-        context.setTraceId('test_context')
+        assert.ok(context);
+        context.setTraceId('test_context');
         return {
             'msg': 'pong',
-            'traceId': context?.traceId
+            'traceId': context.traceId
         };
     }
 
     /**
      * 错误页面示例
      */
-    public async goErrorView() {
+    public async goErrorView(_req: unknown, _res: unknown, _next: NextFunction) {
         throw Errors.test(1001);
     };
 }
