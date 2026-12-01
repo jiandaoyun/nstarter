@@ -1,14 +1,14 @@
-import { expect } from 'chai';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 
-import NsUtils from '../../src';
-import { isSafeInteger } from '../../src/utils/number.utils';
+import NsUtils from 'nstarter-utils';
 
 describe('number utils', () => {
     it('isSafeInteger', async () => {
-        expect(NsUtils.isSafeInteger(5)).eq(true);
+        assert.strictEqual(NsUtils.isSafeInteger(5), true);
         // @ts-ignore
-        expect(NsUtils.isSafeInteger('5')).eq(false);
-        expect(NsUtils.isSafeInteger(Number.MIN_VALUE)).eq(false);
-        expect(NsUtils.isSafeInteger(Infinity)).eq(false);
+        assert.strictEqual(NsUtils.isSafeInteger('5'), false);
+        assert.strictEqual(NsUtils.isSafeInteger(Number.MIN_VALUE), false);
+        assert.strictEqual(NsUtils.isSafeInteger(Infinity), false);
     });
 });

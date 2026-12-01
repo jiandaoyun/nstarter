@@ -100,11 +100,44 @@ build!: 将最低 Node.js 版本提高到 24
 BREAKING CHANGE: 使用 Node.js 22 的项目需要先升级到 Node.js 24。
 ```
 
+### PR 模板维护
+
+PR 标题沿用提交标题的类型和任务号格式。分阶段的框架升级使用 `feat`，在标题末尾用空格接 `(part-1)`、`(part-2)` 等阶段编号。
+
+```text
+feat: g-7181922983 nstarter 框架升级适配 Node.js 24 (part-1)
+```
+
+PR 正文使用 Markdown，按以下三级标题组织。验证清单只勾选已实际通过的项目。
+
+```md
+### 本期范围
+
+说明本次交付的范围。分阶段升级时，写明本期实际验证的版本。
+
+### 主要变更
+
+- 按组件或工具链列出改动及其对使用方的影响。
+
+### 验证情况
+
+- [x] 已通过的检查及结果
+- [ ] 待验证项
+```
+
 ### Changelog 编写
 
 沿用各组件历史 CHANGELOG 的格式，用中文短句记录用户可感知的变化。破坏性变更简述影响和必要的迁移动作。
 
 提高 Node.js、npm 等基础环境的最低版本时，在“基础框架组件升级”下列出版本要求即可。
+
+### 单元测试维护
+
+- 新增或迁移单元测试时，使用 `node:test` 和 `node:assert/strict`，文件沿用 `*.test.ts`。通过 `npm test --workspace <包名>` 编译并运行用例，默认超时 5 秒。
+- 发布 ESM 的包优先通过包名导入，覆盖使用方实际加载的入口。保留 CommonJS 入口的包，在打包后验证 `require('<包名>')`。
+- ESM 测试在 `test/package.json` 中声明 `"type": "module"`，并将该文件随测试编译到输出目录。`test/tsconfig.json` 供 IDE 和测试命令共用，启用 Node 类型，`include` 每项单独一行。可参考 [Utils 测试配置](./packages/utils/test/tsconfig.json)。
+- 覆盖率共用根目录的 `c8` 依赖和 [覆盖率配置](./.c8rc.json)。每个包在自己的 `coverage/` 下生成 LCOV 和 HTML 报告，LCOV 路径应指向 TypeScript 源文件。
+- 原生测试直接调用 `node --test`，V8 错误堆栈上限为 100 帧。每个用例只执行一次，有失败时返回非零退出码。迁移时核对用例数、跳过项和失败退出码。
 
 ### 子目录规范
 

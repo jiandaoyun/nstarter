@@ -10,8 +10,8 @@ import {
     objectProto,
     objectTag,
     RandomString
-} from '../constants';
-import type { IPagination } from './types';
+} from '../constants.js';
+import type { IPagination } from './types.js';
 
 /**
  * 等待执行
