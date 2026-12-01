@@ -8,10 +8,11 @@ nstarter-mongodb 用于对 nstarter 项目的 mongodb 数据库连接进行关�
 npm install -s nstarter-mongodb
 ```
 
-除了按照包本身以外，正常使用 nstarter-mongodb 还需要安装必要的外部依赖组件：
-  * @types/mongoose
-  * mongoose
-  * nstarter-core
+应用需安装 `mongoose >=9.13.1 <10.0.0` 和 `nstarter-core >=1.4.0 <2.0.0`。Mongoose 自带 TypeScript 类型。升级已有模型时请参考 [Mongoose 9 迁移指南](https://mongoosejs.com/docs/migrating_to_9.html)。
+
+### MongoDB 8.3 和 9.0
+
+Mongoose 9.13.1 使用 MongoDB Node.js 驱动 7.9.x。通过 `connector.connection` 可以使用 Mongoose 模型，也可以在连接建立后通过 `connection.db` 调用原生驱动。例如，8.3 的聚合表达式支持 `arrayIndexAs`，9.0 支持重命名时序集合。部署需启用对应服务端特性；`useStableAPI: true` 沿用非严格的 Stable API v1 设置。
 
 ## 组件定义
 

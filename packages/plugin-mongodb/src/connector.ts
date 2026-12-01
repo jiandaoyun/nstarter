@@ -2,10 +2,9 @@ import querystring from 'querystring';
 import { Logger } from 'nstarter-core';
 import type { Connection, ConnectOptions } from 'mongoose';
 import mongoose from 'mongoose';
-import mongooseAsyncHooks from '@mongoosejs/async-hooks';
-import type { IMongodbConfig, IMongodbQueryParams } from './types';
+import type { IMongodbConfig, IMongodbQueryParams } from './types.js';
 import { promisify } from 'util';
-import { RECONNECT_DELAY } from './constants';
+import { RECONNECT_DELAY } from './constants.js';
 
 const _isObjectEmpty = (obj: {}) =>
     !Object.keys(obj).length;
@@ -23,8 +22,6 @@ export class MongodbConnector {
             this._name = name;
         }
         this.connection = mongoose.createConnection();
-        // @see https://github.com/Automattic/mongoose/issues/5929
-        this.connection.plugin(mongooseAsyncHooks);
         // 关闭 mongoose 严格查询，保留 non-schema 过滤条件
         mongoose.set('strictQuery', false);
         // 关闭 mongoose upsert 的默认值逻辑（update、findOneAndUpdate）

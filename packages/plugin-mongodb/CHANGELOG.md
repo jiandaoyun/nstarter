@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.8.0
+
+* 升级基础组件依赖
+  - `mongoose` -> `9.13.1`
+  - `nstarter-core` -> `>=1.4.0 <2.0.0`
+* MongoDB Node.js 驱动由 `6.18.0` 升至 `7.9.1`
+  - MongoDB 8.3：已验证聚合表达式 `$map` 的 `arrayIndexAs` 参数
+  - MongoDB 9.0：已验证时序集合重命名
+* 移除旧版 Mongoose 回调的 `@mongoosejs/async-hooks` 补丁
+* `findOneAndUpdate()` 和 `findOneAndReplace()` 的 `new`、`returnOriginal` 选项已弃用，改用 `returnDocument: 'before' | 'after'`
+
+### Breaking changes
+
+* Mongoose 9 主要行为变化
+  - `updateOne()`、`updateMany()` 和 `findOneAndUpdate()` 使用数组更新管道时，需显式启用 `updatePipeline: true`
+  - `Schema.index()` 移除 `background` 选项
+
+> [Mongoose 9 迁移说明](https://mongoosejs.com/docs/migrating_to_9.html)
+
 ## 0.7.1
 
 * 启用 stable API 支持 (非严格模式)

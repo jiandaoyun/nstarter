@@ -1,5 +1,5 @@
 import type { ParsedUrlQueryInput } from 'querystring';
-import type { AuthMechanism, ObjectId as MongodbObjectId } from 'mongodb';
+import type { mongo } from 'mongoose';
 import { Types } from 'mongoose';
 
 export interface IMongodbQueryParams extends ParsedUrlQueryInput {
@@ -25,7 +25,7 @@ export interface IMongodbConfig {
     readonly timeoutMs?: number;
     readonly db: string;
     readonly authSource?: string;
-    readonly authMechanism?: AuthMechanism;
+    readonly authMechanism?: mongo.AuthMechanism;
     readonly tls?: boolean;
     readonly x509?: IX509Config;
     readonly directConnection?: boolean;
@@ -36,6 +36,6 @@ export interface IMongodbConfig {
 
 export const ObjectId = Types.ObjectId;
 
-export type ObjectId = Types.ObjectId | MongodbObjectId;
+export type ObjectId = Types.ObjectId | mongo.ObjectId;
 
 export type MongoId = ObjectId | string;
