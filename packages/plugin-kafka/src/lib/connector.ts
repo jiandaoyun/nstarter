@@ -172,8 +172,6 @@ export class KafkaConnector {
             // 剩余配置
             ...otherProducerConfig
         } = this._producerConfig;
-
-        // 只展开未在下方组装的配置，每组别名优先使用下方列出的键名。
         return this._kafka.producer({
             // ISR 副本确认数
             acks: acks ?? requiredAcks ?? DEFAULT_PRODUCER_ACKS,
