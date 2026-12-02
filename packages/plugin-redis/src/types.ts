@@ -19,6 +19,7 @@
  *     db: 0
  */
 export interface IRedisConfig {
+    readonly protocol?: 2 | 3;          // RESP 协议版本（默认 2）
     readonly username?: string;         // Redis 用户名（ACL 认证）
     readonly password?: string;         // 单机密码 / 主从节点访问密码
     readonly host?: string;             // 单机模式主机地址
