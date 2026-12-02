@@ -1,4 +1,4 @@
-import type { ProjectModule } from '../installer/module.conf';
+import type { ProjectModule } from '../installer/module.conf.js';
 
 export interface IModuleConf {
     name: string;

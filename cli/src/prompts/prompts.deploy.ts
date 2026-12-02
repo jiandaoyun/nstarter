@@ -1,148 +1,109 @@
-import _ from 'lodash';
 import fs from 'fs-extra';
-import type { ChoiceCollection, QuestionCollection } from 'inquirer';
 import inquirer from 'inquirer';
 
-import type { ProjectInstaller } from '../installer';
-import type { IDeployArguments, IDeployConf, INpmInstallConf } from '../cli';
-import { prompt } from './prompt';
+import type { ProjectInstaller } from '../installer/index.js';
+import type { IDeployArguments, IDeployConf } from '../cli/types.js';
+import type { CliError } from '../cli/error.js';
+import { prompt } from './prompt.js';
 
 /**
- * 生成部署交互问题
- * @param args
- * @param project
+ * 校验部署目录，返回 true 或供向导与命令行共用的错误信息
+ * @param target - 准备写入的目录路径，可以是尚未创建的目录
  */
-const getDeployQuestions = (args: IDeployArguments, project: ProjectInstaller): QuestionCollection => {
-    const moduleChoices: ChoiceCollection = [];
-    const moduleLabelMap: Record<string, string> = {};
-    const moduleDependencyMap: Record<string, string[]> = {};
-    _.forEach(project.moduleGroups, (group) => {
-        // 模块分隔符
-        if (!_.isEmpty(group.modules)) {
-            moduleChoices.push(new inquirer.Separator(`- ${ group.label }`));
-        }
-        _.forEach(group.modules, (module) => {
-            // 读取并增加模块选项
-            moduleChoices.push({
-                name: module.label,
-                value: module.name,
-                checked: module.default
-            });
-            moduleLabelMap[module.name] = module.label;
-            if (!_.isEmpty(module.dependencies)) {
-                moduleDependencyMap[module.name] = module.dependencies;
-            }
-        });
-    });
-
-    return [{
-        // 设定项目名称
-        type: 'input',
-        name: 'name',
-        message: 'Name of application:',
-        when: !args.name,
-        validate: (name) => {
-            if (_.isEmpty(name)) {
-                return 'Name should not be empty';
-            }
-            return true;
-        }
-    }, {
-        // 设定工程部署目录
-        type: 'input',
-        name: 'workdir',
-        message: 'Project path:',
-        default: (answers: IDeployConf) => {
-            let path = './';
-            if (!_.isEmpty(fs.readdirSync(path))) {
-                path += answers.name || '';
-            }
-            return path;
-        },
-        when: !args.target,
-        validate: (path: string) => {
-            if (_.isEmpty(path)) {
-                return 'param should not be empty.';
-            }
-            if (!fs.pathExistsSync(path)) {
-                return true;
-            }
-            if (!_.isEmpty(fs.readdirSync(path))) {
-                return `"${ path }" is not empty.`;
-            }
-            return true;
-        }
-    }, {
-        // 选择选装模块组件
-        type: 'checkbox',
-        name: 'modules',
-        message: 'Select modules:',
-        when: moduleChoices.length > 0,
-        pageSize: moduleChoices.length,
-        choices: moduleChoices,
-        validate: (selected: string[]) => {
-            // 模块依赖校验
-            let check: boolean | string = true;
-            if (_.isEmpty(moduleDependencyMap)) {
-                return check;
-            }
-            const selectedSet = new Set(selected);
-            _.forEach(selected, (name) => {
-                const moduleDependency = moduleDependencyMap[name];
-                if (!moduleDependency) {
-                    return true;
-                }
-                _.forEach(moduleDependency, (dependent) => {
-                    if (!selectedSet.has(dependent)) {
-                        check = `Module "${ moduleLabelMap[name] }" depends on "${ moduleLabelMap[dependent] }".`;
-                        return false;
-                    }
-                    return;
-                });
-                return !_.isString(check);
-
-            });
-            return check;
-        }
-    }, {
-        // 确认执行安装
-        type: 'confirm',
-        name: 'confirm',
-        message: 'Confirm initialized now?',
-        when: !args.yes,
-        default: false
-    }];
+export const validateTarget = (target: string) => {
+    if (!target.trim()) {
+        return 'Provide a target directory.';
+    }
+    if (fs.existsSync(target) && (!fs.statSync(target).isDirectory() || fs.readdirSync(target).length)) {
+        return `Target "${ target }" must be an empty directory.`;
+    }
+    return true;
 };
 
 /**
- * npm 安装初始化提示选项
+ * 根据当前目录内容和项目名称生成向导的目录建议
+ * @param name - 来自参数或本次向导的项目名称，用于非空工作目录下的子目录名
  */
-const npmInstallQuestions = [{
-    // 确认执行 npm 初始化
-    type: 'confirm',
-    name: 'npm',
-    message: 'Install npm packages now?',
-    default: true
-}];
-
+const suggestTarget = (name: string) => {
+    if (fs.readdirSync('.').length === 0) {
+        return '.';
+    }
+    return `./${ name }`;
+};
 
 /**
- * 生成部署交互问题
- * @param args
- * @param project
+ * 仅询问缺失的部署选项，合并显式参数并校验完整模块集合
+ * @param args - 命令行已经提供的参数，向导只补问缺失项
+ * @param project - 已加载的模板，提供模块分组及依赖校验
+ * @param modules - 明确选择的模块列表。空数组表示全部取消，省略表示由用户勾选
+ * @param install - true 表示安装，false 表示跳过，省略时询问
+ * @returns 合并参数和向导答案后的部署计划
  */
-export const promptProjectDeploy = async (args: IDeployArguments, project: ProjectInstaller): Promise<IDeployConf> => {
-    const answers = await prompt(getDeployQuestions(args, project)) as IDeployConf;
+export const promptProjectDeploy = async (args: IDeployArguments, project: ProjectInstaller,
+    modules: string[] | undefined, install: boolean | undefined): Promise<IDeployConf> => {
+    const choices = project.moduleGroups.filter((group) => group.modules.length).flatMap((group) => [
+        new inquirer.Separator(group.label),
+        ...group.modules.map((module) => ({
+            name: module.label,
+            value: module.name,
+            checked: module.default
+        }))
+    ]);
+    const answers = await prompt<IDeployConf>([{
+        type: 'input',
+        name: 'name',
+        message: 'Name of application:',
+        when: args.name === undefined,
+        validate: (value) => !!value.trim() || 'Provide a project name.'
+    }, {
+        type: 'input',
+        name: 'workdir',
+        message: 'Project path:',
+        when: args.target === undefined,
+        default: (answers) => suggestTarget(args.name ?? answers.name ?? ''),
+        validate: validateTarget
+    }, {
+        type: 'checkbox',
+        name: 'modules',
+        message: 'Select modules:',
+        when: modules === undefined,
+        choices,
+        validate: (selected) => {
+            try {
+                project.selectModules(selected.map((choice) => String(choice.value)));
+                return true;
+            } catch (error) {
+                return (error as CliError).message;
+            }
+        }
+    }, {
+        type: 'confirm',
+        name: 'install',
+        message: 'Install npm packages?',
+        when: install === undefined,
+        default: true
+    }]);
     return {
-        ...answers,
-        name: args.name!,
-        workdir: args.target!
+        name: args.name ?? answers.name,
+        workdir: args.target ?? answers.workdir,
+        modules: project.selectModules(modules ?? answers.modules),
+        install: install ?? answers.install
     };
 };
 
 /**
- * 确认是否需要安装 npm
+ * 展示即将执行的完整部署计划，返回用户的确认结果
+ * @param repo - 模板仓库标签
+ * @param template - 仓库内的模板名
+ * @param plan - 将展示给用户确认的目标、模块和安装策略
  */
-export const promptNpmInstall = async () => {
-    return await prompt(npmInstallQuestions) as INpmInstallConf;
+export const confirmDeploy = async (repo: string, template: string, plan: IDeployConf) => {
+    const { confirm } = await prompt<{ confirm: boolean }>([{
+        name: 'confirm',
+        type: 'confirm',
+        message: `Deploy ${ plan.name } to ${ plan.workdir } from ${ repo }/${ template }? ` +
+            `Modules: ${ plan.modules.join(', ') || '(none)' }. npm install: ${ plan.install ? 'yes' : 'no' }.`,
+        default: false
+    }]);
+    return confirm;
 };

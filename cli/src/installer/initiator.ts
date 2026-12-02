@@ -4,12 +4,17 @@ import { glob } from 'glob';
 import fs from 'fs-extra';
 import path from 'path';
 import readline from 'readline';
-import yaml from 'js-yaml';
-import simplegit from 'simple-git';
+import { finished } from 'node:stream/promises';
+import { GIT_COMMIT_IDENTITY } from '../constants.js';
+import { CliError } from '../cli/error.js';
+import * as sections from './sections.js';
+import { dump } from 'js-yaml';
+import { simpleGit } from 'simple-git';
 import { Logger } from 'nstarter-core';
 
-import { formatStdOutput } from '../utils';
-import type { IInitiatorConf } from './types';
+import { formatStdOutput } from '../utils.js';
+import { loadTemplateYaml } from './yaml.js';
+import type { IInitiatorConf } from './types.js';
 
 /**
  * 工程初始化
@@ -84,7 +89,8 @@ export class ProjectInitiator {
                     output.write(line + `\n`);
                 }
             }
-            output.close();
+            output.end();
+            await finished(output);
         }
     }
 
@@ -108,23 +114,23 @@ export class ProjectInitiator {
         for await (const line of reader) {
             let result = line;
             // 获取代码所属模块信息
-            const moduleStart = _.get(line.match(/^\s*\/{2}#module\s+([\w|]+)$/), 1);
+            const moduleStart = line.match(sections.moduleStart)?.[1];
             if (moduleStart && this._isModuleIgnored(moduleStart)) {
                 moduleStack.push(moduleStart);
                 isIgnored = true;
             }
-            const moduleEnd = _.get(line.match(/^\s*\/{2}#endmodule\s+([\w|]+)$/), 1);
+            const moduleEnd = line.match(sections.moduleEnd)?.[1];
             const moduleIdx = _.findLastIndex(moduleStack, (item) => item === moduleEnd);
             if (moduleEnd && moduleIdx !== -1) {
                 _.pullAt(moduleStack, moduleIdx);
                 isIgnored = !_.isEmpty(moduleStack);
             }
             // 获取选装模块的替代代码逻辑
-            const altStart = _.get(line.match(/^\s*\/{2}(#alt)/), 1);
+            const altStart = sections.altStart.test(line);
             if (altStart) {
                 isAlt = true;
             }
-            const altEnd = _.get(line.match(/^\s*\/{2}(#endalt)/), 1);
+            const altEnd = sections.altEnd.test(line);
             if (altEnd) {
                 isAlt = false;
             }
@@ -145,7 +151,8 @@ export class ProjectInitiator {
             // 写入到目标工程文件
             output.write(`${ result }\n`);
         }
-        output.close();
+        output.end();
+        await finished(output);
     }
 
     /**
@@ -175,7 +182,7 @@ export class ProjectInitiator {
      * @private
      */
     private async _readYamlConf(path: string) {
-        return this._readConf(path, yaml.load);
+        return this._readConf(path, loadTemplateYaml);
     }
 
     /**
@@ -186,7 +193,9 @@ export class ProjectInitiator {
      */
     private async _writeYamlConf(obj: object, path: string) {
         return this._writeConf(obj, path, (obj) =>
-            yaml.dump(obj, { indent: 2 })
+            dump(obj, {
+                indent: 2
+            })
         );
     }
 
@@ -389,7 +398,9 @@ export class ProjectInitiator {
      */
     public async gitInitialize() {
         const target = this._options.target;
-        const git = simplegit(target)
+        const git = simpleGit(target, {
+            allowEnvironment: GIT_COMMIT_IDENTITY
+        })
             .outputHandler((cmd, stdout, stderr) => {
                 Logger.debug(cmd);
                 stdout.on('data', (data) => Logger.debug(formatStdOutput(data)));
@@ -413,7 +424,14 @@ export class ProjectInitiator {
         await this.deployPackageConf();
         await this.deployProjectConf();
         // git 项目处理
-        await this.gitInitialize();
+        try {
+            await this.gitInitialize();
+        } catch (error) {
+            throw new CliError('GIT_FAILED', `Project files created in "${ this._options.target }". Git initialization failed: ${ (error as Error).message }`, {
+                stage: 'git',
+                target: this._options.target
+            }, 1);
+        }
         Logger.info(`project successfully deployed at "${ path.resolve(this._options.target) }"`);
     }
 }

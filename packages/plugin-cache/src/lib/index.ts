@@ -1,1 +1,1 @@
-export { AbstractCacheManager } from './abstract.cache_manager';
+export { AbstractCacheManager } from './abstract.cache_manager.js';
