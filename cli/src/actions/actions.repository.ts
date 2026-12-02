@@ -4,6 +4,7 @@ import fs from 'fs-extra';
 import { glob } from 'glob';
 import { Logger } from 'nstarter-core';
 
+import { CliError } from '../cli/error.js';
 import * as GitActions from './actions.git.js';
 import { config } from '../config.js';
 import { ALL_REPO_TAG, DEFAULT_REPO, DEFAULT_REPO_TAG } from '../constants.js';
@@ -22,7 +23,7 @@ export const getRepoSource = (repoTag = DEFAULT_REPO_TAG): string | null => {
  * 获取模板仓库标签
  */
 export const listRepoTags = (): string[] => {
-    return Object.keys(config.getConfig().repos);
+    return Object.keys(config.getConfig().repos).filter((tag) => isRepoExisted(tag)).sort();
 };
 
 /**
@@ -53,7 +54,7 @@ export const getRepoTemplates = async (repoTag: string) => {
         dot: true
     });
     const templates: ITemplateConf[] = [];
-    for (const file of search) {
+    for (const file of search.sort()) {
         templates.push({
             repo: repoTag,
             template: path.dirname(path.dirname(file))
@@ -63,37 +64,23 @@ export const getRepoTemplates = async (repoTag: string) => {
 };
 
 /**
- * 获取所有仓库中的所有模板
+ * 校验仓库标签已配置，未知标签通过参数错误返回给调用方
+ * @param repo - 命令传入或由默认值解析出的仓库标签
  */
-export const getAllTemplates = async () => {
-    const tags = listRepoTags();
-    const tplMap: { [tag: string]: ITemplateConf } = {};
-    for (const tag of tags) {
-        const templates = await getRepoTemplates(tag);
-        for (const tpl of templates) {
-            if (!tplMap[tpl.template]) {
-                tplMap[tpl.template] = tpl;
-            }
-        }
-    }
-    return tplMap;
-};
-
-/**
- * 获取所有仓库中的所有模板
- */
-export const printTemplates = async () => {
-    const templates = await getAllTemplates();
-    for (const tpl of Object.keys(templates)) {
-        console.log(`${ tpl } (${ templates[tpl].repo })`);
+export const requireRepo = (repo: string) => {
+    if (!listRepoTags().includes(repo)) {
+        throw new CliError('UNKNOWN_REPO', `Unknown repository "${ repo }". Run nstarter get templates.`, {
+            repo
+        });
     }
 };
 
 /**
  * 初始化模板工程仓库
  * @param repoTag - 仓库标签，默认值为 default
+ * @param nonInteractive - 自动化部署时将无交互要求传递给 Git
  */
-export const prepareRepo = async (repoTag = DEFAULT_REPO_TAG) => {
+export const prepareRepo = async (repoTag = DEFAULT_REPO_TAG, nonInteractive = false) => {
     const repoPath = getRepoPath(repoTag);
     if (fs.pathExistsSync(repoPath) && !_.isEmpty(fs.readdirSync(repoPath))) {
         Logger.debug('Using cached repository');
@@ -105,12 +92,12 @@ export const prepareRepo = async (repoTag = DEFAULT_REPO_TAG) => {
     // 选择模板
     let repoSrc = getRepoSource(repoTag);
     if (repoSrc) {
-        Logger.info(`Using template repository "${ repoTag }" -> "${ repoSrc }"`);
+        Logger.info(`Using template repository "${ repoTag }"`);
     } else {
         Logger.warn(`Using default template repository "${ DEFAULT_REPO }"`);
         repoSrc = DEFAULT_REPO;
     }
-    await GitActions.cloneRepo(repoPath, repoSrc);
+    await GitActions.cloneRepo(repoPath, repoSrc, nonInteractive);
 };
 
 /**

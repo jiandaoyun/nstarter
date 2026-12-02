@@ -1,22 +1,86 @@
-import _ from 'lodash';
+import { readFile } from 'node:fs/promises';
+import type { Options } from 'yargs';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
-import { LogLevel } from 'nstarter-core';
+import { CliError } from './error.js';
+import { writeJsonResult, writeTemplateText, writeTextResult } from './output.js';
+import { pkg } from '../pkg.js';
+import { getTemplates } from '../actions/actions.get.js';
 
 import { config } from '../config.js';
-import { ALL_REPO_TAG, CLI_NAME, DEFAULT_REPO_TAG } from '../constants.js';
+import {
+    ALL_REPO_TAG,
+    CLI_NAME,
+    DEFAULT_REPO_TAG
+} from '../constants.js';
 import { RepoActions, ProjectActions } from '../actions/index.js';
-import { setLogLevel } from '../logger.js';
+import { initLogger } from '../logger.js';
 
 export * from './types.js';
+
+const selectionOptions = {
+    module: {
+        describe: 'Select a module by name (repeatable).',
+        type: 'string',
+        array: true,
+        nargs: 1,
+        conflicts: 'no-modules'
+    },
+    'no-modules': {
+        describe: 'Select no optional modules.',
+        type: 'boolean'
+    },
+    format: {
+        describe: 'Result format.',
+        choices: [
+            'text',
+            'json'
+        ],
+        default: 'text'
+    }
+} as const satisfies Record<string, Options>;
+
 /**
  * 命令执行入口
  */
-export const runCli = () => {
-    const argv = yargs(hideBin(process.argv))
-        // 执行部署
+export const runCli = async () => {
+    const args = hideBin(process.argv);
+    if (args.includes('-y') || args.includes('--yes')) {
+        throw new CliError('REMOVED_OPTION', 'Use --non-interactive and select --install or --no-install.');
+    }
+    if (args[0] === 'list' || args[0] === 'ls') {
+        throw new CliError('REMOVED_COMMAND', 'Use nstarter get templates instead of list or ls.');
+    }
+    await yargs(args)
+        .parserConfiguration({
+            'boolean-negation': false,
+            'greedy-arrays': false,
+            'parse-positional-numbers': false
+        })
+        .strict()
+        .exitProcess(false)
+        .fail((message, error) => {
+            throw error ?? new CliError('INVALID_ARGUMENT', message);
+        })
+        .middleware((argv) => {
+            const command = argv._[0];
+            const logToFile = [
+                'config',
+                'update',
+                'up',
+                'clean',
+                'remove',
+                'rm',
+                'upgrade'
+            ].includes(String(command));
+            initLogger(!!argv.verbose, logToFile);
+        })
+        // 根据模板初始化目标工程
         .command(
-            '$0 deploy [target]',
+            [
+                'deploy [target]',
+                '$0'
+            ],
             'CLI tools to deploy TypeScript project.',
             (yargs) => yargs
                 .positional('target', {
@@ -26,35 +90,55 @@ export const runCli = () => {
                 .options({
                     name: {
                         alias: 'n',
+                        requiresArg: true,
                         describe: 'Project name.',
                         type: 'string'
                     },
                     repo: {
                         alias: 'r',
+                        requiresArg: true,
                         describe: 'Template repository to use.',
-                        default: DEFAULT_REPO_TAG,
                         type: 'string'
                     },
                     template: {
                         alias: 't',
+                        requiresArg: true,
                         describe: 'Template to use.',
                         type: 'string'
                     },
-                    yes: {
-                        alias: 'y',
-                        describe: 'Proceed deploy without confirm.',
-                        default: false,
+                    'non-interactive': {
+                        describe: 'Use explicit inputs and template defaults without prompting.',
                         type: 'boolean'
-                    }
+                    },
+                    install: {
+                        describe: 'Run npm install after deployment.',
+                        type: 'boolean',
+                        conflicts: 'no-install'
+                    },
+                    'no-install': {
+                        describe: 'Skip npm install.',
+                        type: 'boolean'
+                    },
+                    ...selectionOptions
                 }),
             async (argv) => {
-                await ProjectActions.deployProject(argv);
+                const result = await ProjectActions.deployProject(argv);
+                if (argv.format === 'json') {
+                    writeJsonResult(result);
+                } else if (result.status === 'cancelled') {
+                    writeTextResult('Deployment cancelled.');
+                } else {
+                    writeTextResult(`Deployed to ${ result.target }. Git: ${ result.git }. npm install: ${ result.install }.`);
+                }
             })
-        // 修改配置
+        // 保存用户级模板仓库配置
         .command(
-            'config set <key> <value>',
+            'config <operation> <key> <value>',
             `Config ${ CLI_NAME } options.`,
             (yargs) => yargs
+                .positional('operation', {
+                    choices: ['set']
+                })
                 .positional('key', {
                     describe: 'The key to set value at.',
                     type: 'string'
@@ -64,23 +148,55 @@ export const runCli = () => {
                     type: 'string'
                 }),
             (argv) => {
-                // 校验
-                if (!argv.set && _.get(argv, ['_', 0]) === 'config') {
-                    return;
-                }
                 config.setConfig(argv.key, argv.value);
             })
-        // 列出所有已配置模板工程
-        .command(
-            ['list', 'ls'],
-            'List all templates configured.',
-            (yargs) => yargs,
-            async () => {
-                await RepoActions.printTemplates();
+        // 输出随包发布的离线使用指南
+        .command('guide', 'Read the bundled offline CLI guide.', (builder) => builder
+            .option('lang', {
+                describe: 'Language of the guide.',
+                choices: [
+                    'en',
+                    'zh-cn'
+                ],
+                default: 'en',
+                requiresArg: true
+            }), async (argv) => {
+                const file = argv.lang === 'zh-cn' ? 'agent.zh-cn.md' : 'agent.md';
+                writeTextResult(await readFile(new URL(`../../resources/${ file }`, import.meta.url), 'utf8'));
+            })
+        // 查询缓存模板并校验模块组合
+        .command('get <resource> [name]', 'Query cached resources: template or templates.', (builder) => builder
+            .positional('resource', {
+                type: 'string',
+                choices: [
+                    'template',
+                    'templates'
+                ]
+            })
+            .positional('name', {
+                describe: 'Template name. Omit to list templates.',
+                type: 'string'
+            })
+            .option('repo', {
+                alias: 'r',
+                requiresArg: true,
+                describe: 'Repository tag.',
+                type: 'string'
+            })
+            .options(selectionOptions), async (argv) => {
+                const result = await getTemplates(argv);
+                if (argv.format === 'json') {
+                    writeJsonResult(result);
+                } else {
+                    writeTemplateText(result);
+                }
             })
         // 更新本地模板缓存
         .command(
-            ['update [repo]', 'up [repo]'],
+            [
+                'update [repo]',
+                'up [repo]'
+            ],
             'Update local repository cache.',
             (yargs) => yargs
                 .positional('repo', {
@@ -90,8 +206,9 @@ export const runCli = () => {
             async (argv) => {
                 await RepoActions.updateRepo(argv.repo);
             })
+        // 按模板对齐目标工程的依赖声明
         .command(
-            ['upgrade [target]'],
+            'upgrade [target]',
             'Upgrade local project with template.',
             (yargs) => yargs
                 .positional('target', {
@@ -101,12 +218,14 @@ export const runCli = () => {
                 .options({
                     repo: {
                         alias: 'r',
+                        requiresArg: true,
                         describe: 'Template repository to use.',
                         default: DEFAULT_REPO_TAG,
                         type: 'string'
                     },
                     template: {
                         alias: 't',
+                        requiresArg: true,
                         describe: 'Template to use.',
                         type: 'string'
                     },
@@ -120,7 +239,7 @@ export const runCli = () => {
                 ProjectActions.upgradeWithTemplate(argv.target, argv.repo, argv.template, argv.strict);
             }
         )
-        // 清理模板
+        // 清理本地仓库缓存
         .command(
             'clean [repo]',
             'Clear local repository cache.',
@@ -133,9 +252,12 @@ export const runCli = () => {
             (argv) => {
                 RepoActions.clearRepoStorage(argv.repo);
             })
-        // 删除模板
+        // 移除仓库配置并清理对应缓存
         .command(
-            ['remove <repo>', 'rm <repo>'],
+            [
+                'remove <repo>',
+                'rm <repo>'
+            ],
             'Remove selected repository.',
             (yargs) => yargs
                 .positional('repo', {
@@ -154,9 +276,7 @@ export const runCli = () => {
             }
         })
         .scriptName(CLI_NAME)
-        .version(config.version)
+        .version(pkg.version)
         .detectLocale(false)
-        .argv as any;
-    const logLevel = argv.v ? LogLevel.debug : LogLevel.info;
-    setLogLevel(logLevel);
+        .parseAsync();
 };

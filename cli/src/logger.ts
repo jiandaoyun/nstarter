@@ -20,8 +20,12 @@ const levelFormatter = winston.format((info) => {
 // 控制台日志输出
 const consoleTransport = new winston.transports.Console({
     level: LogLevel.info,
-    stderrLevels: [LogLevel.error],
-    consoleWarnLevels: [LogLevel.warn, LogLevel.debug],
+    stderrLevels: [
+        LogLevel.error,
+        LogLevel.warn,
+        LogLevel.info,
+        LogLevel.debug
+    ],
     format: format.combine(
         levelFormatter(),
         winston.format.colorize(),
@@ -37,7 +41,10 @@ const baseFileLogOptions = {
     maxFiles: 1
 };
 
-const fileTransport = new RotateFileTransport({
+/**
+ * 在需要写文件日志的命令中延迟打开日志文件
+ */
+const createFileTransport = () => new RotateFileTransport({
     ...baseFileLogOptions,
     level: LogLevel.debug,
     datePattern: 'YYYY-MM-DD',
@@ -50,16 +57,13 @@ const fileTransport = new RotateFileTransport({
 
 /**
  * 初始化日志组件
+ * @param verbose - 是否输出调试级别的命令日志
+ * @param logToFile - 是否创建轮转日志文件，查询与部署命令仅使用标准错误流
  */
-export const initLogger = () => {
+export const initLogger = (verbose: boolean, logToFile: boolean) => {
+    consoleTransport.level = verbose ? LogLevel.debug : LogLevel.info;
     Logger.registerTransport(consoleTransport);
-    Logger.registerTransport(fileTransport);
-};
-
-/**
- * 修改 console 日志级别
- * @param level - 控制台日志级别，默认：info
- */
-export const setLogLevel = (level = LogLevel.info) => {
-    consoleTransport.level = level;
+    if (logToFile) {
+        Logger.registerTransport(createFileTransport());
+    }
 };

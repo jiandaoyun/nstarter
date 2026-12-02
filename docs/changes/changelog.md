@@ -12,6 +12,11 @@ title: "变更记录"
 * CI 切换至 Dockerfile 1.20 稳定语法，移除 `-labs`。使用内置 BuildKit 时，建议 Docker Engine 29.1+。
 * 文档站运行镜像升级至 `nginx:1.30.8-alpine`。
 
+### 工程启动器
+
+* 支持非交互部署、模板与模块查询、中英文离线使用指南和 JSON 结果。
+* 旧部署脚本将 `-y/--yes` 改为 `--non-interactive` 并显式选择安装策略。模板列表命令由 `list/ls` 改为 `get templates`。
+
 ## 2026-04 变更记录
 
 - ![nstarter-http-request](https://img.shields.io/badge/nstarter--http--request-v0%2E1%2E4-orange?logo=npm&style=flat)

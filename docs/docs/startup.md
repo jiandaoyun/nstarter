@@ -37,16 +37,21 @@ sidebar_position: 1
   nstarter deploy ./demo
 
   # 非交互式部署
-  nstarter deploy -t default -n demo -y ~/projects/demo
+  nstarter deploy \
+      ~/projects/demo \
+      --name demo \
+      --template service-express \
+      --non-interactive \
+      --install
   ```
 
-  按照交互引导选择需要安装的组件，并可按步骤提示选择是否执行 npm 依赖包以及 git 工作目录初始化的动作。
+  向导可选择模块和安装策略。部署会初始化 Git 并创建首次提交。
 
 * 常用 CLI 命令
 
   ```bash
   # 查看已配置的模板
-  nstarter list
+  nstarter get templates
 
   # 更新本地模板缓存
   nstarter update [repo]

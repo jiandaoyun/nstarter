@@ -21,47 +21,33 @@ npm install -g nstarter
 
 ## 使用方式
 
-```bash
-nstarter deploy [target]
-
-CLI tools to deploy TypeScript project.
-
-Commands:
-  nstarter deploy [target]           CLI tools to deploy TypeScript project.
-                                                                       [default]
-  nstarter config set <key> <value>  Config nstarter options.
-  nstarter list                      List all templates configured.[aliases: ls]
-  nstarter update [repo]             Update local repository cache.[aliases: up]
-  nstarter upgrade [target]          Upgrade local project with template.
-  nstarter clean [repo]              Clear local repository cache.
-  nstarter remove <repo>             Remove selected repository.   [aliases: rm]
-
-Positionals:
-  target  Target project deploy path.                                   [string]
-
-Options:
-      --help      Show help                                            [boolean]
-  -v, --verbose   Show debug info.                                     [boolean]
-      --version   Show version number                                  [boolean]
-  -n, --name      Project name.                                         [string]
-  -r, --repo      Template repository to use.      [string] [default: "default"]
-  -t, --template  Template to use.                                      [string]
-  -y, --yes       Proceed deploy without confirm.     [boolean] [default: false]
-```
-
-* 本地模板缓存 - `nstarter` 会将模板工程拉取到 `~/.nstarter/repos/` 目录下，进行统一管理。目前支持 git 类型的模板工程，同时支持对模板工程支持更新，清理等维护性操作。
-
+运行 `nstarter --help` 查看命令列表，`nstarter <命令> --help` 查看参数。`nstarter guide` 离线输出英文使用指南，`nstarter guide --lang zh-cn` 输出简体中文指南。
 
 ### 部署工程
 
-通过使用 `nstarter deploy` 即可进入默认部署模式，用于基于模板初始化新的工程。`nstarter` 默认情况下也会进入部署模式，基于模板执行目标工程部署。
+运行 `nstarter deploy` 进入向导。可以预先传入部分参数，向导只补问缺项。目标目录必须为空或尚未创建。生成工程后，CLI 会初始化 Git 并创建首次提交。
 
-`nstarter` 工具默认以交互式模式运行，同时也支持非交互模式命令行下使用，以支持自动化脚本编写。通过命令行参数制定部署所必要的参数，可以进入非交互模式，例如：
+自动化部署需要明确工程名、目标目录、模板及安装策略。例如使用模板默认模块并安装依赖：
 
 ```bash
-nstarter deploy -t default -n demo -y ~/projects/demo
+nstarter deploy \
+    ./demo \
+    --name demo \
+    --template npm-package \
+    --non-interactive \
+    --install
 ```
 
+| 参数 | 用途 | 交互时省略 | 非交互时省略 |
+| --- | --- | --- | --- |
+| `target` | 目标目录，支持相对路径 | 询问并给出建议路径 | 报错 |
+| `--name <name>` | npm 项目名称 | 询问 | 报错 |
+| `--repo <tag>` | 模板仓库标签 | 已指定模板时用 `default`，否则从已配置仓库中选择 | 使用 `default` |
+| `--template <name>` | 仓库内的模板名 | 列出可选模板 | 报错 |
+| `--module <name>` / `--no-modules` | 重复传入模块名表示完整选择，后者表示空集合 | 有选装项时显示复选框，按模板默认值预选 | 采用模板默认集合 |
+| `--install` / `--no-install` | 生成工程后安装或跳过 npm 依赖，两者互斥 | 询问 | 报错，须选择一项 |
+
+使用 `--non-interactive` 时按最后一列处理缺项。
 
 ### 配置设定
 
@@ -90,20 +76,17 @@ Options:
 
 `nstarter` 默认配置文件存储在本地用户 HOME 路径下 `~/.nstarter/config.json`。
 
-### 查看已配置模板
+### 查询模板和模块
 
-使用 `nstarter list` 可查看当前本地已配置的工程模板信息。
+`nstarter get templates` 列出本地缓存中的模板，`nstarter get template <name>` 查看模块、默认选择及依赖。两种资源拼法均可用于列表和详情。首次使用时先运行 `nstarter update` 准备缓存。
 
 ```bash
-nstarter list
-
-List all templates configured.
-
-Options:
-      --help     Show help                                             [boolean]
-  -v, --verbose  Show debug info.                                      [boolean]
-      --version  Show version number                                   [boolean]
+nstarter get template \
+    npm-package \
+    --format json
 ```
+
+传入 `--module` 可在部署前校验选择，依赖缺失时一次列出所有需要补选的模块。`get` 和 `deploy` 的 JSON 输出均可通过 stdout 读取，诊断日志写入 stderr。
 
 ### 更新本地模板
 
@@ -187,7 +170,7 @@ Options:
 
 可以根据工程的实际需要，定制自己的 `nstarter` 模板工程，以满足不同场景下，统一项目开发规范的需求。
 
-更多关于模板开发的详细信息，可以参考 [templating](./doc/templating.md).
+模板目录结构、模块配置和条件代码块的用法见[模板开发文档](https://nstarter-docs.jdydevelop.com/docs/extension/develop/templating/)。
 
 
 ## 许可

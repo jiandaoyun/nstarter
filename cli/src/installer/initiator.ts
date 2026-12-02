@@ -4,6 +4,9 @@ import { glob } from 'glob';
 import fs from 'fs-extra';
 import path from 'path';
 import readline from 'readline';
+import { finished } from 'node:stream/promises';
+import { GIT_COMMIT_IDENTITY } from '../constants.js';
+import { CliError } from '../cli/error.js';
 import { dump } from 'js-yaml';
 import { simpleGit } from 'simple-git';
 import { Logger } from 'nstarter-core';
@@ -85,7 +88,8 @@ export class ProjectInitiator {
                     output.write(line + `\n`);
                 }
             }
-            output.close();
+            output.end();
+            await finished(output);
         }
     }
 
@@ -146,7 +150,8 @@ export class ProjectInitiator {
             // 写入到目标工程文件
             output.write(`${ result }\n`);
         }
-        output.close();
+        output.end();
+        await finished(output);
     }
 
     /**
@@ -187,7 +192,9 @@ export class ProjectInitiator {
      */
     private async _writeYamlConf(obj: object, path: string) {
         return this._writeConf(obj, path, (obj) =>
-            dump(obj, { indent: 2 })
+            dump(obj, {
+                indent: 2
+            })
         );
     }
 
@@ -390,7 +397,9 @@ export class ProjectInitiator {
      */
     public async gitInitialize() {
         const target = this._options.target;
-        const git = simpleGit(target)
+        const git = simpleGit(target, {
+            allowEnvironment: GIT_COMMIT_IDENTITY
+        })
             .outputHandler((cmd, stdout, stderr) => {
                 Logger.debug(cmd);
                 stdout.on('data', (data) => Logger.debug(formatStdOutput(data)));
@@ -414,7 +423,14 @@ export class ProjectInitiator {
         await this.deployPackageConf();
         await this.deployProjectConf();
         // git 项目处理
-        await this.gitInitialize();
+        try {
+            await this.gitInitialize();
+        } catch (error) {
+            throw new CliError('GIT_FAILED', `Project files created in "${ this._options.target }". Git initialization failed: ${ (error as Error).message }`, {
+                stage: 'git',
+                target: this._options.target
+            }, 1);
+        }
         Logger.info(`project successfully deployed at "${ path.resolve(this._options.target) }"`);
     }
 }

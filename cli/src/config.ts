@@ -3,7 +3,7 @@ import path from 'path';
 import fs from 'fs-extra';
 import { Logger } from 'nstarter-core';
 import { CLI_NAME, DEFAULT_REPO, DEFAULT_REPO_TAG } from './constants.js';
-import { pkg } from './pkg.js';
+
 
 export interface IToolConf {
     repos: {
@@ -30,9 +30,11 @@ class ToolConfig {
     private readonly _confName = 'config.json';
     private readonly _confFile: string;
     private _conf: IToolConf = {
-        repos: {}
+        repos: {
+            [DEFAULT_REPO_TAG]: DEFAULT_REPO
+        }
     };
-    public readonly version = pkg.version;
+    private _loaded = false;
 
     /**
      * @constructor
@@ -45,11 +47,9 @@ class ToolConfig {
         } else {
             this._workDir = path.resolve('./');
         }
-        fs.ensureDirSync(this._workDir);
 
         // 初始化配置
         this._confFile = path.join(this._workDir, this._confName);
-        this.loadConfig();
     }
 
     /**
@@ -77,17 +77,15 @@ class ToolConfig {
                     ...this._conf.repos
                 };
             }
-        } else {
-            // 生成默认配置, 启动阶段 Logger 未初始化
-            console.log(`Config file not found, new config created at "${ this._confFile }"`);
-            this.saveConfig();
         }
+        this._loaded = true;
     }
 
     /**
      * 保存配置
      */
     public saveConfig() {
+        fs.ensureDirSync(this._workDir);
         const conf = JSON.stringify(this._conf, null, 2);
         fs.writeFileSync(this._confFile, conf);
     }
@@ -96,6 +94,9 @@ class ToolConfig {
      * 获取配置内容
      */
     public getConfig(): IToolConf {
+        if (!this._loaded) {
+            this.loadConfig();
+        }
         return this._conf;
     }
 
@@ -132,6 +133,7 @@ class ToolConfig {
      * @param value - 配置值
      */
     public setConfig(key: configKey, value: configValue) {
+        this.getConfig();
         if (!key) {
             Logger.warn('A valid config key must be provided.');
             return;
@@ -156,6 +158,7 @@ class ToolConfig {
             return;
         }
         Logger.info(`Remove repository "${ repoTag }".`);
+        this.getConfig();
         _.unset(this._conf.repos, repoTag);
         this.saveConfig();
     }

@@ -7,7 +7,8 @@ module.exports = {
         tsconfigRootDir: __dirname
     },
     rules: {
-        "max-lines-per-function": "off"
+        "max-lines-per-function": "off",
+        "no-console": "error"
     },
     globals: {
         Constructor: "readable",
