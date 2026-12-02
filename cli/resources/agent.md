@@ -78,6 +78,31 @@ The deployment result includes these fields.
 
 The deployment above returns `status: "deployed"` and `install: "skipped"` on success. If you receive `error.code: "UNKNOWN_TEMPLATE"`, list the repository's templates again and retry with a returned name.
 
+## Add modules to an existing project
+
+Use `get template <name>` to inspect the cached template. Preview the addition with an existing project, template and one or more repeated `--module` options. After review, omit `--dry-run` to create the independent files.
+
+```bash
+nstarter add \
+    ./demo \
+    --template service-express \
+    --module redis \
+    --non-interactive \
+    --dry-run \
+    --format json
+```
+
+| JSON field | What to check |
+| --- | --- |
+| `template`, `target` | Resolve paths against the local `template.directory` and target root. In another environment, use the source, path and revision. For a modified cache, use its matching snapshot. |
+| `files`, `conflicts` | Inspect planned or created files. Conflicts identify the specific path and reason. An existing file blocks the addition even when its content matches. |
+| `review` | Locate shared code by path, module marker, line range and alternative branch. Follow the `key` array for manifest and configuration entries. Short scalar values are included. Read nested objects and multiline scripts at their locations. |
+
+> [!NOTE]
+>
+> - The target requires a valid `package.json` and existing parent directories. A preflight conflict exits with code 2 before writing any project files. A write failure exits with code 1. Check the status of each file for partial completion.
+> - Module dependencies are reported from the current template. Verify the actual local implementation before integrating registration code, changing configuration or installing packages.
+
 ## Upgrade dependency declarations
 
 Use a locally cached template. Supply `--template` for a project without a template record. Each explicit option overrides its field in `.nstarter/project.json`. The repository defaults to `default` and the target defaults to the current directory.

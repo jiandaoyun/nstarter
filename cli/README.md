@@ -106,6 +106,32 @@ Options:
       --version  Show version number                                   [boolean]
 ```
 
+### 向已有工程追加模块
+
+`nstarter add [target]` 从缓存模板追加模块声明的独立文件。先预览路径和接入事项，核对后用相同参数移除 `--dry-run` 执行。
+
+```bash
+nstarter add \
+    ./demo \
+    --template service-express \
+    --module redis \
+    --non-interactive \
+    --dry-run \
+    --format json
+```
+
+| 参数 | 用途 |
+| --- | --- |
+| `target` | 已有工程目录，默认取当前目录，须包含有效的 `package.json`。 |
+| `--repo <tag>`、`--template <name>` | 选择缓存仓库和模板，默认仓库为 `default`。首次使用可先运行 `nstarter update default`。 |
+| `--module <name>` | 可重复传入。交互时可从模板中选择，`--non-interactive` 要求显式指定模板和模块。 |
+| `--dry-run`、`--format json` | 预览复用执行时的全部冲突检查；JSON 返回文件清单、冲突明细和共享内容的位置。 |
+
+> [!NOTE]
+>
+> - 所有独立文件的父目录均须存在。目标路径已占用或父目录缺失时，整次预检以退出码 2 返回，工程零写入。
+> - 运行依据是当前工程和缓存模板。依赖、脚本、共享配置和条件代码区段由 agent 按报告核对；安装依赖由调用者安排。
+
 ### 基于模板升级本地工程
 
 `nstarter upgrade [target]` 根据本地缓存模板对齐工程的依赖声明，目标目录默认为当前目录。可先预览，再应用同一组参数并保存完整报告。

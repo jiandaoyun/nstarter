@@ -1,7 +1,8 @@
 import { DEFAULT_REPO_TAG } from '../constants.js';
 import { CliError } from '../cli/error.js';
-import type { IModuleArguments, ITemplateConf } from '../cli/types.js';
+import type { IModuleArguments } from '../cli/types.js';
 import { ProjectInstaller } from '../installer/index.js';
+import type { ITemplateConf } from '../types.js';
 import * as RepoActions from './actions.repository.js';
 import { requireTemplate } from './actions.template.js';
 

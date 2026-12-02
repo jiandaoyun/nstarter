@@ -7,6 +7,7 @@ import readline from 'readline';
 import { finished } from 'node:stream/promises';
 import { GIT_COMMIT_IDENTITY } from '../constants.js';
 import { CliError } from '../cli/error.js';
+import * as sections from './sections.js';
 import { dump } from 'js-yaml';
 import { simpleGit } from 'simple-git';
 import { Logger } from 'nstarter-core';
@@ -113,23 +114,23 @@ export class ProjectInitiator {
         for await (const line of reader) {
             let result = line;
             // 获取代码所属模块信息
-            const moduleStart = _.get(line.match(/^\s*\/{2}#module\s+([\w|]+)$/), 1);
+            const moduleStart = line.match(sections.moduleStart)?.[1];
             if (moduleStart && this._isModuleIgnored(moduleStart)) {
                 moduleStack.push(moduleStart);
                 isIgnored = true;
             }
-            const moduleEnd = _.get(line.match(/^\s*\/{2}#endmodule\s+([\w|]+)$/), 1);
+            const moduleEnd = line.match(sections.moduleEnd)?.[1];
             const moduleIdx = _.findLastIndex(moduleStack, (item) => item === moduleEnd);
             if (moduleEnd && moduleIdx !== -1) {
                 _.pullAt(moduleStack, moduleIdx);
                 isIgnored = !_.isEmpty(moduleStack);
             }
             // 获取选装模块的替代代码逻辑
-            const altStart = _.get(line.match(/^\s*\/{2}(#alt)/), 1);
+            const altStart = sections.altStart.test(line);
             if (altStart) {
                 isAlt = true;
             }
-            const altEnd = _.get(line.match(/^\s*\/{2}(#endalt)/), 1);
+            const altEnd = sections.altEnd.test(line);
             if (altEnd) {
                 isAlt = false;
             }

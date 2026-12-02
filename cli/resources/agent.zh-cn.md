@@ -80,6 +80,31 @@ nstarter deploy \
 
 上述部署成功后，结果中有 `status: "deployed"` 和 `install: "skipped"`。如果收到 `error.code: "UNKNOWN_TEMPLATE"`，重新列出该仓库的模板，再用返回的模板名重试。
 
+## 向已有工程追加模块
+
+先用 `get template <name>` 查询缓存模板。指定已有工程、模板名和模块名进行预览；可重复传入 `--module`。核对后移除 `--dry-run` 执行。
+
+```bash
+nstarter add \
+    ./demo \
+    --template service-express \
+    --module redis \
+    --non-interactive \
+    --dry-run \
+    --format json
+```
+
+| JSON 字段 | 评估方式 |
+| --- | --- |
+| `template`、`target` | 从本地模板目录 `template.directory` 和目标根目录解析条目路径。跨环境使用模板来源、路径及提交号；缓存含本地修改时还需对应快照。 |
+| `files`、`conflicts` | 检查计划或已创建的独立文件。发生冲突时按路径和原因处理，已存在且内容相同的文件也会拦截。 |
+| `review` | 从 `path`、模块标记及行号范围核对共享代码和替代分支。`key` 按层给出清单或配置键，短标量附模板值和目标现值。大对象、多行脚本按位置读取。 |
+
+> [!NOTE]
+>
+> - 目标须有有效的 `package.json` 及本次文件所需的父目录。预检退出码 2 表示工程零写入。执行期间出现 I/O 错误时退出码为 1，按各文件的 `status` 核对已完成项。
+> - 组件依赖按当前模板列入报告。评估后续代码注册、配置及安装依赖的工作时，请核对当前工程中的实际实现。
+
 ## 升级依赖声明
 
 使用本地缓存模板。工程没有模板记录时传入 `--template`。显式参数逐项覆盖 `.nstarter/project.json` 中的记录。仓库默认取 `default`，目标默认取调用目录。

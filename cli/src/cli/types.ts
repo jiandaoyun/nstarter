@@ -1,7 +1,4 @@
-export interface ITemplateConf {
-    readonly repo: string;
-    readonly template: string;
-}
+export type { ITemplateConf } from '../types.js';
 
 export interface IDeployConf {
     readonly name: string;

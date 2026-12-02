@@ -8,7 +8,7 @@ import { getRepoPath, getRepoSource } from '../repository.js';
 import * as GitActions from './actions.git.js';
 import { config } from '../config.js';
 import { ALL_REPO_TAG, DEFAULT_REPO, DEFAULT_REPO_TAG } from '../constants.js';
-import type { ITemplateConf } from '../cli/index.js';
+import type { ITemplateConf } from '../types.js';
 
 export { getRepoPath, getRepoSource, isRepoExisted, listRepoTags, requireRepo } from '../repository.js';
 

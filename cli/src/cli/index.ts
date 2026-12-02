@@ -6,6 +6,7 @@ import { CliError } from './error.js';
 import { writeJsonResult, writeTemplateText, writeTextResult } from './output.js';
 import { pkg } from '../pkg.js';
 import { getTemplates } from '../actions/actions.get.js';
+import { addModules } from '../actions/actions.add.js';
 import { upgradeSummary, UPGRADE_REPORT_VERSION } from '../actions/upgrade/index.js';
 
 import { config } from '../config.js';
@@ -134,6 +135,50 @@ export const runCli = async () => {
                     writeTextResult('Deployment cancelled.');
                 } else {
                     writeTextResult(`Deployed to ${ result.target }. Git: ${ result.git }. npm install: ${ result.install }.`);
+                }
+            })
+        // 向已有工程追加模块独立文件，并报告共享文件中的接入位置
+        .command('add [target]', 'Add module files to an existing project.', (builder) => builder
+            .positional('target', {
+                describe: 'Existing project directory.',
+                type: 'string',
+                default: '.'
+            })
+            .options({
+                repo: {
+                    alias: 'r',
+                    describe: 'Cached template repository.',
+                    type: 'string',
+                    requiresArg: true
+                },
+                template: {
+                    alias: 't',
+                    describe: 'Template name.',
+                    type: 'string',
+                    requiresArg: true
+                },
+                module: {
+                    describe: 'Module to add (repeatable).',
+                    type: 'string',
+                    array: true,
+                    nargs: 1
+                },
+                'non-interactive': {
+                    describe: 'Require explicit template and modules.',
+                    type: 'boolean'
+                },
+                'dry-run': {
+                    describe: 'Check conflicts and report review items without writing.',
+                    type: 'boolean'
+                },
+                format: formatOption
+            }), async (argv) => {
+                const report = await addModules(argv);
+                if (argv.format === 'json') {
+                    writeJsonResult(report);
+                } else {
+                    const verb = argv.dryRun ? 'Planned' : 'Created';
+                    writeTextResult(`${ verb }: ${ report.files.length } files. Review: ${ report.review.length } items.`);
                 }
             })
         // 保存用户级模板仓库配置

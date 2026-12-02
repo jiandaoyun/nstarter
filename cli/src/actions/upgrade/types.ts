@@ -1,4 +1,5 @@
 import type { TDependencyType } from '../../installer/types.js';
+import type { ITemplateReference } from '../../types.js';
 
 export interface IUpgradeArguments {
     target?: string;
@@ -22,13 +23,6 @@ export interface IDependencyChange {
         | 'template-only'
         | 'skipped';
     reason?: string;
-}
-
-export interface ITemplateReference {
-    source: string;
-    path: string;
-    revision?: string;
-    warning?: string;
 }
 
 export interface IUpgradeReport {

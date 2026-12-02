@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import { CliError } from '../cli/error.js';
+import { getTemplateReference } from '../repository.js';
 import type { IUpgradeArguments, IUpgradeReport } from './upgrade/types.js';
 import {
     fullUpgradeText,
     parseManifest,
     planDependencies,
     resolveUpgradePaths,
-    templateReference,
     UPGRADE_REPORT_VERSION,
     writeAtomic
 } from './upgrade/index.js';
@@ -17,7 +17,7 @@ import {
  */
 export const upgradeProject = async (args: IUpgradeArguments) => {
     const { target, manifestPath, repo, template, upstreamPath, output } = resolveUpgradePaths(args);
-    const reference = await templateReference(repo, template);
+    const reference = await getTemplateReference(repo, template);
 
     // 预览和写回使用同一份差异，模板读取及报告路径检查在工程写入前完成
     const upstream = parseManifest(fs.readFileSync(upstreamPath, 'utf8'), upstreamPath);

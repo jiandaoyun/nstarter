@@ -100,6 +100,13 @@ export class ProjectInstaller {
     }
 
     /**
+     * 返回当前模板部署时排除的文件规则，供追加组件时筛选同一批模板文件
+     */
+    public get ignoredFiles(): string[] {
+        return this._options.ignore_files ?? [];
+    }
+
+    /**
      * 返回模板默认启用的模块名
      */
     public get defaultModules() {
