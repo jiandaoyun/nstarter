@@ -6,11 +6,9 @@
 
 * 工程部署
     - 支持预填工程参数、选择模块和安装策略，向导仅补问缺项
-    - 自动化脚本将 `-y/--yes` 改为 `--non-interactive`，显式传入 `--install` 或 `--no-install`
 
 * 模板查询
-    - 原 `list/ls` 改用 `get templates` 列出缓存模板
-    - `get template <name>` 可查询默认模块、模块依赖及校验选装组合
+    - `get template <name>` 可查询默认模块和模块依赖，并校验选装组合
 
 * 模块追加
     - `add module` 支持向已有工程按模板相对路径追加独立文件，可用 `--dry-run` 预览
@@ -24,6 +22,11 @@
 * Agent 使用
     - `guide` 离线输出英文指南，`--lang zh-cn` 可读取简体中文指南
     - 部署与模板查询支持 JSON 结果，可通过退出码区分输入错误和执行失败
+
+#### 命令变更
+
+* 列出缓存模板时，将 `list` 或 `ls` 替换为 `get templates`
+* 自动化部署脚本中，将 `-y` 或 `--yes` 替换为 `--non-interactive`，并显式传入 `--install` 或 `--no-install`
 
 #### 组件维护
 
