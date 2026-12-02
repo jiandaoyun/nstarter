@@ -8,7 +8,7 @@ import type { KafkaJS } from '@confluentinc/kafka-javascript';
 import { EventEmitter } from 'node:events';
 import { isNil, isString } from 'nstarter-utils';
 
-import { ProducerEvents } from '../constants';
+import { ProducerEvents, PUBLISH_TIME_HEADER } from '../constants';
 import type { IProduceOptions, IProducerConfig, KafkaTopic, TKafkaContent } from '../types';
 import type { KafkaConnector } from './connector';
 
@@ -77,7 +77,7 @@ export class KafkaProducer extends EventEmitter {
             throw new RangeError('Kafka partition must be a non-negative integer.');
         }
         const key = options.key ?? this._options.key;
-        const headers = { ...this._options.headers, ...options.headers };
+        const headers = { ...this._options.headers, ...options.headers, [PUBLISH_TIME_HEADER]: Date.now().toString() };
         return {
             key, headers,
             ...(isNil(partition) ? {} : { partition })

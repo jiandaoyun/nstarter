@@ -6,6 +6,12 @@
 
 export { KafkaConnector, kafkaConnectorFactory } from './lib/connector';
 export { KafkaProducer, topicProducerFactory } from './lib/kafka.producer';
+export { KafkaConsumer, topicConsumerFactory } from './lib/kafka.consumer';
 
-export { ProducerEvents, DEFAULT_BROKER_PORT, DEFAULT_SASL_MECHANISM, DEFAULT_POLL_TIMEOUT } from './constants';
+export {
+    ProducerEvents, ConsumerEvents, RetryMethod,
+    DEFAULT_BROKER_PORT, DEFAULT_SASL_MECHANISM,
+    DEFAULT_RETRY_TIMES, DEFAULT_RETRY_DELAY,
+    DEFAULT_POLL_TIMEOUT
+} from './constants';
 export * from './types';
