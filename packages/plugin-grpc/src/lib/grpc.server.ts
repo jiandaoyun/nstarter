@@ -1,4 +1,4 @@
-import type { IServerConfig } from '../types';
+import type { IServerConfig } from '../types/index.js';
 import { Server, ServerCredentials } from '@grpc/grpc-js';
 
 export const server = new Server();

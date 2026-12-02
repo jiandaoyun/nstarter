@@ -1,9 +1,9 @@
 import type { Client, ClientReadableStream, handleUnaryCall, ServerUnaryCall, ServiceError } from '@grpc/grpc-js';
 import _ from 'lodash';
 import 'reflect-metadata';
-import { CLIENT_META, DEFAULT_PKG } from '../constants';
-import { getGrpcServiceClient } from '../lib';
-import { deserializeError, getRpcName, upperFirst } from '../utils';
+import { CLIENT_META, DEFAULT_PKG } from '../constants.js';
+import { getGrpcServiceClient } from '../lib/index.js';
+import { deserializeError, getRpcName, upperFirst } from '../utils.js';
 
 /**
  * gRPC 客户端类装饰器

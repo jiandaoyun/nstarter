@@ -2,8 +2,8 @@ import _ from 'lodash';
 import type { Client} from '@grpc/grpc-js';
 import { loadPackageDefinition } from '@grpc/grpc-js';
 import { loadSync } from '@grpc/proto-loader';
-import type { IPackageLoadOptions } from '../types';
-import { DEFAULT_PKG } from '../constants';
+import type { IPackageLoadOptions } from '../types/index.js';
+import { DEFAULT_PKG } from '../constants.js';
 
 export const protoRegistry: Record<string, typeof Client> = {};
 

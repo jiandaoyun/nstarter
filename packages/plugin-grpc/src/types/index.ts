@@ -1,3 +1,3 @@
-export * from './grpc.server';
-export * from './grpc.client';
-export * from './proto';
+export * from './grpc.server.js';
+export * from './grpc.client.js';
+export * from './proto.js';

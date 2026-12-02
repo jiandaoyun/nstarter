@@ -1,6 +1,6 @@
 {
   "name": "nstarter-grpc",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "nstarter grpc 通信插件",
   "license": "MIT",
   "repository": {
@@ -10,9 +10,10 @@
   },
   "scripts": {
     "build": "rimraf dist && tsc --build tsconfig.json tsconfig.esm.json",
+    "test": "tsc -p test && c8 node --stack-trace-limit=100 --test --test-timeout=5000 \"dist/.build/test/**/*.test.js\"",
     "eslint": "eslint --ext .js,.ts --config ../../.eslintrc.js ./src",
     "eslint:html": "npm run eslint -- --output-file ./lint/eslint.html --format html",
-    "clean": "rimraf dist && rimraf lint",
+    "clean": "rimraf dist lint coverage",
     "upload": "npm-publish ./"
   },
   "exports": {
@@ -25,13 +26,13 @@
     }
   },
   "dependencies": {
-    "@grpc/proto-loader": "0.8.0",
-    "@grpc/grpc-js": "1.14.0",
+    "@grpc/proto-loader": "0.8.1",
+    "@grpc/grpc-js": "1.14.7",
     "lodash": "^4.17.21",
     "reflect-metadata": "^0.2.2"
   },
   "peerDependencies": {
-    "nstarter-core": ">=1.2.0 <2.0.0"
+    "nstarter-core": ">=1.4.0 <2.0.0"
   },
   "devDependencies": {
     "@types/lodash": "^4.17.20",
