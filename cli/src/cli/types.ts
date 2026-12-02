@@ -25,3 +25,5 @@ export interface IDeployArguments extends IModuleArguments {
     noInstall?: boolean;
     format?: string;
 }
+
+export type { IUpgradeArguments } from '../actions/upgrade/types.js';

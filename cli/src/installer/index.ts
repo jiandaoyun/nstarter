@@ -13,7 +13,7 @@ import { loadTemplateYaml } from './yaml.js';
 import type { IModuleConf, IModuleGroupType, IProjectConf } from './types.js';
 import type { IDeployConf } from '../cli/index.js';
 import { formatStdOutput } from '../utils.js';
-import { TemplateActions } from '../actions/index.js';
+import { getTemplatePath } from '../repository.js';
 
 export * from './types.js';
 /**
@@ -32,7 +32,7 @@ export class ProjectInstaller {
      * @constructor
      */
     constructor(repoTag: string, tplTag: string) {
-        const src = TemplateActions.getTemplatePath(repoTag, tplTag);
+        const src = getTemplatePath(repoTag, tplTag);
         this._projectSrc = path.join(src, './');
         const moduleConf = path.join(src, './.ns_template/module.conf.yml');
         const definition = loadTemplateYaml(fs.readFileSync(moduleConf, 'utf-8'));

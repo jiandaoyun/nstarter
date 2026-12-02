@@ -47,6 +47,7 @@
     "lodash": "^4.18.1",
     "moment-timezone": "^0.6.6",
     "nstarter-core": "^1.4.0",
+    "semver": "^7.7.2",
     "simple-git": "^4.1.0",
     "which": "^7.0.0",
     "winston": "^3.19.0",
@@ -56,6 +57,7 @@
   "devDependencies": {
     "@types/async": "^3.2.26",
     "@types/fs-extra": "^11.0.4",
+    "@types/semver": "^7.7.0",
     "@types/lodash": "^4.17.28",
     "@types/which": "^3.0.4",
     "@types/yargs": "^17.0.35"

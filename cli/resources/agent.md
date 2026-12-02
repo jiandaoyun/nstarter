@@ -78,13 +78,43 @@ The deployment result includes these fields.
 
 The deployment above returns `status: "deployed"` and `install: "skipped"` on success. If you receive `error.code: "UNKNOWN_TEMPLATE"`, list the repository's templates again and retry with a returned name.
 
-## Upgrade and repository maintenance
+## Upgrade dependency declarations
+
+Use a locally cached template. Supply `--template` for a project without a template record. Each explicit option overrides its field in `.nstarter/project.json`. The repository defaults to `default` and the target defaults to the current directory.
+
+```bash
+nstarter upgrade \
+    ./demo \
+    --template npm-package \
+    --dry-run \
+    --format json
+
+nstarter upgrade \
+    ./demo \
+    --template npm-package \
+    --format json \
+    --output ./upgrade-report.json
+```
+
+| Result | How to use it |
+| --- | --- |
+| Text stdout | The default summary shows up to three changed packages. Use `--output` for the complete text report. |
+| JSON stdout | Read a single schema version 1 report. With `--output`, read the receipt's `status`, `updated` count and `output` path, then open the full report there. The parent directory must exist. |
+| `dependencies` | Inspect `section`, `name`, `before`, `templateSpec` and `after`. Review `updated` entries and the reasons for `skipped` entries. Target-only packages stay in place and template-only packages are listed for reference. |
+| `template` | Locate upstream using `source`, `path` and `revision`. If the revision is unavailable, use the accompanying `warning` to assess the local cache. |
+
+> [!NOTE]
+>
+> - Default alignment preserves the project's exact, caret or tilde style for plain versions. Comparator ranges from the template are copied in full. Unsupported declarations are skipped. Use `--strict` to adopt the template's complete specification for every shared package.
+> - Exit code `0` covers `planned`, `applied` and `unchanged`. A preview leaves the manifest intact. An unchanged run also preserves its modification time.
+> - On an upgrade failure, inspect `error.code` and `error.message`. For `REPORT_WRITE_FAILED`, `error.applied` and `error.path` identify changes already made and the failed destination.
+
+## Repository maintenance
 
 | Command | Effect |
 | --- | --- |
 | `config set repo.<tag> <url>` | Saves a repository URL in the user's `.nstarter/config.json`. |
 | `update [repo]` | Clones or updates the Git repository cache under `~/.nstarter/repos/`. |
-| `upgrade [target] --template <name>` | Updates dependency declarations from the cached template. The target defaults to the current directory. |
 | `clean [repo]` | Clears the local cache for the tag. Omitting the tag clears all repository caches. |
 | `remove <repo>` | Removes the repository configuration and clears its cache. |
 

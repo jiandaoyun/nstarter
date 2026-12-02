@@ -111,26 +111,33 @@ Options:
 
 ### 基于模板升级本地工程
 
-可以使用 `nstarter upgrade` 操作，将本地现有工程，按照模板所提供的包依赖进行升级操作。
+`nstarter upgrade [target]` 根据本地缓存模板对齐工程的依赖声明，目标目录默认为当前目录。可先预览，再应用同一组参数并保存完整报告。
 
 ```bash
-nstarter upgrade [target]
+nstarter upgrade \
+    ./demo \
+    --template npm-package \
+    --dry-run
 
-Upgrade local project with template.
-
-Positionals:
-  target  Target project directory.                                     [string]
-
-Options:
-      --help      Show help                                            [boolean]
-  -v, --verbose   Show debug info.                                     [boolean]
-      --version   Show version number                                  [boolean]
-  -r, --repo      Template repository to use.      [string] [default: "default"]
-  -t, --template  Template to use.                                      [string]
-  -s, --strict    Use strict version rule to upgrade.                  [boolean]
+nstarter upgrade \
+    ./demo \
+    --template npm-package \
+    --format json \
+    --output ./upgrade-report.json
 ```
 
-其中，使用严格模式 (strict) 可以将本地目标工程中的依赖包版本限定为与模板严格相等的状态，默认情况下，不启用严格模式，按照原始范围限定规则替换版本号。
+| 参数 | 用途 |
+| --- | --- |
+| `--repo <tag>`、`--template <name>` | 显式参数优先，缺项从工程的 `.nstarter/project.json` 读取。仓库默认为 `default`。无记录的工程需提供模板名。 |
+| `--strict`、`-s` | 对共有包采用模板的完整版本声明。默认保留普通版本的工程前缀，模板提供比较范围时采用其完整范围。 |
+| `--dry-run` | 预览同一份依赖差异，保留目标清单原文。 |
+| `--format text\|json` | 默认显示文本摘要，最多列三项变更。JSON 模式输出完整结构化报告。 |
+| `--output <path>` | 将完整报告写到已有目录，相对路径按调用目录解析。终端返回摘要或 JSON 回执。 |
+
+> [!NOTE]
+>
+> - 报告覆盖 `dependencies`、`devDependencies`、`peerDependencies`。目标独有包保留，模板独有包仅供参考。
+> - 使用完整报告中的模板来源、路径与可用的 Git 提交号核对上游，再按工程流程更新 lockfile、安装依赖并运行测试。
 
 ### 清除本地模板缓存
 

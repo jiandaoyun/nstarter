@@ -1,4 +1,4 @@
-import { RepoActions } from '../actions/index.js';
+import { updateRepo } from '../actions/actions.repository.js';
 import { prompt } from './prompt.js';
 
 /**
@@ -13,6 +13,6 @@ export const promptRepoUpdate = async (repo: string) => {
         default: false
     }]);
     if (update) {
-        await RepoActions.updateRepo(repo);
+        await updateRepo(repo);
     }
 };

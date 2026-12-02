@@ -80,13 +80,43 @@ nstarter deploy \
 
 上述部署成功后，结果中有 `status: "deployed"` 和 `install: "skipped"`。如果收到 `error.code: "UNKNOWN_TEMPLATE"`，重新列出该仓库的模板，再用返回的模板名重试。
 
-## 升级与仓库维护
+## 升级依赖声明
+
+使用本地缓存模板。工程没有模板记录时传入 `--template`。显式参数逐项覆盖 `.nstarter/project.json` 中的记录。仓库默认取 `default`，目标默认取调用目录。
+
+```bash
+nstarter upgrade \
+    ./demo \
+    --template npm-package \
+    --dry-run \
+    --format json
+
+nstarter upgrade \
+    ./demo \
+    --template npm-package \
+    --format json \
+    --output ./upgrade-report.json
+```
+
+| 结果 | 读取方式 |
+| --- | --- |
+| 文本 stdout | 默认摘要最多显示三项包变更。传入 `--output` 保存完整文本报告。 |
+| JSON stdout | 读取版本号为 1 的单个报告。指定 `--output` 后，从回执读取 `status`、变更数 `updated` 和完整报告路径 `output`。报告父目录须已存在。 |
+| `dependencies` | 按分组及包名核对 `before`、`templateSpec`、`after`。对 `updated` 项做兼容性检查，对 `skipped` 项查看原因。工程独有包保留，模板独有包仅供参考。 |
+| `template` | 用 `source`、`path` 和 `revision` 定位上游。提交号不可用时，根据 `warning` 核对本地缓存。 |
+
+> [!NOTE]
+>
+> - 默认对普通版本保留工程中的精确、脱字符或波浪号写法；模板的比较范围整体沿用，无法可靠对齐的声明列为跳过。使用 `--strict` 可对共有包采用模板的完整声明。
+> - 退出码 `0` 包含 `planned`、`applied`、`unchanged`。预览保留工程清单，无变化时也保留清单修改时间。
+> - 升级失败时读取 `error.code` 和 `error.message`。若为 `REPORT_WRITE_FAILED`，`error.applied` 表示已应用的数量，`error.path` 表示保存失败的位置。
+
+## 仓库维护
 
 | 命令 | 作用 |
 | --- | --- |
 | `config set repo.<tag> <url>` | 保存仓库地址到用户目录的 `.nstarter/config.json`。 |
 | `update [repo]` | 通过 Git 克隆或更新 `~/.nstarter/repos/` 下的仓库缓存。 |
-| `upgrade [target] --template <name>` | 根据缓存模板更新目标工程的依赖声明，目标默认是当前目录。 |
 | `clean [repo]` | 清理本地缓存，省略标签时清理全部仓库缓存。 |
 | `remove <repo>` | 删除指定标签的仓库配置并清理相应缓存。 |
 

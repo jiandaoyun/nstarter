@@ -6,11 +6,11 @@ import { writeJsonResult } from './cli/output.js';
 try {
     await runCli();
 } catch (error) {
-    const failure = error instanceof CliError ? error :
-        new CliError('EXECUTION_FAILED', error instanceof Error ? error.message : String(error), {}, 1);
+    const failure = CliError.from(error);
     const args = process.argv.slice(2);
     if (args.includes('--format=json') || args[args.lastIndexOf('--format') + 1] === 'json') {
         writeJsonResult({
+            ...failure.result,
             error: {
                 code: failure.code,
                 message: failure.message,

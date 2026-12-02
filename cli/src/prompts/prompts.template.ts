@@ -1,5 +1,7 @@
 import { DEFAULT_REPO_TAG } from '../constants.js';
-import { RepoActions, TemplateActions } from '../actions/index.js';
+import { getRepoTemplates } from '../actions/actions.repository.js';
+import { requireTemplate } from '../actions/actions.template.js';
+import { listRepoTags, requireRepo } from '../repository.js';
 import { CliError } from '../cli/error.js';
 import { prompt } from './prompt.js';
 
@@ -9,10 +11,10 @@ import { prompt } from './prompt.js';
  * @param explicitTemplate - 显式模板名。仅指定模板时使用 default 仓库
  */
 export const selectRepository = async (explicitRepo?: string, explicitTemplate?: string) => {
-    const repos = RepoActions.listRepoTags();
+    const repos = listRepoTags();
     if (explicitRepo || explicitTemplate || repos.length <= 1) {
         const repo = explicitRepo ?? (explicitTemplate ? DEFAULT_REPO_TAG : repos[0]) ?? DEFAULT_REPO_TAG;
-        RepoActions.requireRepo(repo);
+        requireRepo(repo);
         return repo;
     }
     const { repo } = await prompt<{ repo: string }>([{
@@ -32,10 +34,10 @@ export const selectRepository = async (explicitRepo?: string, explicitTemplate?:
  */
 export const selectTemplate = async (repo: string, template?: string) => {
     if (template !== undefined) {
-        await TemplateActions.requireTemplate(repo, template);
+        await requireTemplate(repo, template);
         return template;
     }
-    const choices = (await RepoActions.getRepoTemplates(repo)).map((item) => item.template);
+    const choices = (await getRepoTemplates(repo)).map((item) => item.template);
     if (!choices.length) {
         throw new CliError('NO_TEMPLATES', `No templates in repository "${ repo }". Run nstarter update ${ repo }.`);
     }

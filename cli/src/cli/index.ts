@@ -6,17 +6,26 @@ import { CliError } from './error.js';
 import { writeJsonResult, writeTemplateText, writeTextResult } from './output.js';
 import { pkg } from '../pkg.js';
 import { getTemplates } from '../actions/actions.get.js';
+import { upgradeSummary, UPGRADE_REPORT_VERSION } from '../actions/upgrade/index.js';
 
 import { config } from '../config.js';
 import {
     ALL_REPO_TAG,
-    CLI_NAME,
-    DEFAULT_REPO_TAG
+    CLI_NAME
 } from '../constants.js';
-import { RepoActions, ProjectActions } from '../actions/index.js';
+import { RepoActions, ProjectActions, UpgradeActions } from '../actions/index.js';
 import { initLogger } from '../logger.js';
 
 export * from './types.js';
+
+const formatOption = {
+    describe: 'Result format.',
+    choices: [
+        'text',
+        'json'
+    ],
+    default: 'text'
+} as const satisfies Options;
 
 const selectionOptions = {
     module: {
@@ -30,14 +39,7 @@ const selectionOptions = {
         describe: 'Select no optional modules.',
         type: 'boolean'
     },
-    format: {
-        describe: 'Result format.',
-        choices: [
-            'text',
-            'json'
-        ],
-        default: 'text'
-    }
+    format: formatOption
 } as const satisfies Record<string, Options>;
 
 /**
@@ -60,7 +62,11 @@ export const runCli = async () => {
         .strict()
         .exitProcess(false)
         .fail((message, error) => {
-            throw error ?? new CliError('INVALID_ARGUMENT', message);
+            // 解析错误有独立提示，命令执行异常保留原有错误码和上下文
+            if (error && (!message || error instanceof CliError)) {
+                throw error;
+            }
+            throw new CliError('INVALID_ARGUMENT', message);
         })
         .middleware((argv) => {
             const command = argv._[0];
@@ -70,8 +76,7 @@ export const runCli = async () => {
                 'up',
                 'clean',
                 'remove',
-                'rm',
-                'upgrade'
+                'rm'
             ].includes(String(command));
             initLogger(!!argv.verbose, logToFile);
         })
@@ -220,7 +225,6 @@ export const runCli = async () => {
                         alias: 'r',
                         requiresArg: true,
                         describe: 'Template repository to use.',
-                        default: DEFAULT_REPO_TAG,
                         type: 'string'
                     },
                     template: {
@@ -233,10 +237,42 @@ export const runCli = async () => {
                         alias: 's',
                         describe: 'Use strict version rule to upgrade.',
                         type: 'boolean'
+                    },
+                    'dry-run': {
+                        describe: 'Preview dependency changes.',
+                        type: 'boolean'
+                    },
+                    format: formatOption,
+                    output: {
+                        describe: 'Write the full report to this file.',
+                        requiresArg: true,
+                        type: 'string'
                     }
                 }),
-            (argv) => {
-                ProjectActions.upgradeWithTemplate(argv.target, argv.repo, argv.template, argv.strict);
+            async (argv) => {
+                try {
+                    const { report, label, updated, output } = await UpgradeActions.upgradeProject(argv);
+                    if (argv.format === 'json') {
+                        writeJsonResult(output ? {
+                            status: report.status,
+                            updated,
+                            output
+                        } : report);
+                    } else {
+                        writeTextResult(upgradeSummary(report, label));
+                        if (output) {
+                            writeTextResult(`Report: ${ output }`);
+                        }
+                    }
+                } catch (error) {
+                    const failure = CliError.from(error);
+                    failure.result = {
+                        schemaVersion: UPGRADE_REPORT_VERSION,
+                        command: 'upgrade',
+                        status: 'failed'
+                    };
+                    throw failure;
+                }
             }
         )
         // 清理本地仓库缓存
