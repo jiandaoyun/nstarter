@@ -42,7 +42,8 @@ const renderFile = (file: string, data: Buffer, name?: string) => {
         text = text.replace(/{{\s*APP_NAME\s*}}/g, () => name ?? '');
     }
     const normalized = text.replace(/\r\n?/g, '\n');
-    return Buffer.from(normalized && !normalized.endsWith('\n') ? normalized + '\n' : normalized);
+    const content = normalized && !normalized.endsWith('\n') ? normalized + '\n' : normalized;
+    return Buffer.from(content);
 };
 
 /**
@@ -100,9 +101,10 @@ const inspectFile = (report: IAddReport, file: string, owners: string[], data: B
         const json = file.endsWith('.json');
         const config = json ? JSON.parse(text) : loadTemplateYaml(text);
         if (!configKeys.some((key) => _.has(config, key))) {
-            return Buffer.from((json ? JSON.stringify(config, null, 2) : dump(config, {
+            const serialized = json ? JSON.stringify(config, null, 2) : dump(config, {
                 indent: 2
-            })) + '\n');
+            });
+            return Buffer.from(serialized + '\n');
         }
         reason = 'This configuration contains module-dependent keys.';
     } else {
@@ -169,7 +171,8 @@ export const planAdd = (report: IAddReport, project: ProjectInstaller, modules: 
             documents.push(file);
         }
         const absolute = path.join(source, file);
-        const data = inspectFile(report, file, owners, fs.readFileSync(absolute), configKeys, name);
+        const templateData = fs.readFileSync(absolute);
+        const data = inspectFile(report, file, owners, templateData, configKeys, name);
         if (data === undefined) {
             continue;
         }

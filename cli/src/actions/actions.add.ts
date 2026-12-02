@@ -81,10 +81,13 @@ export const addModules = async (args: IAddArguments) => {
         conflicts: [],
         review: []
     };
-    const contents = planAdd(report, project, modules, cache, typeof manifest.name === 'string' ? manifest.name : undefined);
+    const projectName = typeof manifest.name === 'string' ? manifest.name : undefined;
+    const contents = planAdd(report, project, modules, cache, projectName);
     if (report.conflicts.length) {
         report.status = 'blocked';
-        const message = report.conflicts.map((item) => `${ item.path }: ${ item.reason }`).join('\n');
+        const message = report.conflicts
+            .map((item) => `${ item.path }: ${ item.reason }`)
+            .join('\n');
         const failure = new CliError('ADD_CONFLICT', message);
         failure.result = {
             ...report
@@ -98,15 +101,25 @@ export const addModules = async (args: IAddArguments) => {
     // 预检全部通过后逐个复核父路径并创建，后续失败时保留已完成项的真实状态
     for (const file of report.files) {
         try {
-            createFile(destination(root, file.path, cache), contents.get(file.path)!, file);
+            const target = destination(root, file.path, cache);
+            const content = contents.get(file.path)!;
+            createFile(target, content, file);
         } catch (error) {
             report.status = 'failed';
-            const created = report.files.filter((item) => item.status === 'created').map((item) => item.path);
-            const pending = report.files.filter((item) => item.status === 'planned').map((item) => item.path);
-            const failure = new CliError('ADD_WRITE_FAILED',
-                `Cannot create ${ file.path }: ${ (error as Error).message }\nCreated: ${ created.join(', ') || '(none)' }\nPending: ${ pending.join(', ') }`, {
-                    path: file.path
-                }, 1);
+            const created = report.files
+                .filter((item) => item.status === 'created')
+                .map((item) => item.path);
+            const pending = report.files
+                .filter((item) => item.status === 'planned')
+                .map((item) => item.path);
+            const message = [
+                `Cannot create ${ file.path }: ${ (error as Error).message }`,
+                `Created: ${ created.join(', ') || '(none)' }`,
+                `Pending: ${ pending.join(', ') }`
+            ].join('\n');
+            const failure = new CliError('ADD_WRITE_FAILED', message, {
+                path: file.path
+            }, 1);
             failure.result = {
                 ...report
             };
