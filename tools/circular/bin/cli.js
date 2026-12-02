@@ -11,6 +11,7 @@ program
     .name('nstarter-circular')
     .version(pkg.version)
     .usage('[options] <src...>')
+    .argument('[src...]')
     .option('-b, --basedir <path>', 'base directory for resolving paths')
     .option('-x, --exclude <regexp>', 'exclude modules using RegExp')
     .option('-j, --json', 'output as JSON')
@@ -34,7 +35,7 @@ const getOptions = () => {
         console.log(program.helpInformation());
         process.exit(1);
     }
-    options.src = program.args[0];
+    options.src = program.args;
 
     if (options.debug) {
         process.env.DEBUG = '*';
@@ -88,29 +89,29 @@ const getCheckConfig = (options) => {
 
 const options = getOptions();
 
-let spinner;
-if (options.spinner && !options.json) {
-    spinner = ora({
-        text: 'Finding files',
-        color: 'white',
-        interval: 100000,
-        isEnabled: options.spinner
-    });
-}
+const spinner = ora({
+    text: 'Finding files',
+    color: 'white',
+    interval: 100000,
+    isEnabled: options.spinner,
+    isSilent: options.json
+});
 
 let exitCode = 0;
 const startTime = Date.now();
 try {
-    spinner?.start();
+    if (options.spinner && !options.json) {
+        spinner.start();
+    }
     const checker = new CircularChecker(options.src, getCheckConfig(options));
     await checker.check();
-    spinner?.stop();
+    spinner.stop();
     // 以 json 形式输出
     if (!options.json) {
         output.getResultSummary(checker.madge, startTime);
     }
     const circular = checker.circular() || [];
-    spinner && output.circular(spinner, checker.madge, circular, {
+    output.circular(spinner, checker.madge, circular, {
         json: options.json
     });
     // 存在循环依赖
@@ -120,14 +121,14 @@ try {
     // 绘制拓扑图
     if (options.image) {
         const imagePath = await checker.image(options.image);
-        spinner?.succeed(`${ chalk.bold('Image created at') } ${ chalk.cyan.bold(imagePath) }`);
+        spinner.succeed(`${ chalk.bold('Image created at') } ${ chalk.cyan.bold(imagePath) }`);
     }
     if (options.warning && !options.json) {
         output.warnings(checker.madge);
     }
-    process.exit(exitCode);
+    process.exitCode = exitCode;
 } catch (err) {
-    spinner?.stop();
-    console.log('\n%s %s\n', chalk.red('✖'), err.stack);
-    process.exit(1);
+    spinner.stop();
+    console.error('\n%s %s\n', chalk.red('✖'), err.stack);
+    process.exitCode = 1;
 }
