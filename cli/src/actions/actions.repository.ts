@@ -4,10 +4,10 @@ import fs from 'fs-extra';
 import { glob } from 'glob';
 import { Logger } from 'nstarter-core';
 
-import * as GitActions from './actions.git';
-import { config } from '../config';
-import { ALL_REPO_TAG, DEFAULT_REPO, DEFAULT_REPO_TAG } from '../constants';
-import type { ITemplateConf } from '../cli';
+import * as GitActions from './actions.git.js';
+import { config } from '../config.js';
+import { ALL_REPO_TAG, DEFAULT_REPO, DEFAULT_REPO_TAG } from '../constants.js';
+import type { ITemplateConf } from '../cli/index.js';
 
 
 /**
@@ -48,17 +48,15 @@ export const getRepoPath = (repoTag: string): string => {
  */
 export const getRepoTemplates = async (repoTag: string) => {
     const repoPath = getRepoPath(repoTag);
-    const search = await glob(`${ path.join(repoPath, 'templates') }/*/.ns_template/module.conf.yml`, {
-        mark: true,
-        dot: true,
+    const search = await glob('*/.ns_template/module.conf.yml', {
+        cwd: path.join(repoPath, 'templates'),
+        dot: true
     });
     const templates: ITemplateConf[] = [];
     for (const file of search) {
-        const pathMatch = file.replaceAll(path.sep, '/')
-            .match(/(?<repo>[\w\-_]+)\/templates\/(?<template>[\w\-_]+)\/\.ns_template\/module\.conf\.ya?ml$/);
         templates.push({
-            repo: pathMatch!.groups!.repo,
-            template: pathMatch!.groups!.template,
+            repo: repoTag,
+            template: path.dirname(path.dirname(file))
         });
     }
     return templates;

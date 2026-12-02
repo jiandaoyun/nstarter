@@ -1,7 +1,6 @@
 {
   "extends": "nstarter-tsconfig",
   "compilerOptions": {
-    "module": "esnext",
-    "moduleResolution": "bundler"
+    "types": ["node"]
   }
 }

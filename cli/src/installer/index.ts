@@ -2,20 +2,20 @@ import _ from 'lodash';
 import fs from 'fs-extra';
 import path from 'path';
 import { spawn } from 'child_process';
-import yaml from 'js-yaml';
 import moment from 'moment-timezone';
 import which from 'which';
 import { Logger } from 'nstarter-core';
 
-import { ProjectModuleGroup } from './module.group';
-import { ProjectModule } from './module.conf';
-import { ProjectInitiator } from './initiator';
-import type { IModuleConf, IModuleGroupType, IProjectConf } from './types';
-import type { IDeployConf } from '../cli';
-import { formatStdOutput } from '../utils';
-import { TemplateActions } from '../actions';
+import { ProjectModuleGroup } from './module.group.js';
+import { ProjectModule } from './module.conf.js';
+import { ProjectInitiator } from './initiator.js';
+import { loadTemplateYaml } from './yaml.js';
+import type { IModuleConf, IModuleGroupType, IProjectConf } from './types.js';
+import type { IDeployConf } from '../cli/index.js';
+import { formatStdOutput } from '../utils.js';
+import { TemplateActions } from '../actions/index.js';
 
-export * from './types';
+export * from './types.js';
 /**
  * 目标工程安装器
  */
@@ -41,7 +41,7 @@ export class ProjectInstaller {
             this.isValid = false;
             return;
         }
-        this._options = yaml.load(fs.readFileSync(moduleConf, 'utf-8')) as IProjectConf;
+        this._options = loadTemplateYaml(fs.readFileSync(moduleConf, 'utf-8')) as IProjectConf;
         this._loadModuleGroups();
         this._loadModules();
     }

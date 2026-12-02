@@ -1,4 +1,4 @@
-import type { IModuleConf } from './types';
+import type { IModuleConf } from './types.js';
 
 export class ProjectModule implements IModuleConf {
     public readonly isValid: boolean;

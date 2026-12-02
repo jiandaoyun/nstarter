@@ -4,12 +4,12 @@ import _ from 'lodash';
 import { promisify } from 'util';
 import { Logger } from 'nstarter-core';
 
-import { DEFAULT_REPO_TAG } from '../constants';
-import type { IDependencyMap, IPackageConf, TDependencyType } from '../installer';
-import * as TemplateActions from './actions.template';
-import type { IDeployArguments } from '../cli';
-import { ProjectInstaller } from '../installer';
-import { promptNpmInstall, promptProjectDeploy, promptRepoPrepare, promptTemplateSelect } from '../prompts';
+import { DEFAULT_REPO_TAG } from '../constants.js';
+import type { IDependencyMap, IPackageConf, TDependencyType } from '../installer/index.js';
+import * as TemplateActions from './actions.template.js';
+import type { IDeployArguments } from '../cli/index.js';
+import { ProjectInstaller } from '../installer/index.js';
+import { promptNpmInstall, promptProjectDeploy, promptRepoPrepare, promptTemplateSelect } from '../prompts/index.js';
 
 
 /**

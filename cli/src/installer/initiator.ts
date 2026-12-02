@@ -4,12 +4,13 @@ import { glob } from 'glob';
 import fs from 'fs-extra';
 import path from 'path';
 import readline from 'readline';
-import yaml from 'js-yaml';
-import simplegit from 'simple-git';
+import { dump } from 'js-yaml';
+import { simpleGit } from 'simple-git';
 import { Logger } from 'nstarter-core';
 
-import { formatStdOutput } from '../utils';
-import type { IInitiatorConf } from './types';
+import { formatStdOutput } from '../utils.js';
+import { loadTemplateYaml } from './yaml.js';
+import type { IInitiatorConf } from './types.js';
 
 /**
  * 工程初始化
@@ -175,7 +176,7 @@ export class ProjectInitiator {
      * @private
      */
     private async _readYamlConf(path: string) {
-        return this._readConf(path, yaml.load);
+        return this._readConf(path, loadTemplateYaml);
     }
 
     /**
@@ -186,7 +187,7 @@ export class ProjectInitiator {
      */
     private async _writeYamlConf(obj: object, path: string) {
         return this._writeConf(obj, path, (obj) =>
-            yaml.dump(obj, { indent: 2 })
+            dump(obj, { indent: 2 })
         );
     }
 
@@ -389,7 +390,7 @@ export class ProjectInitiator {
      */
     public async gitInitialize() {
         const target = this._options.target;
-        const git = simplegit(target)
+        const git = simpleGit(target)
             .outputHandler((cmd, stdout, stderr) => {
                 Logger.debug(cmd);
                 stdout.on('data', (data) => Logger.debug(formatStdOutput(data)));

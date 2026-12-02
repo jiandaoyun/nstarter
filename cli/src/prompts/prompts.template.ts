@@ -1,27 +1,26 @@
 import _ from 'lodash';
 import { Logger } from 'nstarter-core';
-import type { QuestionCollection } from 'inquirer';
+import type { DistinctQuestion } from 'inquirer';
 
-import type { IDeployArguments, ITemplateConf } from '../cli';
-import { DEFAULT_REPO_TAG } from '../constants';
-import { RepoActions, TemplateActions } from '../actions';
-import { prompt } from './prompt';
+import type { IDeployArguments, ITemplateConf } from '../cli/index.js';
+import { DEFAULT_REPO_TAG } from '../constants.js';
+import { RepoActions, TemplateActions } from '../actions/index.js';
+import { prompt } from './prompt.js';
 
 /**
  * 获取模板选择交互问题
  */
-const getTemplateQuestions = (): QuestionCollection =>
+const getTemplateQuestions = (): DistinctQuestion<ITemplateConf>[] =>
     [{
         name: 'repo',
-        type: 'list',
+        type: 'select',
         message: 'Template repository:',
         default: DEFAULT_REPO_TAG,
         when: RepoActions.listRepoTags().length > 1,
-        choices: RepoActions.listRepoTags(),
-        validate: (tag: string) => RepoActions.isRepoExisted(tag)
+        choices: RepoActions.listRepoTags().filter((tag) => RepoActions.isRepoExisted(tag))
     }, {
         name: 'template',
-        type: 'list',
+        type: 'select',
         message: 'Template to use:',
         default: '',
         choices: async (answers) => {
@@ -36,9 +35,7 @@ const getTemplateQuestions = (): QuestionCollection =>
                     value: tpl.template
                 };
             });
-        },
-        validate: async (tag: string, answers: ITemplateConf) =>
-            TemplateActions.isTemplateExists(answers.repo || DEFAULT_REPO_TAG, tag)
+        }
     }];
 
 
@@ -55,7 +52,7 @@ export const promptTemplateSelect = async (args: IDeployArguments): Promise<ITem
         tplTag = undefined;
     }
     if (!tplTag) {
-        const answers = await prompt(getTemplateQuestions()) as ITemplateConf;
+        const answers = await prompt<ITemplateConf>(getTemplateQuestions());
         repoTag = answers.repo || DEFAULT_REPO_TAG;
         tplTag = answers.template;
     }

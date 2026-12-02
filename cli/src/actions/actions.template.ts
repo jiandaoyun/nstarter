@@ -1,6 +1,6 @@
 import path from 'path';
 
-import * as RepoActions from './actions.repository';
+import * as RepoActions from './actions.repository.js';
 
 
 /**

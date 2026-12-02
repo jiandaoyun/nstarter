@@ -1,38 +1,34 @@
 import _ from 'lodash';
 import fs from 'fs-extra';
-import type { ChoiceCollection, QuestionCollection } from 'inquirer';
+import type { DistinctQuestion } from 'inquirer';
 import inquirer from 'inquirer';
 
-import type { ProjectInstaller } from '../installer';
-import type { IDeployArguments, IDeployConf, INpmInstallConf } from '../cli';
-import { prompt } from './prompt';
+import type { ProjectInstaller } from '../installer/index.js';
+import type { IDeployArguments, IDeployConf, INpmInstallConf } from '../cli/index.js';
+import { prompt } from './prompt.js';
 
 /**
  * 生成部署交互问题
  * @param args
  * @param project
  */
-const getDeployQuestions = (args: IDeployArguments, project: ProjectInstaller): QuestionCollection => {
-    const moduleChoices: ChoiceCollection = [];
+const getDeployQuestions = (args: IDeployArguments, project: ProjectInstaller): DistinctQuestion<IDeployConf>[] => {
     const moduleLabelMap: Record<string, string> = {};
     const moduleDependencyMap: Record<string, string[]> = {};
-    _.forEach(project.moduleGroups, (group) => {
-        // 模块分隔符
-        if (!_.isEmpty(group.modules)) {
-            moduleChoices.push(new inquirer.Separator(`- ${ group.label }`));
+    const moduleChoices = project.moduleGroups.flatMap((group) => {
+        if (!group.modules.length) {
+            return [];
         }
-        _.forEach(group.modules, (module) => {
-            // 读取并增加模块选项
-            moduleChoices.push({
+        const choices = group.modules.map((module) => {
+            moduleLabelMap[module.name] = module.label;
+            moduleDependencyMap[module.name] = module.dependencies;
+            return {
                 name: module.label,
                 value: module.name,
                 checked: module.default
-            });
-            moduleLabelMap[module.name] = module.label;
-            if (!_.isEmpty(module.dependencies)) {
-                moduleDependencyMap[module.name] = module.dependencies;
-            }
+            };
         });
+        return [new inquirer.Separator(`- ${ group.label }`), ...choices];
     });
 
     return [{
@@ -52,7 +48,7 @@ const getDeployQuestions = (args: IDeployArguments, project: ProjectInstaller): 
         type: 'input',
         name: 'workdir',
         message: 'Project path:',
-        default: (answers: IDeployConf) => {
+        default: (answers) => {
             let path = './';
             if (!_.isEmpty(fs.readdirSync(path))) {
                 path += answers.name || '';
@@ -80,29 +76,16 @@ const getDeployQuestions = (args: IDeployArguments, project: ProjectInstaller): 
         when: moduleChoices.length > 0,
         pageSize: moduleChoices.length,
         choices: moduleChoices,
-        validate: (selected: string[]) => {
+        validate: (selected) => {
             // 模块依赖校验
-            let check: boolean | string = true;
-            if (_.isEmpty(moduleDependencyMap)) {
-                return check;
-            }
-            const selectedSet = new Set(selected);
-            _.forEach(selected, (name) => {
-                const moduleDependency = moduleDependencyMap[name];
-                if (!moduleDependency) {
-                    return true;
+            const selectedSet = new Set(selected.map((choice) => String(choice.value)));
+            for (const name of selectedSet) {
+                const missing = moduleDependencyMap[name].find((dependency) => !selectedSet.has(dependency));
+                if (missing) {
+                    return `Module "${ moduleLabelMap[name] }" depends on "${ moduleLabelMap[missing] }".`;
                 }
-                _.forEach(moduleDependency, (dependent) => {
-                    if (!selectedSet.has(dependent)) {
-                        check = `Module "${ moduleLabelMap[name] }" depends on "${ moduleLabelMap[dependent] }".`;
-                        return false;
-                    }
-                    return;
-                });
-                return !_.isString(check);
-
-            });
-            return check;
+            }
+            return true;
         }
     }, {
         // 确认执行安装
@@ -117,7 +100,7 @@ const getDeployQuestions = (args: IDeployArguments, project: ProjectInstaller): 
 /**
  * npm 安装初始化提示选项
  */
-const npmInstallQuestions = [{
+const npmInstallQuestions: DistinctQuestion<INpmInstallConf>[] = [{
     // 确认执行 npm 初始化
     type: 'confirm',
     name: 'npm',
@@ -132,11 +115,11 @@ const npmInstallQuestions = [{
  * @param project
  */
 export const promptProjectDeploy = async (args: IDeployArguments, project: ProjectInstaller): Promise<IDeployConf> => {
-    const answers = await prompt(getDeployQuestions(args, project)) as IDeployConf;
+    const answers = await prompt<IDeployConf>(getDeployQuestions(args, project));
     return {
         ...answers,
-        name: args.name!,
-        workdir: args.target!
+        name: args.name ?? answers.name,
+        workdir: args.target ?? answers.workdir
     };
 };
 
@@ -144,5 +127,5 @@ export const promptProjectDeploy = async (args: IDeployArguments, project: Proje
  * 确认是否需要安装 npm
  */
 export const promptNpmInstall = async () => {
-    return await prompt(npmInstallQuestions) as INpmInstallConf;
+    return await prompt<INpmInstallConf>(npmInstallQuestions);
 };

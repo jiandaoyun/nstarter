@@ -1,5 +1,5 @@
-import type { ProjectModule } from './module.conf';
-import type { IModuleGroupType } from './types';
+import type { ProjectModule } from './module.conf.js';
+import type { IModuleGroupType } from './types.js';
 
 export class ProjectModuleGroup implements IModuleGroupType {
     public readonly isValid: boolean;

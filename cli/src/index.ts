@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { Logger } from 'nstarter-core';
-import { runCli } from './cli';
-import { initLogger } from './logger';
+import { runCli } from './cli/index.js';
+import { initLogger } from './logger.js';
 
 try {
     initLogger();

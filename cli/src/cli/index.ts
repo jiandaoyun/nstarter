@@ -3,12 +3,12 @@ import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import { LogLevel } from 'nstarter-core';
 
-import { config } from '../config';
-import { ALL_REPO_TAG, CLI_NAME, DEFAULT_REPO_TAG } from '../constants';
-import { RepoActions, ProjectActions } from '../actions';
-import { setLogLevel } from '../logger';
+import { config } from '../config.js';
+import { ALL_REPO_TAG, CLI_NAME, DEFAULT_REPO_TAG } from '../constants.js';
+import { RepoActions, ProjectActions } from '../actions/index.js';
+import { setLogLevel } from '../logger.js';
 
-export * from './types';
+export * from './types.js';
 /**
  * 命令执行入口
  */

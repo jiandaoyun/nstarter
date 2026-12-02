@@ -2,8 +2,8 @@ import _ from 'lodash';
 import path from 'path';
 import fs from 'fs-extra';
 import { Logger } from 'nstarter-core';
-import { CLI_NAME, DEFAULT_REPO, DEFAULT_REPO_TAG } from './constants';
-import { pkg } from './pkg';
+import { CLI_NAME, DEFAULT_REPO, DEFAULT_REPO_TAG } from './constants.js';
+import { pkg } from './pkg.js';
 
 export interface IToolConf {
     repos: {

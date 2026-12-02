@@ -1,16 +1,16 @@
-import type { QuestionCollection } from 'inquirer';
+import type { DistinctQuestion } from 'inquirer';
 import { Logger } from 'nstarter-core';
 
-import type { IDeployArguments } from '../cli';
-import { GitActions, RepoActions } from '../actions';
-import { prompt } from './prompt';
+import type { IDeployArguments } from '../cli/index.js';
+import { GitActions, RepoActions } from '../actions/index.js';
+import { prompt } from './prompt.js';
 
 
 /**
  * 获取模板更新确认交互问题
  * @param args
  */
-const getRepoUpdateQuestions = (args: IDeployArguments): QuestionCollection =>
+const getRepoUpdateQuestions = (args: IDeployArguments): DistinctQuestion<{ update: boolean }>[] =>
     [{
         type: 'confirm',
         name: 'update',
