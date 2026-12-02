@@ -5,14 +5,17 @@
 * 基础框架组件升级
   - Node.js >= 24.22.3
   - npm >= 11.19.1
+* 工具源码迁移至 TypeScript 7.0.2 严格模式，发布 ESM JavaScript
+  - 库模块编译至 `dist/lib/`，直接导入 `nstarter-circular/lib/*.js` 的项目需改用 `nstarter-circular/dist/lib/*.js`
 * 组件升级
   - chalk -> 6.0.1
   - commander -> 15.1.0
   - lodash -> 4.18.1
   - ora -> 10.0.0
-  - TypeScript -> 5.9.3，匹配 Madge 8 的解析器要求
+  - Madge 8 解析被检查项目时使用 TypeScript 5.9.3
 * 移除未使用的直接依赖 `escape-string-regexp`
 * 修复传入多个源路径时只检查第一个路径的问题
+* 修复多个依赖环共用同一模块时，绘图用的依赖列表出现嵌套数组的问题
 * 修复 `--json` 没有输出、`--no-spinner` 不显示循环依赖路径的问题
 * 检测失败时将错误写入标准错误流
 

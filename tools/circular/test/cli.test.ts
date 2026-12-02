@@ -3,15 +3,16 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { it } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { it, type TestContext } from 'node:test';
+import { createRequire } from 'node:module';
 import { stripVTControlCharacters } from 'node:util';
+import { CircularChecker } from 'nstarter-circular/dist/lib/index.js';
 
-const manifest = new URL('../package.json', import.meta.url);
+const manifest = createRequire(import.meta.url).resolve('nstarter-circular/package.json');
 const pkg = JSON.parse(readFileSync(manifest, 'utf8'));
-const cli = fileURLToPath(new URL(pkg.bin['nstarter-circular'], manifest));
+const cli = join(dirname(manifest), pkg.bin['nstarter-circular']);
 
-function project(t, files) {
+function project(t: TestContext, files: Record<string, string>) {
     const dir = mkdtempDisposableSync(join(tmpdir(), 'nstarter-circular-'));
     t.after(() => dir.remove());
     for (const [name, content] of Object.entries(files)) {
@@ -22,7 +23,7 @@ function project(t, files) {
     return dir.path;
 }
 
-function run(...args) {
+function run(...args: string[]) {
     const result = spawnSync(process.execPath, [cli, ...args], {
         encoding: 'utf8',
         timeout: 4500
@@ -80,7 +81,7 @@ it('ignores cycles within services and components but reports a cycle crossing i
         'lib/c.ts': "import '../services/a';"
     }));
     assert.equal(result.status, 1);
-    const cycles = JSON.parse(result.stdout);
+    const cycles: string[][] = JSON.parse(result.stdout);
     assert.equal(cycles.length, 1);
     assert.deepEqual(cycles[0].sort(), ['lib/c.ts', 'services/a.ts']);
 });
@@ -96,4 +97,15 @@ it('writes analysis errors to stderr', (t) => {
     assert.equal(result.status, 1);
     assert.equal(result.stdout, '');
     assert.match(result.stderr, /missing/);
+});
+
+it('keeps a flat dependency list for a module shared by two cycles', async () => {
+    const checker = new CircularChecker({
+        a: ['b', 'c'],
+        b: ['a'],
+        c: ['a']
+    });
+    await checker.check();
+    assert.deepEqual(checker.madge.obj().a, ['b', 'c']);
+    assert.equal(checker.circular().length, 2);
 });
