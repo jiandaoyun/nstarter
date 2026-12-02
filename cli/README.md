@@ -108,13 +108,12 @@ Options:
 
 ### 向已有工程追加模块
 
-`nstarter add [target]` 从缓存模板追加模块声明的独立文件。先预览路径和接入事项，核对后用相同参数移除 `--dry-run` 执行。
+`nstarter add module [名称…]` 从缓存模板追加模块声明的独立文件。先预览路径和接入事项，核对后用相同参数移除 `--dry-run` 执行。
 
 ```bash
-nstarter add \
-    ./demo \
+nstarter add module redis \
+    --target ./demo \
     --template service-express \
-    --module redis \
     --non-interactive \
     --dry-run \
     --format json
@@ -122,9 +121,9 @@ nstarter add \
 
 | 参数 | 用途 |
 | --- | --- |
-| `target` | 已有工程目录，默认取当前目录，须包含有效的 `package.json`。 |
+| `--target <目录>` | 已有工程目录，默认取当前目录，须包含有效的 `package.json`。 |
 | `--repo <tag>`、`--template <name>` | 选择缓存仓库和模板，默认仓库为 `default`。首次使用可先运行 `nstarter update default`。 |
-| `--module <name>` | 可重复传入。交互时可从模板中选择，`--non-interactive` 要求显式指定模板和模块。 |
+| `[名称…]` | 可以依次列出多个模块名。交互时省略名称可从模板中选择，`--non-interactive` 要求显式指定模板和至少一个模块名。 |
 | `--dry-run`、`--format json` | 预览复用执行时的全部冲突检查；JSON 返回文件清单、冲突明细和共享内容的位置。 |
 
 > [!NOTE]

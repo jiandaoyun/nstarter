@@ -82,13 +82,12 @@ nstarter deploy \
 
 ## 向已有工程追加模块
 
-先用 `get template <name>` 查询缓存模板。指定已有工程、模板名和模块名进行预览；可重复传入 `--module`。核对后移除 `--dry-run` 执行。
+先用 `get template <name>` 查询缓存模板。在 `add module` 后依次列出模块名，用 `--target` 指定已有工程，默认取当前目录。核对后移除 `--dry-run` 执行。
 
 ```bash
-nstarter add \
-    ./demo \
+nstarter add module redis \
+    --target ./demo \
     --template service-express \
-    --module redis \
     --non-interactive \
     --dry-run \
     --format json

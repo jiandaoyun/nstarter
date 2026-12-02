@@ -17,7 +17,7 @@ import type { IAddArguments, IAddReport } from './add/types.js';
  */
 const chooseModules = async (project: ProjectInstaller, explicit?: string[]) => {
     let names = explicit;
-    if (!names) {
+    if (!names?.length) {
         if (!project.modules.length) {
             throw new CliError('NO_MODULES', 'The selected template declares no optional modules.');
         }
@@ -52,8 +52,8 @@ const chooseModules = async (project: ProjectInstaller, explicit?: string[]) => 
 export const addModules = async (args: IAddArguments) => {
     const { root, manifest } = openProject(args.target);
     const interactive = !args.nonInteractive && process.stdin.isTTY && process.stderr.isTTY;
-    if (!interactive && (!args.template || !args.module?.length)) {
-        throw new CliError('MISSING_INPUT', 'Provide --template and at least one --module for non-interactive add.');
+    if (!interactive && (!args.template || !args.names?.length)) {
+        throw new CliError('MISSING_INPUT', 'Provide --template and at least one module name for non-interactive add module.');
     }
     // 只读取所选仓库的缓存和当前工程，避免对正在使用的模板源目录执行追加
     const repo = args.repo ?? DEFAULT_REPO_TAG;
@@ -66,7 +66,7 @@ export const addModules = async (args: IAddArguments) => {
         throw new CliError('INVALID_TARGET', 'Expected a cached template and a separate target project.');
     }
     const project = new ProjectInstaller(repo, template);
-    const modules = await chooseModules(project, args.module);
+    const modules = await chooseModules(project, args.names);
     const report: IAddReport = {
         schemaVersion: 1,
         command: 'add',

@@ -80,13 +80,12 @@ The deployment above returns `status: "deployed"` and `install: "skipped"` on su
 
 ## Add modules to an existing project
 
-Use `get template <name>` to inspect the cached template. Preview the addition with an existing project, template and one or more repeated `--module` options. After review, omit `--dry-run` to create the independent files.
+Use `get template <name>` to inspect the cached template. List one or more module names after `add module`. Use `--target` to select an existing project. It defaults to the current directory. After review, omit `--dry-run` to create the independent files.
 
 ```bash
-nstarter add \
-    ./demo \
+nstarter add module redis \
+    --target ./demo \
     --template service-express \
-    --module redis \
     --non-interactive \
     --dry-run \
     --format json

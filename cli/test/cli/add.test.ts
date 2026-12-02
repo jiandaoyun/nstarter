@@ -5,15 +5,20 @@ import { test, type TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { createCliEnvironment } from './environment.js';
 
-const selection = [
-    'add',
+const options = [
+    '--target',
     'app',
     '--template',
     'demo',
-    '--module',
-    'cache',
     '--non-interactive',
     '--format=json'
+];
+
+const selection = [
+    'add',
+    'module',
+    'cache',
+    ...options
 ];
 
 const moduleDefinition = `modules:
@@ -184,7 +189,7 @@ test('add: deduplicate shared files and inspect module configuration', (t) => {
     const definition = path.join(source, '.ns_template/module.conf.yml');
     fs.appendFileSync(definition, '\n  - name: extras\n    files: [src/cache/a.ts, conf.d/**]\n');
     fs.writeFileSync(path.join(source, 'conf.d/private.json'), '{"standalone":true}');
-    const result = run(...selection, '--module', 'extras');
+    const result = run('add', 'module', 'cache', 'extras', ...options);
     assert.equal(result.status, 0, result.stderr);
     const report = JSON.parse(result.stdout);
     const shared = report.files.filter((file: { path: string }) => file.path === 'src/cache/a.ts');
@@ -200,7 +205,7 @@ test('add: block unsafe module declarations', (t) => {
     const { run, target, source } = prepareAddProject(t);
     const definition = path.join(source, '.ns_template/module.conf.yml');
     fs.appendFileSync(definition, '\n  - name: unsafe\n    files: [../outside.js]\n');
-    const result = run(...selection, '--module', 'unsafe');
+    const result = run('add', 'module', 'cache', 'unsafe', ...options);
     assert.equal(result.status, 2, result.stderr);
     assert.equal(JSON.parse(result.stdout).conflicts[0].path, '../outside.js');
     assert.deepEqual(fs.readdirSync(path.join(target, 'src/cache')), []);
@@ -208,10 +213,33 @@ test('add: block unsafe module declarations', (t) => {
 
 test('add: require an existing project and explicit inputs', (t) => {
     const { run } = prepareAddProject(t);
-    const missing = run('add', 'app', '--format=json');
+    const missing = run('add', 'module', ...options);
     assert.equal(missing.status, 2, missing.stderr);
     assert.equal(JSON.parse(missing.stdout).error.code, 'MISSING_INPUT');
-    const invalid = run('add', 'missing', '--template', 'demo', '--module', 'cache', '--format=json');
+    const invalid = run('add', 'module', 'cache', '--target', 'missing', '--template', 'demo', '--format=json');
     assert.equal(invalid.status, 2, invalid.stderr);
     assert.equal(JSON.parse(invalid.stdout).error.code, 'INVALID_TARGET');
+});
+
+test('add: show resource help and reject unknown arguments', (t) => {
+    const { run } = createCliEnvironment(t);
+    const help = run('add');
+    assert.equal(help.status, 0, help.stderr);
+    assert.match(help.stdout, /nstarter add module/);
+    const unknown = run('add', 'app');
+    assert.equal(unknown.status, 2, unknown.stderr);
+    const flag = run('add', 'module', '--module', 'cache', ...options);
+    assert.equal(flag.status, 2, flag.stderr);
+    assert.equal(JSON.parse(flag.stdout).error.code, 'INVALID_ARGUMENT');
+});
+
+test('add: accept the plural resource in the current project', (t) => {
+    const { run, cwd, template } = createCliEnvironment(t);
+    template();
+    fs.writeFileSync(path.join(cwd, 'package.json'), '{}');
+    const result = run('add', 'modules', 'base', '--template', 'demo', '--dry-run', '--format=json');
+    assert.equal(result.status, 0, result.stderr);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.target, fs.realpathSync(cwd));
+    assert.deepEqual(report.modules, ['base']);
 });

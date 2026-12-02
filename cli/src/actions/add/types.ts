@@ -4,7 +4,7 @@ export interface IAddArguments {
     target?: string;
     repo?: string;
     template?: string;
-    module?: string[];
+    names?: string[];
     nonInteractive?: boolean;
     dryRun?: boolean;
 }

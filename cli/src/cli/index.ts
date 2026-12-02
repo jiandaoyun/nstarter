@@ -54,7 +54,7 @@ export const runCli = async () => {
     if (args[0] === 'list' || args[0] === 'ls') {
         throw new CliError('REMOVED_COMMAND', 'Use nstarter get templates instead of list or ls.');
     }
-    await yargs(args)
+    const parser = yargs(args)
         .parserConfiguration({
             'boolean-negation': false,
             'greedy-arrays': false,
@@ -137,50 +137,57 @@ export const runCli = async () => {
                     writeTextResult(`Deployed to ${ result.target }. Git: ${ result.git }. npm install: ${ result.install }.`);
                 }
             })
-        // 向已有工程追加模块独立文件，并报告共享文件中的接入位置
-        .command('add [target]', 'Add module files to an existing project.', (builder) => builder
-            .positional('target', {
-                describe: 'Existing project directory.',
-                type: 'string',
-                default: '.'
-            })
-            .options({
-                repo: {
-                    alias: 'r',
-                    describe: 'Cached template repository.',
+        // 列出可向已有工程追加的资源
+        .command('add', 'Add resources to an existing project.', (builder) => builder
+            // 从缓存模板追加模块文件并报告接入位置
+            .command([
+                'module [names..]',
+                'modules'
+            ], 'Add module files to an existing project.', (command) => command
+                .positional('names', {
+                    describe: 'Module names to add.',
                     type: 'string',
-                    requiresArg: true
-                },
-                template: {
-                    alias: 't',
-                    describe: 'Template name.',
-                    type: 'string',
-                    requiresArg: true
-                },
-                module: {
-                    describe: 'Module to add (repeatable).',
-                    type: 'string',
-                    array: true,
-                    nargs: 1
-                },
-                'non-interactive': {
-                    describe: 'Require explicit template and modules.',
-                    type: 'boolean'
-                },
-                'dry-run': {
-                    describe: 'Check conflicts and report review items without writing.',
-                    type: 'boolean'
-                },
-                format: formatOption
-            }), async (argv) => {
-                const report = await addModules(argv);
-                if (argv.format === 'json') {
-                    writeJsonResult(report);
-                } else {
-                    const verb = argv.dryRun ? 'Planned' : 'Created';
-                    writeTextResult(`${ verb }: ${ report.files.length } files. Review: ${ report.review.length } items.`);
-                }
-            })
+                    array: true
+                })
+                .options({
+                    target: {
+                        describe: 'Existing project directory.',
+                        type: 'string',
+                        requiresArg: true,
+                        default: '.'
+                    },
+                    repo: {
+                        alias: 'r',
+                        describe: 'Cached template repository.',
+                        type: 'string',
+                        requiresArg: true
+                    },
+                    template: {
+                        alias: 't',
+                        describe: 'Template name.',
+                        type: 'string',
+                        requiresArg: true
+                    },
+                    'non-interactive': {
+                        describe: 'Require explicit template and modules.',
+                        type: 'boolean'
+                    },
+                    'dry-run': {
+                        describe: 'Check conflicts and report review items without writing.',
+                        type: 'boolean'
+                    },
+                    format: formatOption
+                }), async (argv) => {
+                    const report = await addModules(argv);
+                    if (argv.format === 'json') {
+                        writeJsonResult(report);
+                    } else {
+                        const verb = argv.dryRun ? 'Planned' : 'Created';
+                        writeTextResult(`${ verb }: ${ report.files.length } files. Review: ${ report.review.length } items.`);
+                    }
+                }), async () => {
+            writeTextResult(await parser.getHelp());
+        })
         // 保存用户级模板仓库配置
         .command(
             'config <operation> <key> <value>',
@@ -358,6 +365,6 @@ export const runCli = async () => {
         })
         .scriptName(CLI_NAME)
         .version(pkg.version)
-        .detectLocale(false)
-        .parseAsync();
+        .detectLocale(false);
+    await parser.parseAsync();
 };
