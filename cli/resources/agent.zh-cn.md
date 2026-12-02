@@ -8,7 +8,7 @@ CLI 内置仓库标签 `default`，首次使用可直接运行 `nstarter update 
 
 1. 准备仓库缓存。首次克隆公共仓库需要 Git 和网络。
 2. 列出缓存模板，从 `items` 选择仓库标签和模板名。列表为空时检查仓库标签和 `update` 的诊断信息。
-3. 查询所选模板的模块与默认组合。下例使用 `npm-package`，实际调用以查询结果为准。需要自定义组合时，按模块的 `name` 传入完整选择。
+3. 查询所选模板的模块与默认组合。示例中的 `<template>` 替换为 `items` 中所选的模板名，`<module>` 替换为模板详情 `modules` 中的模块名。需要自定义组合时，按模块的 `name` 传入完整选择。
 
 ```bash
 nstarter update default
@@ -18,7 +18,7 @@ nstarter get templates \
     --format json
 
 nstarter get template \
-    npm-package \
+    "<template>" \
     --repo default \
     --format json
 ```
@@ -37,6 +37,14 @@ nstarter get template \
 | `selectedModules` | 显式选择通过校验 | 本次选中的模块名。 |
 | `error.missingModules` | 所选组合缺少依赖 | 需要补选的全部模块名，包括间接依赖。 |
 
+部署前可以用详情查询返回的模块名验证自选组合。每个选中模块及其依赖各传一次 `--module`。
+
+```bash
+nstarter get template "<template>" \
+    --module "<module>" \
+    --format json
+```
+
 使用自定义仓库时，先用 `nstarter config set repo.team <url>` 保存 Git 地址，再用 `nstarter get templates --repo team --format json` 确认标签已被识别。首次克隆前，`items` 为空数组是正常结果。运行 `nstarter update team` 后再次查询，详情和部署沿用该仓库标签。使用私有仓库时提前配置 Git 凭据。
 
 ## 部署
@@ -47,7 +55,7 @@ nstarter get template \
 nstarter deploy \
     ./demo \
     --name demo \
-    --template npm-package \
+    --template "<template>" \
     --non-interactive \
     --no-install \
     --format json
@@ -72,7 +80,7 @@ nstarter deploy \
 
 > [!NOTE]
 >
-> - `get` 和 `deploy` 使用 `--format json` 时，从 stdout 读取单个 JSON 对象，诊断日志写入 stderr。
+> - `get`、`deploy`、`upgrade` 和 `add module` 使用 `--format json` 时，从 stdout 读取单个 JSON 对象，诊断日志写入 stderr。
 > - 退出码 `0` 表示命令正常完成。部署时可读取 `status` 区分已部署和用户取消。
 > - 退出码 `2` 表示输入或执行条件有误。根据 `error.code` 和 `error.message` 修正后重试。
 > - 退出码 `1` 表示执行失败。若 `error.stage` 为 `git`，工程文件已生成，可在目标目录修复 Git 问题并提交。
@@ -82,12 +90,12 @@ nstarter deploy \
 
 ## 向已有工程追加模块
 
-先用 `get template <name>` 查询缓存模板。在 `add module` 后依次列出模块名，用 `--target` 指定已有工程，默认取当前目录。核对后移除 `--dry-run` 执行。
+先用 `get template <name>` 查询缓存模板。在 `add module` 后依次列出模块名，用 `--target` 指定已有工程，默认取当前目录。为已有工程 `./demo` 选择适用的模板和仍需接入的模块。核对后移除 `--dry-run` 执行。
 
 ```bash
-nstarter add module redis \
+nstarter add module "<module>" \
     --target ./demo \
-    --template service-express \
+    --template "<template>" \
     --non-interactive \
     --dry-run \
     --format json
@@ -111,13 +119,13 @@ nstarter add module redis \
 ```bash
 nstarter upgrade \
     ./demo \
-    --template npm-package \
+    --template "<template>" \
     --dry-run \
     --format json
 
 nstarter upgrade \
     ./demo \
-    --template npm-package \
+    --template "<template>" \
     --format json \
     --output ./upgrade-report.json
 ```
@@ -135,6 +143,8 @@ nstarter upgrade \
 > - 退出码 `0` 包含 `planned`、`applied`、`unchanged`。预览保留工程清单，无变化时也保留清单修改时间。
 > - 升级失败时读取 `error.code` 和 `error.message`。若为 `REPORT_WRITE_FAILED`，`error.applied` 表示已应用的数量，`error.path` 表示保存失败的位置。
 
+升级后检查目标工程的 `package.json` 差异，结合包的变更记录、项目调用点以及模板的 `.ns_template/CHANGELOG.md`（若存在）核对兼容性，再更新 lockfile 并运行构建和测试。
+
 ## 仓库维护
 
 | 命令 | 作用 |
@@ -143,5 +153,3 @@ nstarter upgrade \
 | `update [repo]` | 通过 Git 克隆或更新 `~/.nstarter/repos/` 下的仓库缓存。 |
 | `clean [repo]` | 清理本地缓存，省略标签时清理全部仓库缓存。 |
 | `remove <repo>` | 删除指定标签的仓库配置并清理相应缓存。 |
-
-升级后检查目标工程的 `package.json` 差异，结合包的变更记录、项目调用点以及模板的 `.ns_template/CHANGELOG.md`（若存在）核对兼容性，再更新 lockfile 并运行构建和测试。

@@ -21,57 +21,29 @@ sidebar_position: 1
   npm install -g nstarter
   ```
 
-* 配置模板工程（可选）
+* 准备模板缓存并查看可用模板
 
   ```bash
-  nstarter config set repo.default <REPO_URI>
-  nstarter update
-  ```
-  > 默认使用公共仓库 `https://github.com/jiandaoyun/nstarter-templates.git`
-  > 也可以按需配置私有仓库
-
-* 基于模板工程部署
-
-  ```bash
-  # 交互式部署（推荐）
-  nstarter deploy ./demo
-
-  # 非交互式部署
-  nstarter deploy \
-      ~/projects/demo \
-      --name demo \
-      --template service-express \
-      --non-interactive \
-      --install
-  ```
-
-  向导可选择模块和安装策略。部署会初始化 Git 并创建首次提交。
-
-* 常用 CLI 命令
-
-  ```bash
-  # 查看已配置的模板
+  nstarter update default
   nstarter get templates
-
-  # 更新本地模板缓存
-  nstarter update [repo]
-
-  # 基于模板升级现有工程
-  nstarter upgrade [target]
-
-  # 清除本地模板缓存
-  nstarter clean [repo]
-
-  # 删除模板配置
-  nstarter remove <repo>
   ```
 
-工程启动器本身也提供了不同模板管理的能力，方便基于不同模板，创建初始化不同类型的工程目录。有关 CLI 的详细功能参数用法说明，可参考 [工程启动器](/docs/tools/cli).
+  首次使用需要 Git 和网络。使用团队仓库时，先配置仓库标签，再更新该标签的缓存。[公共模板仓库](https://github.com/jiandaoyun/nstarter-templates)
 
+* 选择模板并部署工程
+
+  ```bash
+  nstarter deploy \
+      ./demo
+  ```
+
+  在向导中选择模板，填写工程名，按需选择模块和安装策略。目标目录须为空或尚未创建；部署会创建 Git 首次提交，请先配置 Git 提交身份。
+
+自动化部署、已有工程的模块追加与依赖升级，以及如何预览和读取报告，见[工程启动器使用文档](./tools/cli.md)。
 
 ## 工程目录结构
 
-执行工程初始化以后，可以得到结构如下的标准工作目录。根据初始化过程选择的不同组件，目录内容可能存在细节上的差异，但整体结构一致。
+以下展示服务类工程的一种布局。实际目录取决于模板版本和部署时选择的模块。
 
 ```
 <project_root>

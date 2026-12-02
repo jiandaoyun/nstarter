@@ -82,7 +82,7 @@ nstarter 是一套面向 Node.js + TypeScript 工程开发，设计的工程治�
 
 ### CLI 输出
 
-新增或修改 CLI 命令时，结果输出、日志分级、交互提示和错误处理遵循[控制台输出规范](./cli/docs/console-output.md)。
+新增或修改 CLI 命令时，结果输出、日志分级、交互提示和错误处理遵循 [CLI 设计中的控制台输出约定](./cli/docs/01-cli-design.md#控制台输出)。
 
 ### Git 提交信息
 

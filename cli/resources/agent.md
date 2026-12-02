@@ -8,7 +8,7 @@ The built-in repository tag is `default`. Run `nstarter update default` to clone
 
 1. Prepare the cache. The first clone of the public repository requires Git and network access.
 2. List cached templates and choose a repository tag and template name from `items`. If the list is empty, check the repository tag and the diagnostics from `update`.
-3. Inspect the selected template for its modules and default selection. The example uses `npm-package`. Use a name from your listing and, for a custom selection, pass the complete set of module names.
+3. Inspect the selected template for its modules and default selection. Replace `<template>` in the examples with a name from `items`, and `<module>` with a name from the selected template’s `modules`. Pass the complete set when validating a custom selection.
 
 ```bash
 nstarter update default
@@ -18,7 +18,7 @@ nstarter get templates \
     --format json
 
 nstarter get template \
-    npm-package \
+    "<template>" \
     --repo default \
     --format json
 ```
@@ -37,6 +37,14 @@ nstarter get template \
 | `selectedModules` | Valid explicit selection | Module names in the requested selection. |
 | `error.missingModules` | Incomplete selection | All missing dependencies, including transitive ones. |
 
+To validate a specific selection before deployment, use the names returned by the template detail query. Repeat `--module` for each selected module and its dependencies.
+
+```bash
+nstarter get template "<template>" \
+    --module "<module>" \
+    --format json
+```
+
 For a custom repository, register its Git URL with `nstarter config set repo.team <url>`. Run `nstarter get templates --repo team --format json` to confirm the tag is recognized. An empty `items` array is expected before the first clone. Run `nstarter update team`, then repeat the query and use the same tag for detail and deployment. Configure Git credentials in advance if the repository is private.
 
 ## Deploy a project
@@ -47,7 +55,7 @@ Configure a Git commit identity and choose an empty or new target directory. For
 nstarter deploy \
     ./demo \
     --name demo \
-    --template npm-package \
+    --template "<template>" \
     --non-interactive \
     --no-install \
     --format json
@@ -70,7 +78,7 @@ The deployment result includes these fields.
 
 > [!NOTE]
 >
-> - With `--format json`, `get` and `deploy` write one JSON object to stdout and diagnostics to stderr.
+> - With `--format json`, `get`, `deploy`, `upgrade` and `add module` write one JSON object to stdout and diagnostics to stderr.
 > - Exit code `0` means the command completed. Check `status` to distinguish deployment from cancellation.
 > - Exit code `2` indicates invalid input or an unmet precondition. Use `error.code` and `error.message` to correct the request.
 > - Exit code `1` indicates an execution failure. If `error.stage` is `git`, the project files exist. Correct the Git problem and commit in the target directory.
@@ -80,12 +88,12 @@ The deployment above returns `status: "deployed"` and `install: "skipped"` on su
 
 ## Add modules to an existing project
 
-Use `get template <name>` to inspect the cached template. List one or more module names after `add module`. Use `--target` to select an existing project. It defaults to the current directory. After review, omit `--dry-run` to create the independent files.
+Use `get template <name>` to inspect the cached template. List one or more module names after `add module`. Use `--target` to select an existing project. It defaults to the current directory. For the existing project at `./demo`, select the applicable template and a module the project still needs. After review, omit `--dry-run` to create the independent files.
 
 ```bash
-nstarter add module redis \
+nstarter add module "<module>" \
     --target ./demo \
-    --template service-express \
+    --template "<template>" \
     --non-interactive \
     --dry-run \
     --format json
@@ -109,13 +117,13 @@ Use a locally cached template. Supply `--template` for a project without a templ
 ```bash
 nstarter upgrade \
     ./demo \
-    --template npm-package \
+    --template "<template>" \
     --dry-run \
     --format json
 
 nstarter upgrade \
     ./demo \
-    --template npm-package \
+    --template "<template>" \
     --format json \
     --output ./upgrade-report.json
 ```
@@ -133,6 +141,8 @@ nstarter upgrade \
 > - Exit code `0` covers `planned`, `applied` and `unchanged`. A preview leaves the manifest intact. An unchanged run also preserves its modification time.
 > - On an upgrade failure, inspect `error.code` and `error.message`. For `REPORT_WRITE_FAILED`, `error.applied` and `error.path` identify changes already made and the failed destination.
 
+After an upgrade, review the project's `package.json` diff, package changelogs and affected call sites. Check the template's `.ns_template/CHANGELOG.md` when available, update the lockfile, then build and test the project.
+
 ## Repository maintenance
 
 | Command | Effect |
@@ -141,5 +151,3 @@ nstarter upgrade \
 | `update [repo]` | Clones or updates the Git repository cache under `~/.nstarter/repos/`. |
 | `clean [repo]` | Clears the local cache for the tag. Omitting the tag clears all repository caches. |
 | `remove <repo>` | Removes the repository configuration and clears its cache. |
-
-After an upgrade, review the project's `package.json` diff, package changelogs and affected call sites. Check the template's `.ns_template/CHANGELOG.md` when available, update the lockfile, then build and test the project.
