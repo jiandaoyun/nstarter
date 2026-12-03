@@ -2,7 +2,7 @@
  * 安全和验证相关类型定义
  */
 
-import type { SecurityConfig } from './config';
+import type { SecurityConfig } from './config.js';
 
 /**
  * DNS 解析结果

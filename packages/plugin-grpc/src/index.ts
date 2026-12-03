@@ -1,11 +1,11 @@
-export * from './types';
+export * from './types/index.js';
 
 export {
     registerGrpcClientConfig,
     startGrpcServer,
 	stopGrpcServer,
     loadProtoPackage
-} from './lib';
+} from './lib/index.js';
 
 export {
     grpcClient,
@@ -15,4 +15,4 @@ export {
     grpcService,
     grpcUnaryMethod,
     grpcStreamingMethod
-} from './decorators';
+} from './decorators/index.js';

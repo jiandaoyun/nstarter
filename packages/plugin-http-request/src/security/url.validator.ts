@@ -3,8 +3,8 @@
  */
 
 import { URL } from 'node:url';
-import type { UrlValidationResult } from '../types';
-import { DomainUtils } from '../utils';
+import type { UrlValidationResult } from '../types/index.js';
+import { DomainUtils } from '../utils/index.js';
 
 /**
  * URL 验证器类

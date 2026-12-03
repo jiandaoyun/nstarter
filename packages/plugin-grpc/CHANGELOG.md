@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.7.0
+
+* 基础框架组件升级
+    - Node.js >= 24.22.3
+    - npm >= 11.19.1
+    - nstarter-core >= 1.4.0 且 < 2.0.0
+* 组件升级
+    - @grpc/grpc-js -> 1.14.7
+    - @grpc/proto-loader -> 0.8.1
+
 ## v0.6.0
 * 组件升级
     - @grpc/proto-loader -> 0.8.0

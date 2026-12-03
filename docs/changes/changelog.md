@@ -26,6 +26,24 @@ title: "变更记录"
 * 列出缓存模板时，将 `list` 或 `ls` 替换为 `get templates`。
 * 自动化部署脚本中，将 `-y` 或 `--yes` 替换为 `--non-interactive`，并显式传入 `--install` 或 `--no-install`。
 
+### 扩展包升级
+
+#### nstarter-http-request v0.2.0
+
+* 组件依赖升级
+    - `axios` -> `1.21.1`
+    - `undici` -> `8.14.0`
+    - `https-proxy-agent` -> `9.1.0`（HTTPS 正向代理）
+    - `lru-cache` -> `11.5.4`（DNS 缓存）
+    - `escape-string-regexp` -> `5.0.0`（域名匹配）
+* Undici 在等待连接时也会按整次请求的超时设置取消请求。依赖 `cause.code` 判断超时的调用方，请改查外层 `error.code`：整次请求超时为 `ECONNABORTED`，连接器先报告建连超时为 `UND_ERR_CONNECT_TIMEOUT`。
+* 基础环境要求为 Node.js >= 24.22.3、npm >= 11.19.1，使用方需将 `nstarter-core` 升至 1.4.0 或更高的 1.x 版本。
+
+#### nstarter-grpc v0.7.0
+
+* 升级 `@grpc/grpc-js` 至 1.14.7、`@grpc/proto-loader` 至 0.8.1。
+* 基础环境要求为 Node.js >= 24.22.3、npm >= 11.19.1，使用方需将 `nstarter-core` 升至 1.4.0 或更高的 1.x 版本。
+
 ## 2026-04 变更记录
 
 - ![nstarter-http-request](https://img.shields.io/badge/nstarter--http--request-v0%2E1%2E4-orange?logo=npm&style=flat)

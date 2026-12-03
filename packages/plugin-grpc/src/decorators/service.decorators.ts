@@ -7,11 +7,11 @@ import { Metadata } from '@grpc/grpc-js';
 import type { HandleCall } from '@grpc/grpc-js/build/src/server-call';
 import _ from 'lodash';
 import 'reflect-metadata';
-import { DEFAULT_PKG, METHOD_PREFIX } from '../constants';
-import { server } from '../lib';
-import { getProtoServiceName } from '../lib/proto';
-import type { ServerStreamingHandler, UnaryHandler } from '../types';
-import { getRpcName, upperFirst } from '../utils';
+import { DEFAULT_PKG, METHOD_PREFIX } from '../constants.js';
+import { server } from '../lib/index.js';
+import { getProtoServiceName } from '../lib/proto.js';
+import type { ServerStreamingHandler, UnaryHandler } from '../types/index.js';
+import { getRpcName, upperFirst } from '../utils.js';
 
 /**
  * @param run - rpc 调用执行方法

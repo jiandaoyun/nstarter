@@ -2,9 +2,9 @@ import type { Client} from '@grpc/grpc-js';
 import { credentials } from '@grpc/grpc-js';
 import https, { Agent } from 'https';
 import type { TLSSocket } from 'tls';
-import type { IClientConfig } from '../types';
-import { getProtoServiceClient } from './proto';
-import { DEFAULT_CHANNEL_OPTION } from '../constants';
+import type { IClientConfig } from '../types/index.js';
+import { getProtoServiceClient } from './proto.js';
+import { DEFAULT_CHANNEL_OPTION } from '../constants.js';
 
 export const clientRegistry = new Map<string, IClientConfig>();
 

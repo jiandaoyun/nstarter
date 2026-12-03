@@ -2,12 +2,13 @@
  * 日志过滤器测试
  */
 
-import { expect } from 'chai';
-import { LogFilter } from '../../src';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { LogFilter } from 'nstarter-http-request';
 import type {
     IResSuccessOptions,
     IResFailedOptions
-} from '../../src';
+} from 'nstarter-http-request';
 
 describe('LogFilter', () => {
     // 辅助函数：创建成功的请求选项
@@ -52,22 +53,22 @@ describe('LogFilter', () => {
         it('应该在未配置过滤器时通过所有请求', () => {
             const filter = new LogFilter();
 
-            expect(filter.shouldLog(createSuccessOptions())).to.be.true;
-            expect(filter.shouldLog(createFailedOptions())).to.be.true;
+            assert.equal(filter.shouldLog(createSuccessOptions()), true);
+            assert.equal(filter.shouldLog(createFailedOptions()), true);
         });
 
         it('应该只在 onlyFailed 为 true 时记录失败的请求', () => {
             const filter = new LogFilter({ onlyFailed: true });
 
-            expect(filter.shouldLog(createSuccessOptions())).to.be.false;
-            expect(filter.shouldLog(createFailedOptions())).to.be.true;
+            assert.equal(filter.shouldLog(createSuccessOptions()), false);
+            assert.equal(filter.shouldLog(createFailedOptions()), true);
         });
 
         it('应该只在 onlySuccess 为 true 时记录成功的请求', () => {
             const filter = new LogFilter({ onlySuccess: true });
 
-            expect(filter.shouldLog(createSuccessOptions())).to.be.true;
-            expect(filter.shouldLog(createFailedOptions())).to.be.false;
+            assert.equal(filter.shouldLog(createSuccessOptions()), true);
+            assert.equal(filter.shouldLog(createFailedOptions()), false);
         });
     });
 
@@ -75,17 +76,17 @@ describe('LogFilter', () => {
         it('应该按 HTTP 方法过滤', () => {
             const filter = new LogFilter({ methods: ['POST', 'PUT'] });
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'GET', url: 'test' }
-            }))).to.be.false;
+            })), false);
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'POST', url: 'test' }
-            }))).to.be.true;
+            })), true);
 
-            expect(filter.shouldLog(createFailedOptions({
+            assert.equal(filter.shouldLog(createFailedOptions({
                 request: { method: 'PUT', url: 'test' }
-            }))).to.be.true;
+            })), true);
         });
     });
 
@@ -93,17 +94,17 @@ describe('LogFilter', () => {
         it('应该按字符串 URL 模式过滤', () => {
             const filter = new LogFilter({ urlPatterns: ['/api/', 'payment'] });
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'GET', url: 'https://example.com/api/users' }
-            }))).to.be.true;
+            })), true);
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'GET', url: 'https://example.com/payment' }
-            }))).to.be.true;
+            })), true);
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'GET', url: 'https://example.com/about' }
-            }))).to.be.false;
+            })), false);
         });
 
         it('应该按正则表达式 URL 模式过滤', () => {
@@ -111,17 +112,17 @@ describe('LogFilter', () => {
                 urlPatterns: [/\/api\/users\/\d+/, /\/orders\/[a-z0-9]+/i]
             });
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'GET', url: 'https://example.com/api/users/123' }
-            }))).to.be.true;
+            })), true);
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'GET', url: 'https://example.com/orders/abc123' }
-            }))).to.be.true;
+            })), true);
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'GET', url: 'https://example.com/api/products' }
-            }))).to.be.false;
+            })), false);
         });
     });
 
@@ -129,25 +130,25 @@ describe('LogFilter', () => {
         it('应该按场景过滤', () => {
             const filter = new LogFilter({ scenarios: ['user-login', 'payment'] });
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'GET', url: 'test', scenario: 'user-login' }
-            }))).to.be.true;
+            })), true);
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'GET', url: 'test', scenario: 'payment' }
-            }))).to.be.true;
+            })), true);
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'GET', url: 'test', scenario: 'data-fetch' }
-            }))).to.be.false;
+            })), false);
         });
 
         it('应该在设置场景过滤器时拒绝没有场景的请求', () => {
             const filter = new LogFilter({ scenarios: ['user-login'] });
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'GET', url: 'test', scenario: undefined }
-            }))).to.be.false;
+            })), false);
         });
     });
 
@@ -155,16 +156,16 @@ describe('LogFilter', () => {
         it('应该按特定状态码过滤', () => {
             const filter = new LogFilter({ statusCodes: [401, 403, 404, 500] });
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 response: { status: 200, statusText: 'OK', headers: {}, data: {}, config: {} as any }
-            }))).to.be.false;
+            })), false);
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 response: { status: 404, statusText: 'Not Found', headers: {}, data: {}, config: {} as any }
-            }))).to.be.true;
+            })), true);
 
-            expect(filter.shouldLog(createFailedOptions({ status: 500 }))).to.be.true;
-            expect(filter.shouldLog(createFailedOptions({ status: 200 }))).to.be.false;
+            assert.equal(filter.shouldLog(createFailedOptions({ status: 500 })), true);
+            assert.equal(filter.shouldLog(createFailedOptions({ status: 200 })), false);
         });
 
         it('应该按状态码范围过滤', () => {
@@ -175,22 +176,22 @@ describe('LogFilter', () => {
                 ]
             });
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 response: { status: 200, statusText: 'OK', headers: {}, data: {}, config: {} as any }
-            }))).to.be.false;
+            })), false);
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 response: { status: 404, statusText: 'Not Found', headers: {}, data: {}, config: {} as any }
-            }))).to.be.true;
+            })), true);
 
-            expect(filter.shouldLog(createFailedOptions({ status: 500 }))).to.be.true;
-            expect(filter.shouldLog(createFailedOptions({ status: 302 }))).to.be.false;
+            assert.equal(filter.shouldLog(createFailedOptions({ status: 500 })), true);
+            assert.equal(filter.shouldLog(createFailedOptions({ status: 302 })), false);
         });
 
         it('状态码缺失时应直接通过', () => {
             const filter = new LogFilter({ statusCodes: [500] });
 
-            expect(filter.shouldLog(createFailedOptions({ status: undefined }))).to.be.true;
+            assert.equal(filter.shouldLog(createFailedOptions({ status: undefined })), true);
         });
     });
 
@@ -198,16 +199,16 @@ describe('LogFilter', () => {
         it('应该按最小持续时间过滤', () => {
             const filter = new LogFilter({ minDuration: 1000 });
 
-            expect(filter.shouldLog(createSuccessOptions({ duration: 500 }))).to.be.false;
-            expect(filter.shouldLog(createSuccessOptions({ duration: 1000 }))).to.be.true;
-            expect(filter.shouldLog(createSuccessOptions({ duration: 1500 }))).to.be.true;
-            expect(filter.shouldLog(createFailedOptions({ duration: 2000 }))).to.be.true;
+            assert.equal(filter.shouldLog(createSuccessOptions({ duration: 500 })), false);
+            assert.equal(filter.shouldLog(createSuccessOptions({ duration: 1000 })), true);
+            assert.equal(filter.shouldLog(createSuccessOptions({ duration: 1500 })), true);
+            assert.equal(filter.shouldLog(createFailedOptions({ duration: 2000 })), true);
         });
 
         it('未提供 duration 时应默认通过', () => {
             const filter = new LogFilter({ minDuration: 1000 });
-            expect(filter.shouldLog(createSuccessOptions({ duration: undefined }))).to.be.true;
-            expect(filter.shouldLog(createFailedOptions({ duration: undefined }))).to.be.true;
+            assert.equal(filter.shouldLog(createSuccessOptions({ duration: undefined })), true);
+            assert.equal(filter.shouldLog(createFailedOptions({ duration: undefined })), true);
         });
     });
 
@@ -220,25 +221,25 @@ describe('LogFilter', () => {
                 }
             });
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: {
                     method: 'GET',
                     url: 'test',
                     meta: { userId: 'admin' }
                 }
-            }))).to.be.true;
+            })), true);
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: {
                     method: 'GET',
                     url: 'test',
                     meta: { userId: 'user123' }
                 }
-            }))).to.be.false;
+            })), false);
 
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'GET', url: 'test' }
-            }))).to.be.false;
+            })), false);
         });
     });
 
@@ -248,18 +249,18 @@ describe('LogFilter', () => {
             filter.updateConfig({ onlyFailed: true, methods: ['POST'] });
             const opts = createFailedOptions({ request: { method: 'POST', url: 'https://example.com' } });
 
-            expect(filter.shouldLog(opts)).to.be.true;
+            assert.equal(filter.shouldLog(opts), true);
             // 成功请求应被 onlyFailed 拦截
-            expect(filter.shouldLog(createSuccessOptions({ request: { method: 'POST', url: 'https://example.com' } }))).to.be.false;
+            assert.equal(filter.shouldLog(createSuccessOptions({ request: { method: 'POST', url: 'https://example.com' } })), false);
         });
 
         it('getConfig 应返回浅拷贝', () => {
             const filter = new LogFilter({ methods: ['GET'] });
             const cfg = filter.getConfig();
             // 返回对象不是同一个引用
-            expect(cfg).to.not.equal(filter.getConfig());
+            assert.notEqual(cfg, filter.getConfig());
             // 基本字段保持一致
-            expect(cfg.methods).to.deep.equal(['GET']);
+            assert.deepEqual(cfg.methods, ['GET']);
         });
     });
 
@@ -273,39 +274,39 @@ describe('LogFilter', () => {
             });
 
             // 满足所有条件
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'POST', url: 'https://example.com/api/users' },
                 response: { status: 500, statusText: 'Error', headers: {}, data: {}, config: {} as any },
                 duration: 600
-            }))).to.be.true;
+            })), true);
 
             // 不满足 method
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'GET', url: 'https://example.com/api/users' },
                 response: { status: 500, statusText: 'Error', headers: {}, data: {}, config: {} as any },
                 duration: 600
-            }))).to.be.false;
+            })), false);
 
             // 不满足 URL pattern
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'POST', url: 'https://example.com/about' },
                 response: { status: 500, statusText: 'Error', headers: {}, data: {}, config: {} as any },
                 duration: 600
-            }))).to.be.false;
+            })), false);
 
             // 不满足 status code
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'POST', url: 'https://example.com/api/users' },
                 response: { status: 200, statusText: 'OK', headers: {}, data: {}, config: {} as any },
                 duration: 600
-            }))).to.be.false;
+            })), false);
 
             // 不满足 duration
-            expect(filter.shouldLog(createSuccessOptions({
+            assert.equal(filter.shouldLog(createSuccessOptions({
                 request: { method: 'POST', url: 'https://example.com/api/users' },
                 response: { status: 500, statusText: 'Error', headers: {}, data: {}, config: {} as any },
                 duration: 300
-            }))).to.be.false;
+            })), false);
         });
     });
 
@@ -313,12 +314,12 @@ describe('LogFilter', () => {
         it('应该允许更新配置', () => {
             const filter = new LogFilter({ onlyFailed: true });
 
-            expect(filter.shouldLog(createSuccessOptions())).to.be.false;
+            assert.equal(filter.shouldLog(createSuccessOptions()), false);
 
             filter.updateConfig({ onlyFailed: false, onlySuccess: true });
 
-            expect(filter.shouldLog(createSuccessOptions())).to.be.true;
-            expect(filter.shouldLog(createFailedOptions())).to.be.false;
+            assert.equal(filter.shouldLog(createSuccessOptions()), true);
+            assert.equal(filter.shouldLog(createFailedOptions()), false);
         });
 
         it('应该允许获取当前配置', () => {
@@ -330,9 +331,9 @@ describe('LogFilter', () => {
             const filter = new LogFilter(config);
 
             const currentConfig = filter.getConfig();
-            expect(currentConfig.onlyFailed).to.be.true;
-            expect(currentConfig.methods).to.deep.equal(['POST']);
-            expect(currentConfig.minDuration).to.equal(1000);
+            assert.equal(currentConfig.onlyFailed, true);
+            assert.deepEqual(currentConfig.methods, ['POST']);
+            assert.equal(currentConfig.minDuration, 1000);
         });
     });
 });

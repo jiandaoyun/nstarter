@@ -5,9 +5,9 @@
 import type {
     HttpRequestOptions,
     HttpResponse
-} from './request_response';
-import type { RequestConfig } from './config';
-import type { EClientAdapter } from '../const';
+} from './request_response.js';
+import type { RequestConfig } from './config.js';
+import type { EClientAdapter } from '../const/index.js';
 
 /**
  * HTTP 适配器接口

@@ -6,12 +6,12 @@ import type {
     HttpRequestOptions,
     HttpResponse,
     ProxyConfig
-} from '../types';
+} from '../types/index.js';
 import {
     HttpError,
     ResponseTooLargeError
-} from '../types';
-import { BaseHttpAdapter } from './base';
+} from '../types/index.js';
+import { BaseHttpAdapter } from './base.js';
 import type {
     AxiosProgressEvent,
     AxiosProxyConfig,
@@ -23,8 +23,8 @@ import * as https from 'https';
 import {
     MAX_RESPONSE_SIZE_TOLERANCE_RATIO,
     EClientAdapter
-} from '../const';
-import { RedirectUtils } from '../utils';
+} from '../const/index.js';
+import { RedirectUtils } from '../utils/index.js';
 
 
 /**
