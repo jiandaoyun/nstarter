@@ -28,6 +28,10 @@ title: "变更记录"
 
 ### 扩展包升级
 
+#### nstarter-kafka v0.1.0-alpha.1
+
+* 首次预发布 Kafka 插件，基于 `@confluentinc/kafka-javascript` 1.11.0，支持 SASL 认证、按 topic 发送消息，以及创建回调消费和主动拉取消费客户端。
+
 #### nstarter-rabbitmq v0.11.0
 
 * 移除 `async-retry` 依赖，消费者本地重试的 `retry` 事件现在传递上一次处理失败的异常。
