@@ -8,14 +8,12 @@ nstarter-mongodb 用于对 nstarter 项目的 mongodb 数据库连接进行关�
 
 ## 安装
 
-```
-npm install -s nstarter-mongodb
+```bash
+npm install nstarter-mongodb@^0.8.0 mongoose@^9.13.1 nstarter-core@^1.4.0
 ```
 
-除了按照包本身以外，正常使用 nstarter-mongodb 还需要安装必要的外部依赖组件：
-  * @types/mongoose
-  * mongoose
-  * nstarter-core
+- MongoDB 服务端要求 4.4 或更高版本。
+- 插件使用 Mongoose 9 自带的 TypeScript 类型声明。
 
 ## 组件定义
 

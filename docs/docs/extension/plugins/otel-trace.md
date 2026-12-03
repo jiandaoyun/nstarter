@@ -9,7 +9,7 @@ title: "nstarter-otel-trace"
 
 ## 安装
 
-> `nstarter-otel-trace` 需要配合 `nstarter-core` 版本 >= 1.2.3 使用
+> `nstarter-otel-trace` 需要配合 `nstarter-core` 版本 `>=1.4.0 <2.0.0` 使用
 
 ```bash
 npm install -S nstarter-otel-trace
@@ -19,6 +19,7 @@ npm install -S nstarter-otel-trace
 
 Node.js 开发中常用的 open-telemetry 组件还包括：
 
+- `@opentelemetry/sdk-trace` 3.1.x（示例中的采样器、处理器和控制台导出器）
 - `@opentelemetry/auto-instrumentations-node`
 - `@opentelemetry/exporter-trace-otlp-http`
 - `@opentelemetry/exporter-trace-otlp-proto`
@@ -35,10 +36,11 @@ Node.js 开发中常用的 open-telemetry 组件还包括：
 
 ```typescript
 import { TraceSDK } from 'nstarter-otel-trace';
+import { ConsoleSpanExporter } from '@opentelemetry/sdk-trace';
 
 // 跟踪配置
 const trace = new TraceSDK({
-    traceExporter: {},
+    traceExporter: new ConsoleSpanExporter(),
     instrumentations: [],
 });
 
@@ -46,17 +48,17 @@ const trace = new TraceSDK({
 trace.start();
 
 // 优雅关闭
-process.on("SIGTERM", () => {
-    sdk.shutdown()
-        .then(
-            () => { console.log("SDK shut down successfully"); },
-            (err) => { console.log("Error shutting down SDK", err); }
-        )
-        .finally(() => process.exit(0));
+process.once('SIGTERM', async () => {
+    try {
+        await trace.shutdown();
+    } catch (error) {
+        console.error(error);
+        process.exitCode = 1;
+    }
 });
 ```
 
-下面给再出一个更符合实际场景应用的配置示例，通过 http 形式 otlp 协议将跟踪记录推送给中心化采集端，并自动注如常见 Node.js 工具框架的采集跟踪逻辑，同时指定了对 request id 的跟踪记录。
+下面给出一个更符合实际场景应用的配置示例，通过 http 形式 otlp 协议将跟踪记录推送给中心化采集端，并自动注入常见 Node.js 工具框架的采集跟踪逻辑，同时指定了对 traceId 的跟踪记录。
 
 ```typescript
 import { TraceSDK, NStarterInstrumentation } from 'nstarter-otel-trace';
@@ -64,12 +66,12 @@ import { TraceSDK, NStarterInstrumentation } from 'nstarter-otel-trace';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-proto';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { ExpressLayerType } from '@opentelemetry/instrumentation-express';
-import { Resource } from '@opentelemetry/resources';
+import { resourceFromAttributes } from '@opentelemetry/resources';
 import {
     ATTR_SERVICE_NAME,
     ATTR_SERVICE_VERSION,
 } from '@opentelemetry/semantic-conventions';
-import { TraceIdRatioBasedSampler } from '@opentelemetry/sdk-trace-base';
+import { TraceIdRatioBasedSampler } from '@opentelemetry/sdk-trace';
 
 import { ContextProvider } from 'nstarter-core';
 
@@ -85,17 +87,17 @@ export const trace = new TraceSDK({
             '@opentelemetry/instrumentation-express': {
                 ignoreLayers: [],
                 ignoreLayersType: [ ExpressLayerType.MIDDLEWARE ],
-                requestHook: (span, info) => {
+                requestHook: (span) => {
                     const context = ContextProvider.getContext();
-                    if (context) {
-                        span.setAttribute('request_id', context.traceId);
+                    if (context?.traceId) {
+                        span.setAttribute('traceId', context.traceId);
                     }
                 }
             }
         }),
         new NStarterInstrumentation({})
     ],
-    resource: new Resource({
+    resource: resourceFromAttributes({
         [ATTR_SERVICE_NAME]: 'ns-app',
         [ATTR_SERVICE_VERSION]: '1.0',
     }),
@@ -104,10 +106,28 @@ export const trace = new TraceSDK({
 });
 ```
 
-详细使用说明，可以参考 OpenTelemetry 官方文档。
+在应用入口先调用 `trace.start()`，再加载需要自动跟踪的业务模块。
 
 > https://opentelemetry.io/docs/languages/js/getting-started/nodejs/#setup
 
+
+### 自定义 Span 处理器
+
+需要逐个导出 span 时，将 `SimpleSpanProcessor` 放入 `spanProcessors`，通过 `exporter` 字段传入导出器。
+
+```typescript
+import { ConsoleSpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace';
+import { TraceSDK } from 'nstarter-otel-trace';
+
+const exporter = new ConsoleSpanExporter();
+const processor = new SimpleSpanProcessor({
+    exporter
+});
+const trace = new TraceSDK({
+    spanProcessors: [processor]
+});
+trace.start();
+```
 
 ### 手动跟踪
 

@@ -29,36 +29,51 @@ plugin-<name>/
 
 ## 插件开发配置
 
-* `package.json`
+### 编译配置
 
-  对于 npm 包本身的定义，
+发布 npm 包时，`tsconfig.json` 可继承 `nstarter-tsconfig/npm`。此模板要求 TypeScript 5.9 或更高版本，分别将 CommonJS 代码和类型声明输出到 `dist/cjs`、`dist/types`。
 
-  ```json
-  {
-      "name": "nstarter-<name>",
-      "scripts": {
-          "build": "rimraf dist && tsc --build tsconfig.json"
-      },
-      // 被引用时使用的代码
-      "main": "./dist",
-      "dependencies": {
-          // 依赖
-      },
-      "devDependencies": {
-          // 开发依赖
-      }
-  }
-  ```
+```json
+{
+    "extends": "nstarter-tsconfig/npm"
+}
+```
 
-  将 types 定义为 src 目录，可以使得插件包在被引用开发的过程中，直接在 IDE 编辑器中链接被引用的对象到源码定义中，而不是 `d.ts` 的类型接口定义。插件在进行 npm 发布过程中，可以带上 src 文件一起发布。
+### 发布入口
 
-* `.npmrc`
+下例是依赖 Core 的插件在 `package.json` 中使用的入口配置。将 `src` 和 `dist` 随包发布。
 
-  通常情况下，需要配置 npm registry 为 npmjs 官方的地址，用于发布到官方镜像中，避免被本地全局规则影响。
+```json
+{
+    "scripts": {
+        "build": "tsc --build tsconfig.json"
+    },
+    "exports": {
+        ".": {
+            "types": "./dist/types/index.d.ts",
+            "development": "./src/index.ts",
+            "import": "./dist/cjs/index.js",
+            "require": "./dist/cjs/index.js",
+            "default": "./dist/cjs/index.js"
+        }
+    },
+    "peerDependencies": {
+        "nstarter-core": ">=1.4.0 <2.0.0"
+    }
+}
+```
 
-  ```conf
-  registry=https://registry.npmjs.org
-  ```
+- `types` 指向发布的声明文件。启用 `development` 条件且支持 TypeScript 源码的工具可直接加载 `src/index.ts`。
+- `import` 和 `require` 指向同一份实现，让 ESM 与 CommonJS 调用方共享插件的模块状态。将 Core 声明为 peer 依赖，使插件使用宿主工程的依赖注入容器。
+- TypeScript 源码中的相对导入和再导出使用编译后的 `.js` 文件名，例如 `export { MyPlugin } from './plugin.js'`。
+
+### 发布仓库
+
+通常情况下，需要配置 npm registry 为 npmjs 官方的地址，用于发布到官方镜像中，避免被本地全局规则影响。
+
+```conf
+registry=https://registry.npmjs.org
+```
 
 
 
@@ -74,11 +89,11 @@ plugin-<name>/
 对于需要被使用的 nstarter 项目工程，通过常规 npm 包的引用安装方式安装使用。
 
 ```bash
-npm install -s nstarter-<name>
+npm install nstarter-metrics
 ```
 
-安装完成后，便可在代码中直接引用插件所开放的组件。
+例如，安装指标插件后，可从包入口导入指标注册表。
 
 ```typescript
-import { XXX } form 'nstarter-<name>';
+import { monitorRegistry } from 'nstarter-metrics';
 ```
