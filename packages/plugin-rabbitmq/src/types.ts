@@ -4,7 +4,7 @@ import type {
     MessagePropertyHeaders,
     Options
 } from 'amqplib';
-import type { Priority, RetryMethod } from './constants';
+import type { Priority, RetryMethod } from './constants.js';
 import type { BaseContext, ContextItem } from 'nstarter-core';
 import type { Channel } from 'amqp-connection-manager';
 

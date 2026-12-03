@@ -19,7 +19,7 @@
     "eslint": "eslint --ext .js,.ts --config ../../.eslintrc.js ./src",
     "eslint:fix": "npm run eslint -- --fix",
     "eslint:html": "npm run eslint -- --output-file ./lint/eslint.html --format html",
-    "clean": "rimraf dist lint coverage .nyc_output",
+    "clean": "rimraf dist lint coverage",
     "upload": "npm-publish ./"
   },
   "main": "./dist/cjs/index.js",

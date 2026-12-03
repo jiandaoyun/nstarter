@@ -2,8 +2,8 @@ import type { BaseContext} from 'nstarter-core';
 import { ContextProvider } from 'nstarter-core';
 import type { AmqpConnectionManager, ChannelWrapper, Options, SetupFunc, Channel } from 'amqp-connection-manager';
 import type { ConsumeMessage } from 'amqplib';
-import { DefaultConfig, OverflowMethod, RabbitProps } from '../constants';
-import type { IMessageHandler, IQueueContext, IQueueMessage, IQueuePayload, IWrappedPayload } from '../types';
+import { DefaultConfig, OverflowMethod, RabbitProps } from '../constants.js';
+import type { IMessageHandler, IQueueContext, IQueueMessage, IQueuePayload, IWrappedPayload } from '../types.js';
 
 
 export interface IQueueConfig {

@@ -20,10 +20,6 @@ build/
 dist/.build
 
 coverage/
-.nyc_output/
-
-.mocharc.yml
-.nycrc
 
 *.tgz
 

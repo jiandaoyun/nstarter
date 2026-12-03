@@ -28,6 +28,12 @@ title: "变更记录"
 
 ### 扩展包升级
 
+#### nstarter-rabbitmq v0.11.0
+
+* 升级 `amqp-connection-manager` 至 5.0.1、`amqplib` 至 2.4.3，采用 `amqplib` 自带的类型声明。
+* `heartbeatInterval: 0` 现在会关闭心跳。此前依赖服务端建议值的项目需显式配置正数秒数。
+* 基础环境要求为 Node.js >= 24.22.3、npm >= 11.19.1，使用方需将 `nstarter-core` 升至 1.4.0 或更高的 1.x 版本。
+
 #### nstarter-http-request v0.2.0
 
 * 组件依赖升级

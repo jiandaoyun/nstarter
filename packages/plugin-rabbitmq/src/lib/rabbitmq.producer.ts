@@ -2,9 +2,9 @@ import { EventEmitter } from "events";
 import retry from 'async-retry';
 import type { Options } from 'amqplib';
 
-import { CustomProps, DefaultConfig, Priority, ProducerEvents } from '../constants';
-import type { IProduceHeaders, IProducerConfig, IQueueContext, IQueuePayload } from '../types';
-import type { RabbitMqQueue } from './rabbitmq.queue';
+import { CustomProps, DefaultConfig, Priority, ProducerEvents } from '../constants.js';
+import type { IProduceHeaders, IProducerConfig, IQueueContext, IQueuePayload } from '../types.js';
+import type { RabbitMqQueue } from './rabbitmq.queue.js';
 import type { BaseContext } from 'nstarter-core';
 
 /**

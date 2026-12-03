@@ -4,10 +4,10 @@ import { ContextProvider } from 'nstarter-core';
 import type { Channel, Options } from 'amqp-connection-manager';
 
 import retry from 'async-retry';
-import { ConsumerEvents, CustomProps, DefaultConfig, defaultStopTimeout, RetryMethod } from '../constants';
-import type { IConsumerConfig, IQueueContext, IQueueMessage, IQueuePayload } from '../types';
-import type { RabbitMqQueue } from './rabbitmq.queue';
-import { sleep } from '../utils';
+import { ConsumerEvents, CustomProps, DefaultConfig, defaultStopTimeout, RetryMethod } from '../constants.js';
+import type { IConsumerConfig, IQueueContext, IQueueMessage, IQueuePayload } from '../types.js';
+import type { RabbitMqQueue } from './rabbitmq.queue.js';
+import { sleep } from '../utils.js';
 
 
 const queueConsumerRegistry: RabbitMqConsumer<any>[] = [];

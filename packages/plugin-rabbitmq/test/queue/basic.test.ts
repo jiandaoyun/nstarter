@@ -1,57 +1,105 @@
-import { sleep } from 'nstarter-utils';
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import type { ConsumeMessage } from 'amqplib';
+import { BaseContext, ContextProvider } from 'nstarter-core';
 import {
-    ConsumerEvents,
-    IQueueMessage,
     ProducerEvents,
     queueConsumerFactory,
     queueFactory,
     queueProducerFactory,
     startQueueConsumers,
     stopQueueConsumers
-} from '../../src';
-import { amqp, normalQueueConf } from '../amqp';
-import { before } from 'mocha';
+} from 'nstarter-rabbitmq';
+import { createRabbitMqConnection } from '../create-rabbitmq-connection.js';
 
-describe('test: basic', () => {
-    const queue = queueFactory(amqp.connection, normalQueueConf);
+const queueOptions = {
+    name: 'test',
+    maxLength: 100,
+    prefetch: 2
+};
 
-    const producer = queueProducerFactory(queue);
-    producer.on(ProducerEvents.publish, (content) => {
-        console.log(`${ producer.queue.name } published.`);
-    })
+it('consumer: start and stop a registered consumer', async (t) => {
+    const { connector, channel } = createRabbitMqConnection(t);
+    const queue = queueFactory(connector.connection, queueOptions);
     const consumer = queueConsumerFactory(queue, {
-        run: async (message: IQueueMessage<string>): Promise<void> => {
-            console.log(message.content);
-            await sleep(10);
+        run: async () => {}
+    });
+    assert.equal(consumer.register(), consumer);
+    await connector.connect();
+    await startQueueConsumers();
+    assert.equal(channel.consume.mock.callCount(), 1);
+    await stopQueueConsumers();
+    assert.deepEqual(channel.cancel.mock.calls[0].arguments, ['worker']);
+});
+
+it('consumer: restore message context and acknowledge on the delivering channel', async (t) => {
+    ContextProvider.initialize(BaseContext);
+    const { connector, channel } = createRabbitMqConnection(t);
+    const queue = queueFactory<string>(connector.connection, queueOptions);
+    let received: string | undefined;
+    let traceId: string | undefined;
+    const consumer = queueConsumerFactory(queue, {
+        run: async (message) => {
+            traceId = ContextProvider.getContext()?.traceId;
+            received = message.content;
         }
     });
-    consumer.on(ConsumerEvents.finish, (message) => {
-        console.log(`${ consumer.queue.name } finished.`);
+    await connector.connect();
+    await consumer.start();
+    const [name, deliver, options] = channel.consume.mock.calls[0].arguments;
+    assert.equal(name, queueOptions.name);
+    assert.deepEqual(options, {
+        noAck: false
     });
+    const acknowledged = new Promise<void>((resolve) => {
+        channel.ack.mock.mockImplementationOnce(() => resolve());
+    });
+    const payload = {
+        wrapped: true,
+        _content: 'message',
+        _context: {
+            traceId: 'test-trace'
+        }
+    };
+    const content = Buffer.from(JSON.stringify(payload));
+    deliver({
+        content,
+        fields: {
+            deliveryTag: 1
+        },
+        properties: {}
+    } as ConsumeMessage);
+    await acknowledged;
+    assert.equal(received, 'message');
+    assert.equal(traceId, 'test-trace');
+    const [message, multiple] = channel.ack.mock.calls[0].arguments;
+    assert.equal(message.fields.deliveryTag, 1);
+    assert.equal(multiple, false);
+});
 
-    before(async () => {
-        await amqp.connect();
-    });
+it('producer: bind the queue before setup completes', async (t) => {
+    const { connector, channel } = createRabbitMqConnection(t);
+    const queue = queueFactory(connector.connection, queueOptions);
+    const producer = queueProducerFactory(queue);
+    await connector.connect();
+    await producer.setup();
+    assert.deepEqual(channel.prefetch.mock.calls[0].arguments, [2]);
+    assert.deepEqual(channel.bindQueue.mock.calls[0].arguments, ['test', 'test', '']);
+});
 
-    it('consumer.register', async () => {
-        await consumer.register();
-    });
-
-    it('consumer.start', async () => {
-        await startQueueConsumers();
-    });
-
-    it('producer.setup', async () => {
-        await producer.setup();
-    });
-
-    it('producer.publish', async() => {
-        await producer.publish('test:normal');
-    });
-
-    after(async () => {
-        await sleep(100);
-        await stopQueueConsumers();
-        await consumer.close();
-    });
+it('producer: serialize and confirm a published message', async (t) => {
+    const { connector, channel } = createRabbitMqConnection(t);
+    const queue = queueFactory<string>(connector.connection, queueOptions);
+    const producer = queueProducerFactory(queue);
+    const published = t.mock.fn();
+    producer.on(ProducerEvents.publish, published);
+    await connector.connect();
+    await producer.setup();
+    await producer.publish('message');
+    assert.equal(published.mock.calls[0].arguments[0], 'message');
+    const [exchange, routingKey, body, options] = channel.publish.mock.calls[0].arguments;
+    assert.equal(exchange, queueOptions.name);
+    assert.equal(routingKey, '');
+    assert.equal(JSON.parse(body.toString()), 'message');
+    assert.ok(Number.isSafeInteger(options.headers?.['x-publish-time']));
 });
