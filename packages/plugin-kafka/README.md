@@ -2,7 +2,7 @@
 
 - 使用 `@confluentinc/kafka-javascript` 生产和消费 Kafka 消息
 - 通过 `KafkaTopic` 声明 topic
-- 生产者强制开启自动创建 topic，需要 broker 也开启 `auto.create.topics.enable`=
+- 生产者强制开启自动创建 topic，需要 broker 也开启 `auto.create.topics.enable`
 
 ## 连接
 
@@ -47,10 +47,10 @@ try {
 }
 ```
 
-- 生产者配置和单条消息的 `key` 可使用字符串，也可以省略。
+- 生产者配置和单条消息的 `key` 可使用字符串，也可以省略
 - 单条消息省略 `key` 时使用生产者配置的默认 key，没有默认 key 则按无 key 投递
 - header 支持配置 `x-retry-group-id` 指定消费者组，不指定则所有消费者组都会处理该消息
-- `publish()` 接收字符串或 `Buffer`。调用方可先做 JSON 编码，直接传入 `null` 或 `undefined` 会报错
+- `publish()` 接收字符串或 `Buffer`。调用方可先自定义编码(如 Json)，直接传入 `null` 或 `undefined` 会报错
 
 ## 消费者
 - 可设置失败处理，默认原地重试消费
