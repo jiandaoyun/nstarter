@@ -196,7 +196,7 @@ describe('NsHttpClient Integration Tests', {
         it('应该处理超时错误', async () => {
             nock('https://httpbin.nstarter')
                 .get('/delay/5')
-                .delayConnection(300)
+                .delay(300)
                 .reply(200);
 
             const client = new NsHttpClient({

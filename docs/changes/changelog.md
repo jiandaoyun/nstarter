@@ -30,7 +30,12 @@ title: "变更记录"
 
 #### nstarter-http-request v0.2.0
 
-* 升级 `axios` 至 1.21.1、`undici` 至 8.14.0。
+* 组件依赖升级
+    - `axios` -> `1.21.1`
+    - `undici` -> `8.14.0`
+    - `https-proxy-agent` -> `9.1.0`（HTTPS 正向代理）
+    - `lru-cache` -> `11.5.4`（DNS 缓存）
+    - `escape-string-regexp` -> `5.0.0`（域名匹配）
 * Undici 在等待连接时也会按整次请求的超时设置取消请求。依赖 `cause.code` 判断超时的调用方，请改查外层 `error.code`：整次请求超时为 `ECONNABORTED`，连接器先报告建连超时为 `UND_ERR_CONNECT_TIMEOUT`。
 * 基础环境要求为 Node.js >= 24.22.3、npm >= 11.19.1，使用方需将 `nstarter-core` 升至 1.4.0 或更高的 1.x 版本。
 

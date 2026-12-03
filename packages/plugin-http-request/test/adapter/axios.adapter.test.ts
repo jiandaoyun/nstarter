@@ -376,7 +376,7 @@ describe('AxiosAdapter', () => {
         it('应该在超时时抛出错误', async () => {
             nock('https://httpbin.nstarter')
                 .get('/delay/10')
-                .delayConnection(300)
+                .delay(300)
                 .reply(200);
 
             const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
