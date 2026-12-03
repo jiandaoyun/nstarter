@@ -62,7 +62,7 @@ describe('BaseHttpAdapter', () => {
     const defaultRequestConfig: RequestConfig = {
         timeout: 5000,
         retries: 0,
-        retryDelay: 100,
+        retryDelay: 0,
         maxRedirects: 5,
         maxRequestBodySize: 10 * 1024 * 1024,
         maxResponseBodySize: 50 * 1024 * 1024
@@ -160,7 +160,7 @@ describe('BaseHttpAdapter', () => {
             const config: RequestConfig = {
                 ...defaultRequestConfig,
                 retries: 3,
-                retryDelay: 10
+                retryDelay: 0
             };
             const adapter = new TestAdapter(config, defaultSecurityConfig);
             adapter.shouldFail = true;
@@ -178,7 +178,7 @@ describe('BaseHttpAdapter', () => {
             const config: RequestConfig = {
                 ...defaultRequestConfig,
                 retries: 3,
-                retryDelay: 10
+                retryDelay: 0
             };
             const adapter = new TestAdapter(config, defaultSecurityConfig);
             adapter.shouldFail = true;
@@ -222,7 +222,7 @@ describe('BaseHttpAdapter', () => {
             failureError: unknown,
             expected: number
         ): Promise<void> => {
-            const adapter = new TestAdapter({ ...defaultRequestConfig, retries, retryDelay: 10 }, defaultSecurityConfig);
+            const adapter = new TestAdapter({ ...defaultRequestConfig, retries, retryDelay: 0 }, defaultSecurityConfig);
             adapter.shouldFail = true;
             adapter.failureError = failureError;
 
@@ -251,7 +251,7 @@ describe('BaseHttpAdapter', () => {
         });
 
         it('抛出非对象错误时应按默认策略重试', async () => {
-            const adapter = new TestAdapter({ ...defaultRequestConfig, retries: 1, retryDelay: 10 }, defaultSecurityConfig);
+            const adapter = new TestAdapter({ ...defaultRequestConfig, retries: 1, retryDelay: 0 }, defaultSecurityConfig);
             adapter.shouldFail = true;
             adapter.failureError = 'boom';
 
@@ -545,7 +545,7 @@ describe('BaseHttpAdapter', () => {
             const config: RequestConfig = {
                 ...defaultRequestConfig,
                 retries: 1,
-                retryDelay: 10
+                retryDelay: 0
             };
             const adapter = new TestAdapter(config, defaultSecurityConfig, mockLogger);
             adapter.shouldFail = true;

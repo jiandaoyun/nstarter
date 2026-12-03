@@ -834,95 +834,41 @@ describe('NsHttpClient', () => {
         });
     });
 
-    describe('便捷方法', () => {
-        beforeEach(() => {
-            sandbox.stub(AxiosAdapter.prototype, 'request').resolves({
-                status: 200,
-                statusText: 'OK',
-                headers: {},
-                data: { success: true },
-                config: { method: 'GET', url: 'https://example.com' }
-            });
-        });
-
-        describe('get', () => {
-            it('应该发送GET请求', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.get('https://example.com');
-
-                assert.equal(response.status, 200);
-            });
-
-            it('应该支持查询参数', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.get('https://example.com', {
-                    params: { foo: 'bar' }
-                });
-
-                assert.equal(response.status, 200);
-            });
-        });
-
-        describe('post', () => {
-            it('应该发送POST请求', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.post('https://example.com', { data: 'test' });
-
-                assert.equal(response.status, 200);
-            });
-
-            it('应该支持没有body的POST请求', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.post('https://example.com');
-
-                assert.equal(response.status, 200);
-            });
-
-            it('应该支持额外的选项', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.post('https://example.com', { data: 'test' }, {
-                    headers: { 'X-Custom': 'header' }
-                });
-
-                assert.equal(response.status, 200);
-            });
-        });
-
-        describe('put', () => {
-            it('应该发送PUT请求', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.put('https://example.com', { data: 'test' });
-
-                assert.equal(response.status, 200);
-            });
-        });
-
-        describe('delete', () => {
-            it('应该发送DELETE请求', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.delete('https://example.com');
-
-                assert.equal(response.status, 200);
-            });
-
-            it('应该支持额外的选项', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.delete('https://example.com', {
-                    headers: { 'Authorization': 'Bearer token' }
-                });
-
-                assert.equal(response.status, 200);
-            });
-        });
-
-        describe('patch', () => {
-            it('应该发送PATCH请求', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.patch('https://example.com', { data: 'test' });
-
-                assert.equal(response.status, 200);
-            });
-        });
+    it('client: forward the method, URL and options to request', async () => {
+        const client = new NsHttpClient();
+        const url = 'https://example.com/items';
+        const options = {
+            params: {
+                page: 2
+            }
+        };
+        const body = {
+            id: 42
+        };
+        const request = sandbox.stub(client, 'request');
+        for (const method of ['get', 'delete'] as const) {
+            await client[method](url, options);
+            assert.deepEqual(request.lastCall.args, [{
+                ...options,
+                method: method.toUpperCase(),
+                url
+            }], method);
+        }
+        for (const method of ['post', 'put', 'patch'] as const) {
+            await client[method](url, body, options);
+            assert.deepEqual(request.lastCall.args, [{
+                ...options,
+                method: method.toUpperCase(),
+                url,
+                body
+            }], method);
+        }
+        await client.post(url);
+        assert.deepEqual(request.lastCall.args, [{
+            method: 'POST',
+            url,
+            body: undefined
+        }]);
     });
 
     describe('DNS缓存管理', () => {
@@ -1427,12 +1373,6 @@ describe('NsHttpClient', () => {
 
             const stream = new PassThrough();
             sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
-                // 异步写入模拟流数据
-                setTimeout(() => {
-                    stream.write(Buffer.from('hello'));
-                    stream.end();
-                }, 0);
-
                 return {
                     status: 200,
                     statusText: 'OK',
@@ -1447,6 +1387,7 @@ describe('NsHttpClient', () => {
                 url: 'https://example.com/stream'
             });
 
+            stream.end('hello');
             // 读取包装后的流，确保 end 触发
             await new Promise<void>((resolve, reject) => {
                 let received = '';

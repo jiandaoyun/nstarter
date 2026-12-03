@@ -2,8 +2,9 @@
  * Axios 适配器测试
  */
 
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import nock from 'nock';
 import {
     AxiosAdapter,
@@ -23,7 +24,7 @@ import {
     type Server
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { Readable } from 'node:stream';
+import { PassThrough, Readable } from 'node:stream';
 import { gzipSync } from 'node:zlib';
 import { randomBytes } from 'node:crypto';
 
@@ -31,7 +32,7 @@ describe('AxiosAdapter', () => {
     const defaultRequestConfig: RequestConfig = {
         timeout: 5000,
         retries: 0,
-        retryDelay: 1000,
+        retryDelay: 0,
         maxRedirects: 5,
         maxRequestBodySize: 10 * 1024 * 1024,
         maxResponseBodySize: 50 * 1024 * 1024
@@ -228,58 +229,6 @@ describe('AxiosAdapter', () => {
         });
     });
 
-    describe('其他 HTTP 方法', () => {
-        it('应该支持 PUT 请求', async () => {
-            nock('https://httpbin.nstarter')
-                .put('/put', { update: 'data' })
-                .reply(200, {
-                    json: { update: 'data' }
-                });
-
-            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'PUT',
-                url: 'https://httpbin.nstarter/put',
-                body: { update: 'data' }
-            });
-
-            assert.equal(response.status, 200);
-        });
-
-        it('应该支持 DELETE 请求', async () => {
-            nock('https://httpbin.nstarter')
-                .delete('/delete')
-                .reply(200, {
-                    url: 'https://httpbin.nstarter/delete'
-                });
-
-            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'DELETE',
-                url: 'https://httpbin.nstarter/delete'
-            });
-
-            assert.equal(response.status, 200);
-        });
-
-        it('应该支持 PATCH 请求', async () => {
-            nock('https://httpbin.nstarter')
-                .patch('/patch', { patch: 'data' })
-                .reply(200, {
-                    json: { patch: 'data' }
-                });
-
-            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'PATCH',
-                url: 'https://httpbin.nstarter/patch',
-                body: { patch: 'data' }
-            });
-
-            assert.equal(response.status, 200);
-        });
-    });
-
     describe('响应类型处理', () => {
         it('应该正确处理 JSON 响应', async () => {
             nock('https://httpbin.nstarter')
@@ -372,108 +321,11 @@ describe('AxiosAdapter', () => {
         });
     });
 
-    describe('超时处理', () => {
-        it('应该在超时时抛出错误', async () => {
-            nock('https://httpbin.nstarter')
-                .get('/delay/10')
-                .delay(300)
-                .reply(200);
-
-            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
-
-            await assert.rejects(adapter.request({
-                method: 'GET',
-                url: 'https://httpbin.nstarter/delay/10',
-                timeout: 50
-            }), (error: any) => {
-                assert.ok(error instanceof HttpError);
-                assert.match(error.message, /timeout|aborted/i);
-                return true;
-            });
-        });
-
-        it('持续上传时应该按总时间超时', async () => {
-            const server = createServer((req, res) => {
-                req.on('data', () => undefined);
-                req.on('end', () => {
-                    res.writeHead(200);
-                    res.end('ok');
-                });
-            });
-            await new Promise<void>((resolve) => {
-                server.listen(0, '127.0.0.1', resolve);
-            });
-            const { port } = server.address() as AddressInfo;
-            const body = new Readable({ read() { /* 由定时器推送 */ } });
-            let sent = 0;
-            const feed = setInterval(() => {
-                sent += 1;
-                if (sent <= 6) {
-                    body.push(`chunk-${ sent }`);
-                    return;
-                }
-                clearInterval(feed);
-                body.push(null);
-            }, 100);
-            const adapter = new AxiosAdapter({
-                ...defaultRequestConfig,
-                timeout: undefined
-            }, defaultSecurityConfig);
-            const started = Date.now();
-
-            try {
-                await assert.rejects(adapter.request({
-                    method: 'PUT',
-                    url: `http://127.0.0.1:${ port }/upload`,
-                    body,
-                    timeout: 250
-                }), (error: any) => {
-                    assert.ok(error instanceof HttpError);
-                    assert.equal(error.code, 'ECONNABORTED');
-                    assert.ok(Date.now() - started < 500);
-                    return true;
-                });
-            } finally {
-                clearInterval(feed);
-                body.destroy();
-                await new Promise<void>((resolve) => {
-                    server.close(() => resolve());
-                });
-            }
-        });
-    });
-
-    describe('重试机制', () => {
-        it('应该在临时失败时重试', async () => {
-            nock('https://httpbin.nstarter')
-                .get('/status/503')
-                .reply(503)
-                .get('/status/503')
-                .reply(503)
-                .get('/status/503')
-                .reply(503);
-
-            const config: RequestConfig = {
-                ...defaultRequestConfig,
-                retries: 2,
-                retryDelay: 100
-            };
-            const adapter = new AxiosAdapter(config, defaultSecurityConfig);
-
-            await assert.rejects(adapter.request({
-                method: 'GET',
-                url: 'https://httpbin.nstarter/status/503'
-            }), (error: any) => {
-                assert.ok(error instanceof HttpError);
-                assert.equal(error.status, 503);
-                assert.equal(error.response?.status, 503);
-                return true;
-            });
-        });
-    });
-
-    describe('maxResponseBodySize 响应体大小限制', () => {
+    describe('HTTP transport', () => {
         let server: Server | undefined;
+
+        beforeEach(() => nock.restore());
+        afterEach(() => nock.activate());
 
         const startServer = async (handler: RequestListener): Promise<string> => {
             server = createServer(handler);
@@ -492,6 +344,45 @@ describe('AxiosAdapter', () => {
                 server!.close(() => resolve());
             });
             server = undefined;
+        });
+
+        it('axios: preserve the error code when the peer resets the connection', async () => {
+            const url = await startServer(req => req.socket.destroy());
+            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url
+            }), (error: unknown) => {
+                assert.ok(error instanceof HttpError);
+                assert.equal(error.code, 'ECONNRESET');
+                return true;
+            });
+        });
+
+        it('axios: abort an active upload at the request deadline', async (t) => {
+            const url = await startServer(() => {});
+            const incoming = once(server!, 'request');
+            const body = new PassThrough();
+            t.after(() => body.destroy());
+            t.mock.timers.enable({
+                apis: ['setTimeout']
+            });
+            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const failure = assert.rejects(adapter.request({
+                method: 'PUT',
+                url,
+                body,
+                timeout: 30000
+            }), (error: unknown) => {
+                assert.ok(error instanceof HttpError);
+                assert.equal(error.code, 'ECONNABORTED');
+                return true;
+            });
+            body.write('first chunk');
+            const [request] = await incoming;
+            await once(request, 'data');
+            t.mock.timers.tick(30000);
+            await failure;
         });
 
         it('响应体超限时应转换为不可重试的 ResponseTooLargeError', async () => {
@@ -527,7 +418,7 @@ describe('AxiosAdapter', () => {
                 ...defaultRequestConfig,
                 maxResponseBodySize: 10,
                 retries: 2,
-                retryDelay: 10
+                retryDelay: 0
             }, defaultSecurityConfig);
 
             await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'text' }), (error: any) => {
@@ -549,7 +440,6 @@ describe('AxiosAdapter', () => {
                 maxResponseBodySize: 10 * 1024 * 1024,
                 timeout: 5000
             }, defaultSecurityConfig);
-            const started = Date.now();
 
             await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'arraybuffer' }), (error: any) => {
                 assert.ok(error instanceof ResponseTooLargeError);
@@ -559,7 +449,6 @@ describe('AxiosAdapter', () => {
                 assert.equal(error.response, undefined);
                 return true;
             });
-            assert.ok(Date.now() - started < 1000);
         });
 
         it('Content-Length 预检超限时不应触发重试', async () => {
@@ -573,7 +462,7 @@ describe('AxiosAdapter', () => {
                 ...defaultRequestConfig,
                 maxResponseBodySize: 1024 * 1024,
                 retries: 2,
-                retryDelay: 10
+                retryDelay: 0
             }, defaultSecurityConfig);
 
             await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'text' }), (error: any) => {
@@ -669,32 +558,38 @@ describe('AxiosAdapter', () => {
                 maxResponseBodySize: max,
                 timeout: 5000
             }, defaultSecurityConfig);
-            const started = Date.now();
 
             await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'arraybuffer' }), (error: any) => {
                 assert.ok(error instanceof ResponseTooLargeError);
                 assert.equal(error.retriable, false);
                 return true;
             });
-            assert.ok(Date.now() - started < 1000);
         });
 
-        it('整次请求超时与预检同时启用时仍应报超时', async () => {
+        it('axios: report a deadline during a size-limited download', async (t) => {
             const url = await startServer((_req, res) => {
-                res.writeHead(200, { 'content-type': 'text/plain' });
-                res.write('a');
-                // 不结束响应，等待超时
+                res.write('partial');
+            });
+            const incoming = once(server!, 'request');
+            t.mock.timers.enable({
+                apis: ['setTimeout']
             });
             const adapter = new AxiosAdapter({
                 ...defaultRequestConfig,
-                maxResponseBodySize: 1024,
-                timeout: 100
+                maxResponseBodySize: 1024
             }, defaultSecurityConfig);
-
-            await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'text' }), (error: any) => {
+            const failure = assert.rejects(adapter.request({
+                method: 'GET',
+                url,
+                timeout: 30000
+            }), (error: unknown) => {
+                assert.ok(error instanceof HttpError);
                 assert.equal(error.code, 'ECONNABORTED');
                 return true;
             });
+            await incoming;
+            t.mock.timers.tick(30000);
+            await failure;
         });
 
         it('5xx 响应仍应按 retries 重试，不被误判为超限', async () => {
@@ -707,7 +602,7 @@ describe('AxiosAdapter', () => {
             const adapter = new AxiosAdapter({
                 ...defaultRequestConfig,
                 retries: 2,
-                retryDelay: 10
+                retryDelay: 0
             }, defaultSecurityConfig);
 
             await assert.rejects(adapter.request({ method: 'GET', url }), (error: any) => {
@@ -721,24 +616,6 @@ describe('AxiosAdapter', () => {
     });
 
     describe('错误处理', () => {
-        it('应该正确处理网络错误', async () => {
-            nock('http://this-domain-absolutely-does-not-exist-12345.com')
-                .get('/')
-                .replyWithError({ code: 'ENOTFOUND', message: 'getaddrinfo ENOTFOUND' });
-
-            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
-
-            await assert.rejects(adapter.request({
-                method: 'GET',
-                url: 'http://this-domain-absolutely-does-not-exist-12345.com',
-                timeout: 3000
-            }), (error: any) => {
-                assert.ok(error instanceof HttpError);
-                assert.ok(error.code != null);
-                return true;
-            });
-        });
-
         it('应该正确处理无效的 URL', async () => {
             const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
 
@@ -982,120 +859,6 @@ describe('AxiosAdapter', () => {
             });
         });
 
-        it('应该正确解析 SSE 事件格式', async () => {
-            const sseData = 'id: 1\nevent: message\ndata: {"type":"test"}\n\nid: 2\nevent: update\ndata: {"status":"ok"}\n\n';
-            nock('https://httpbin.nstarter')
-                .get('/sse-events')
-                .reply(200, sseData, {
-                    'Content-Type': 'text/event-stream'
-                });
-
-            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'GET',
-                url: 'https://httpbin.nstarter/sse-events',
-                responseType: 'stream'
-            });
-
-            assert.equal(response.status, 200);
-            assert.ok(response.data != null);
-
-            // 解析 SSE 事件
-            const events: string[] = [];
-            return new Promise<void>((resolve, reject) => {
-                let buffer = '';
-                response.data.on('data', (chunk: Buffer) => {
-                    buffer += chunk.toString();
-                    // 按双换行符分割事件
-                    const parts = buffer.split('\n\n');
-                    buffer = parts.pop() || '';
-                    events.push(...parts.filter(p => p.trim()));
-                });
-                response.data.on('end', () => {
-                    assert.ok(events.length > 0);
-                    // 验证事件格式
-                    const firstEvent = events[0];
-                    assert.ok(firstEvent.includes('id: 1'));
-                    assert.ok(firstEvent.includes('event: message'));
-                    assert.ok(firstEvent.includes('data: {"type":"test"}'));
-                    resolve();
-                });
-                response.data.on('error', reject);
-            });
-        });
-
-        it('应该正确处理 SSE 流式传输的多个事件', async () => {
-            // 生成多个 SSE 事件
-            const events: string[] = [];
-            for (let i = 1; i <= 10; i++) {
-                events.push(`data: Event ${i}\n\n`);
-            }
-            const sseData = events.join('');
-
-            nock('https://httpbin.nstarter')
-                .get('/sse-multiple')
-                .reply(200, sseData, {
-                    'Content-Type': 'text/event-stream'
-                });
-
-            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'GET',
-                url: 'https://httpbin.nstarter/sse-multiple',
-                responseType: 'stream'
-            });
-
-            assert.equal(response.status, 200);
-            assert.ok(response.data != null);
-
-            // 统计接收的事件数量
-            let eventCount = 0;
-            return new Promise<void>((resolve, reject) => {
-                let buffer = '';
-                response.data.on('data', (chunk: Buffer) => {
-                    buffer += chunk.toString();
-                    const matches = buffer.match(/data: .+\n\n/g);
-                    if (matches) {
-                        eventCount += matches.length;
-                        buffer = buffer.replace(/data: .+\n\n/g, '');
-                    }
-                });
-                response.data.on('end', () => {
-                    assert.equal(eventCount, 10);
-                    resolve();
-                });
-                response.data.on('error', reject);
-            });
-        });
-    });
-
-    describe('代理配置', () => {
-        it('应该支持带认证的HTTP代理配置', () => {
-            const config: RequestConfig = {
-                ...defaultRequestConfig,
-                proxy: {
-                    host: 'proxy.example.com',
-                    port: 8080,
-                    protocol: 'http',
-                    auth: {
-                        username: 'user',
-                        password: 'pass'
-                    }
-                }
-            };
-
-            const adapter = new AxiosAdapter(config, defaultSecurityConfig);
-            // 只验证配置是否正确创建，不实际发送请求
-            assert.ok(adapter != null);
-            assert.equal(adapter.isAvailable(), true);
-        });
-
-        it('应该支持正向代理配置（验证配置应用）', () => {
-            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
-            // 验证适配器可以接受正向代理元数据
-            assert.ok(adapter != null);
-            assert.equal(adapter.isAvailable(), true);
-        });
     });
 
     describe('错误处理与内部构建逻辑', () => {

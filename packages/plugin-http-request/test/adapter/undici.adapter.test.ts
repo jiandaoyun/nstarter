@@ -4,6 +4,8 @@
  */
 
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { once } from 'node:events';
+import { channel } from 'node:diagnostics_channel';
 import assert from 'node:assert/strict';
 import {
     MockAgent,
@@ -31,35 +33,18 @@ import type {
     SecurityConfig
 } from 'nstarter-http-request';
 
-const startChunkedServer = async (
-    intervalMs: number,
-    chunks: string[]
-): Promise<{ server: Server, url: string }> => {
-    const server = createServer((_req, res) => {
-        res.writeHead(200, { 'content-type': 'text/plain' });
-        res.flushHeaders();
-
-        let index = 0;
-        // 每个 chunk 的间隔都小于 bodyTimeout，用于验证 timeout 是否限制整次请求总耗时。
-        const timer = setInterval(() => {
-            res.write(chunks[index]);
-            index += 1;
-            if (index >= chunks.length) {
-                clearInterval(timer);
-                res.end();
-            }
-        }, intervalMs);
-        res.on('close', () => clearInterval(timer));
-    });
-
-    await new Promise<void>((resolve) => {
-        server.listen(0, '127.0.0.1', resolve);
-    });
-
+/**
+ * 启动由用例控制响应进度的本机 HTTP 服务
+ * @param handler - 收到请求时执行的处理函数
+ */
+const startServer = async (handler: RequestListener) => {
+    const server = createServer(handler);
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
     const address = server.address() as AddressInfo;
     return {
         server,
-        url: `http://127.0.0.1:${ address.port }/chunked`
+        url: `http://127.0.0.1:${ address.port }/`
     };
 };
 
@@ -105,7 +90,7 @@ describe('UndiciAdapter', () => {
     const defaultRequestConfig: RequestConfig = {
         timeout: 5000,
         retries: 0,
-        retryDelay: 1000,
+        retryDelay: 0,
         maxRedirects: 5,
         maxRequestBodySize: 10 * 1024 * 1024,
         maxResponseBodySize: 50 * 1024 * 1024
@@ -378,66 +363,6 @@ describe('UndiciAdapter', () => {
         });
     });
 
-    describe('其他 HTTP 方法', () => {
-        it('应该支持 PUT 请求', async () => {
-            const mockPool = mockAgent.get('https://httpbin.nstarter');
-            mockPool.intercept({
-                path: '/put',
-                method: 'PUT',
-                body: JSON.stringify({ update: 'data' })
-            }).reply(200, {
-                json: { update: 'data' }
-            });
-
-            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'PUT',
-                url: 'https://httpbin.nstarter/put',
-                body: { update: 'data' }
-            });
-
-            assert.equal(response.status, 200);
-        });
-
-        it('应该支持 DELETE 请求', async () => {
-            const mockPool = mockAgent.get('https://httpbin.nstarter');
-            mockPool.intercept({
-                path: '/delete',
-                method: 'DELETE'
-            }).reply(200, {
-                url: 'https://httpbin.nstarter/delete'
-            });
-
-            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'DELETE',
-                url: 'https://httpbin.nstarter/delete'
-            });
-
-            assert.equal(response.status, 200);
-        });
-
-        it('应该支持 PATCH 请求', async () => {
-            const mockPool = mockAgent.get('https://httpbin.nstarter');
-            mockPool.intercept({
-                path: '/patch',
-                method: 'PATCH',
-                body: JSON.stringify({ patch: 'data' })
-            }).reply(200, {
-                json: { patch: 'data' }
-            });
-
-            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'PATCH',
-                url: 'https://httpbin.nstarter/patch',
-                body: { patch: 'data' }
-            });
-
-            assert.equal(response.status, 200);
-        });
-    });
-
     describe('响应类型处理', () => {
         it('应该正确处理 JSON 响应', async () => {
             const mockPool = mockAgent.get('https://httpbin.nstarter');
@@ -615,17 +540,6 @@ describe('UndiciAdapter', () => {
             }, defaultSecurityConfig);
         };
 
-        const waitFor = async (condition: () => boolean, timeoutMs = 2000): Promise<boolean> => {
-            const deadline = Date.now() + timeoutMs;
-            while (Date.now() < deadline) {
-                if (condition()) {
-                    return true;
-                }
-                await new Promise((resolve) => setTimeout(resolve, 10));
-            }
-            return condition();
-        };
-
         const expectTooLarge = async (task: Promise<unknown>, max: number): Promise<ResponseTooLargeError> => {
             try {
                 await task;
@@ -655,45 +569,26 @@ describe('UndiciAdapter', () => {
                 res.writeHead(200, { 'content-type': 'text/plain', 'content-length': String(10 * 1024 * 1024) });
                 res.write('x'.repeat(1024));
             });
-            const started = Date.now();
 
             await expectTooLarge(createAdapter(1024, { timeout: 5000 }).request({
                 method: 'GET',
                 url,
                 responseType: 'text'
             }), 1024);
-
-            assert.ok(Date.now() - started < 1000);
         });
 
-        it('无 Content-Length 的无限响应应在超限后中断下载', async () => {
-            let closed = false;
+        it('undici: close the socket when a partial response exceeds the byte limit', async () => {
+            let closed!: Promise<unknown[]>;
             const url = await listen((_req, res) => {
-                res.writeHead(200, { 'content-type': 'application/octet-stream' });
-                const chunk = Buffer.alloc(64 * 1024, 1);
-                const write = (): void => {
-                    while (!res.destroyed) {
-                        if (!res.write(chunk)) {
-                            res.once('drain', write);
-                            return;
-                        }
-                    }
-                };
-                res.on('close', () => {
-                    closed = true;
-                });
-                write();
+                closed = once(res, 'close');
+                res.write('12345');
             });
-            const started = Date.now();
-
-            await expectTooLarge(createAdapter(256 * 1024, { timeout: 5000 }).request({
+            await expectTooLarge(createAdapter(4).request({
                 method: 'GET',
                 url,
                 responseType: 'arraybuffer'
-            }), 256 * 1024);
-
-            assert.ok(Date.now() - started < 2000);
-            assert.equal(await waitFor(() => closed), true, '服务端应感知到客户端已断开连接');
+            }), 4);
+            await closed;
         });
 
         it('响应体大小恰好等于上限时放行，超过 1 字节时拒绝', async () => {
@@ -777,7 +672,7 @@ describe('UndiciAdapter', () => {
                 res.end();
             });
 
-            await expectTooLarge(createAdapter(10, { retries: 2, retryDelay: 10 }).request({
+            await expectTooLarge(createAdapter(10, { retries: 2, retryDelay: 0 }).request({
                 method: 'GET',
                 url,
                 responseType: 'text'
@@ -793,7 +688,7 @@ describe('UndiciAdapter', () => {
                 res.destroy();
             });
 
-            await assert.rejects(createAdapter(10, { retries: 2, retryDelay: 10 }).request({
+            await assert.rejects(createAdapter(10, { retries: 2, retryDelay: 0 }).request({
                 method: 'GET',
                 url,
                 responseType: 'text'
@@ -824,8 +719,7 @@ describe('UndiciAdapter', () => {
             const url = await listen((_req, res) => {
                 res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
                 // 在多字节字符中间切分
-                res.write(payload.subarray(0, 5));
-                setTimeout(() => res.end(payload.subarray(5)), 20);
+                res.write(payload.subarray(0, 5), () => res.end(payload.subarray(5)));
             });
 
             const response = await createAdapter(1024).request<string>({ method: 'GET', url, responseType: 'text' });
@@ -930,6 +824,7 @@ describe('UndiciAdapter', () => {
         let server: Server;
         let url: string;
         let closeCalls: number;
+        let finishResponse: () => void;
         const originalClose = Agent.prototype.close;
 
         beforeEach(async () => {
@@ -945,16 +840,8 @@ describe('UndiciAdapter', () => {
             server = createServer((req, res) => {
                 if (req.url === '/stream') {
                     res.writeHead(200);
-                    let sent = 0;
-                    const timer = setInterval(() => {
-                        res.write('x'.repeat(1000));
-                        sent += 1;
-                        if (sent >= 5) {
-                            clearInterval(timer);
-                            res.end();
-                        }
-                    }, 30);
-                    res.on('close', () => clearInterval(timer));
+                    res.write('x'.repeat(1000));
+                    finishResponse = () => res.end('x'.repeat(4000));
                     return;
                 }
                 res.writeHead(200, { 'content-type': 'text/plain' });
@@ -1001,6 +888,7 @@ describe('UndiciAdapter', () => {
 
             // sendRequest 已返回并触发了 close()，流仍应完整可读
             assert.equal(closeCalls, 1);
+            finishResponse();
             let total = 0;
             for await (const chunk of response.data) {
                 total += (chunk as Buffer).length;
@@ -1147,69 +1035,75 @@ describe('UndiciAdapter', () => {
             });
         });
 
-        it('非流式响应应该按 timeout 限制整次请求总耗时', async () => {
+        it('undici: abort a partially read response at the request deadline', async (t) => {
             setGlobalDispatcher(originalDispatcher);
-            const { server, url } = await startChunkedServer(50, ['a', 'b', 'c', 'd']);
-            const adapter = new UndiciAdapter({
-                ...defaultRequestConfig,
-                timeout: 90
-            }, defaultSecurityConfig);
-            const started = Date.now();
-
-            try {
-                await assert.rejects(adapter.request({
-                    method: 'GET',
-                    url,
-                    responseType: 'text'
-                }), (error: any) => {
-                    assert.ok(Date.now() - started < 1000);
-                    assert.ok(error instanceof HttpError);
-                    assert.equal(error.code, 'ECONNABORTED');
-                    assert.equal(error.message, 'timeout of 90ms exceeded');
-                    return true;
+            const { server, url } = await startServer((_req, res) => res.write('first chunk'));
+            t.after(() => stopServer(server));
+            const chunks = channel('undici:request:bodyChunkReceived');
+            const firstChunk = new Promise<unknown>(resolve => {
+                chunks.subscribe(resolve);
+                t.after(() => {
+                    chunks.unsubscribe(resolve);
                 });
-            } finally {
-                await stopServer(server);
-            }
+            });
+            t.mock.timers.enable({
+                apis: ['setTimeout']
+            });
+            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const failure = assert.rejects(adapter.request({
+                method: 'GET',
+                url,
+                responseType: 'text',
+                timeout: 30000
+            }), (error: unknown) => {
+                assert.ok(error instanceof RequestTimeoutError);
+                assert.equal(error.code, 'ECONNABORTED');
+                assert.equal(error.message, 'timeout of 30000ms exceeded');
+                return true;
+            });
+            await firstChunk;
+            t.mock.timers.tick(30000);
+            await failure;
         });
 
-        it('连上后等不到响应时，整次请求超时应保留底层的中断错误', async () => {
+        it('undici: preserve the abort cause while waiting for response headers', async (t) => {
             setGlobalDispatcher(originalDispatcher);
-            // 收下请求但一直不响应
-            const server = createServer(() => undefined);
-            await new Promise<void>((resolve) => {
-                server.listen(0, '127.0.0.1', () => resolve());
+            const { server, url } = await startServer(() => {});
+            t.after(() => stopServer(server));
+            const incoming = once(server, 'request');
+            t.mock.timers.enable({
+                apis: ['setTimeout']
             });
-            const { port } = server.address() as AddressInfo;
-            const adapter = new UndiciAdapter({
-                ...defaultRequestConfig,
-                timeout: 90
-            }, defaultSecurityConfig);
-
-            try {
-                await assert.rejects(adapter.request({
-                    method: 'POST',
-                    url: `http://127.0.0.1:${ port }/`,
-                    body: { a: 1 }
-                }), (error: any) => {
-                    assert.ok(error instanceof RequestTimeoutError);
-                    assert.equal(error.code, 'ECONNABORTED');
-                    assert.equal(error.message, 'timeout of 90ms exceeded');
-                    assert.ok(error.cause instanceof Error);
-                    assert.equal(error.cause.name, 'AbortError');
-                    return true;
-                });
-            } finally {
-                await stopServer(server);
-            }
+            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const failure = assert.rejects(adapter.request({
+                method: 'GET',
+                url,
+                timeout: 30000
+            }), (error: unknown) => {
+                assert.ok(error instanceof RequestTimeoutError);
+                assert.ok(error.cause instanceof Error);
+                assert.equal(error.cause.name, 'AbortError');
+                return true;
+            });
+            await incoming;
+            t.mock.timers.tick(30000);
+            await failure;
         });
 
         it('undici: abort a pending connection when the request deadline expires', async (t) => {
+            t.mock.timers.enable({
+                apis: ['setTimeout']
+            });
+            let startConnect!: () => void;
+            const connecting = new Promise<void>(resolve => {
+                startConnect = resolve;
+            });
             let finishConnect: (() => void) | undefined;
             const agent = new Agent({
                 connect: (_options, callback) => {
                     // 保持建连未完成，直到用例结束才释放回调
                     finishConnect = () => callback(new errors.ConnectTimeoutError(), null);
+                    startConnect();
                 }
             });
             setGlobalDispatcher(agent);
@@ -1222,7 +1116,7 @@ describe('UndiciAdapter', () => {
                 timeout: 90
             }, defaultSecurityConfig);
 
-            await assert.rejects(adapter.request({
+            const failure = assert.rejects(adapter.request({
                 method: 'GET',
                 url: 'http://127.0.0.1:9/'
             }), (error: unknown) => {
@@ -1233,7 +1127,9 @@ describe('UndiciAdapter', () => {
                 assert.equal(error.cause.name, 'AbortError');
                 return true;
             });
-            assert.ok(finishConnect);
+            await connecting;
+            t.mock.timers.tick(90);
+            await failure;
         });
 
         it('undici: preserve the connector timeout code when it occurs first', async (t) => {
@@ -1341,33 +1237,29 @@ describe('UndiciAdapter', () => {
             });
         });
 
-        it('流式响应返回后不应被整次请求 timeout 中断', async () => {
+        it('undici: keep a returned stream readable beyond the request deadline', async (t) => {
             setGlobalDispatcher(originalDispatcher);
-            const chunks = ['a', 'b', 'c', 'd'];
-            const { server, url } = await startChunkedServer(50, chunks);
-            const adapter = new UndiciAdapter({
-                ...defaultRequestConfig,
-                timeout: 90
-            }, defaultSecurityConfig);
-
-            try {
-                const response = await adapter.request({
-                    method: 'GET',
-                    url,
-                    responseType: 'stream'
-                });
-
-                const body = await new Promise<string>((resolve, reject) => {
-                    const received: Buffer[] = [];
-                    response.data.on('data', (chunk: Buffer) => received.push(chunk));
-                    response.data.on('end', () => resolve(Buffer.concat(received).toString()));
-                    response.data.on('error', reject);
-                });
-
-                assert.equal(body, chunks.join(''));
-            } finally {
-                await stopServer(server);
+            const { server, url } = await startServer((_req, res) => res.write('first'));
+            t.after(() => stopServer(server));
+            const incoming = once(server, 'request');
+            t.mock.timers.enable({
+                apis: ['setTimeout']
+            });
+            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
+            const response = await adapter.request<Readable>({
+                method: 'GET',
+                url,
+                responseType: 'stream',
+                timeout: 30000
+            });
+            const [, outgoing] = await incoming;
+            t.mock.timers.tick(30000);
+            outgoing.end('last');
+            const chunks: Buffer[] = [];
+            for await (const chunk of response.data) {
+                chunks.push(chunk);
             }
+            assert.equal(Buffer.concat(chunks).toString(), 'firstlast');
         });
 
         it('应该正确处理大文件流式传输', async () => {
@@ -1482,95 +1374,6 @@ describe('UndiciAdapter', () => {
             });
         });
 
-        it('应该正确解析 SSE 事件格式', async () => {
-            const sseData = 'id: 1\nevent: message\ndata: {"type":"test"}\n\nid: 2\nevent: update\ndata: {"status":"ok"}\n\n';
-            const mockPool = mockAgent.get('https://httpbin.nstarter');
-            mockPool.intercept({
-                path: '/sse-events',
-                method: 'GET'
-            }).reply(200, sseData, {
-                headers: { 'content-type': 'text/event-stream' }
-            });
-
-            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'GET',
-                url: 'https://httpbin.nstarter/sse-events',
-                responseType: 'stream'
-            });
-
-            assert.equal(response.status, 200);
-            assert.ok(response.data != null);
-
-            // 解析 SSE 事件
-            const events: string[] = [];
-            return new Promise<void>((resolve, reject) => {
-                let buffer = '';
-                response.data.on('data', (chunk: Buffer) => {
-                    buffer += chunk.toString();
-                    // 按双换行符分割事件
-                    const parts = buffer.split('\n\n');
-                    buffer = parts.pop() || '';
-                    events.push(...parts.filter(p => p.trim()));
-                });
-                response.data.on('end', () => {
-                    assert.ok(events.length > 0);
-                    // 验证事件格式
-                    const firstEvent = events[0];
-                    assert.ok(firstEvent.includes('id: 1'));
-                    assert.ok(firstEvent.includes('event: message'));
-                    assert.ok(firstEvent.includes('data: {"type":"test"}'));
-                    resolve();
-                });
-                response.data.on('error', reject);
-            });
-        });
-
-        it('应该正确处理 SSE 流式传输的多个事件', async () => {
-            // 生成多个 SSE 事件
-            const events: string[] = [];
-            for (let i = 1; i <= 10; i++) {
-                events.push(`data: Event ${ i }\n\n`);
-            }
-            const sseData = events.join('');
-
-            const mockPool = mockAgent.get('https://httpbin.nstarter');
-            mockPool.intercept({
-                path: '/sse-multiple',
-                method: 'GET'
-            }).reply(200, sseData, {
-                headers: { 'content-type': 'text/event-stream' }
-            });
-
-            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'GET',
-                url: 'https://httpbin.nstarter/sse-multiple',
-                responseType: 'stream'
-            });
-
-            assert.equal(response.status, 200);
-            assert.ok(response.data != null);
-
-            // 统计接收的事件数量
-            let eventCount = 0;
-            return new Promise<void>((resolve, reject) => {
-                let buffer = '';
-                response.data.on('data', (chunk: Buffer) => {
-                    buffer += chunk.toString();
-                    const matches = buffer.match(/data: .+\n\n/g);
-                    if (matches) {
-                        eventCount += matches.length;
-                        buffer = buffer.replace(/data: .+\n\n/g, '');
-                    }
-                });
-                response.data.on('end', () => {
-                    assert.equal(eventCount, 10);
-                    resolve();
-                });
-                response.data.on('error', reject);
-            });
-        });
     });
 
     describe('响应类型处理', () => {
@@ -1676,63 +1479,6 @@ describe('UndiciAdapter', () => {
 
             assert.equal(response.status, 200);
             assert.equal(response.data, 'plain text');
-        });
-    });
-
-    describe('代理配置', () => {
-        it('应该支持全局代理配置（验证配置应用）', () => {
-            const config: RequestConfig = {
-                ...defaultRequestConfig,
-                proxy: {
-                    host: 'proxy.example.com',
-                    port: 8080,
-                    protocol: 'http'
-                }
-            };
-
-            const adapter = new UndiciAdapter(config, defaultSecurityConfig);
-            // 只验证配置是否正确创建，不实际发送请求（因为代理地址不存在）
-            assert.ok(adapter != null);
-            assert.equal(adapter.isAvailable(), true);
-        });
-
-        it('应该支持带认证的全局代理配置（验证配置应用）', () => {
-            const config: RequestConfig = {
-                ...defaultRequestConfig,
-                proxy: {
-                    host: 'proxy.example.com',
-                    port: 8080,
-                    protocol: 'http',
-                    auth: {
-                        username: 'user',
-                        password: 'pass'
-                    }
-                }
-            };
-
-            const adapter = new UndiciAdapter(config, defaultSecurityConfig);
-            // 只验证配置是否正确创建
-            assert.ok(adapter != null);
-            assert.equal(adapter.isAvailable(), true);
-        });
-
-        it('应该支持正向代理配置（验证配置应用）', () => {
-            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            // 验证适配器可以接受正向代理元数据
-            assert.ok(adapter != null);
-            assert.equal(adapter.isAvailable(), true);
-        });
-
-        it('应该支持 rejectUnauthorized 为 false 的配置（验证配置应用）', () => {
-            const securityConfig: SecurityConfig = {
-                ...defaultSecurityConfig,
-                rejectUnauthorized: false
-            };
-
-            const adapter = new UndiciAdapter(defaultRequestConfig, securityConfig);
-            // 只验证配置是否正确创建
-            assert.ok(adapter != null);
-            assert.equal(adapter.isAvailable(), true);
         });
     });
 

@@ -99,61 +99,36 @@ describe('Config', () => {
             assert.throws(() => validateConfig(config), /invalid adapter/i);
         });
 
-        it('应该拒绝负数超时', () => {
-            const config = mergeConfig({ request: { timeout: -1 } as any });
-            assert.throws(() => validateConfig(config), /timeout/i);
+        it('config: enforce numeric request limits', () => {
+            const limits = [
+                ['timeout', [0, -1], /timeout/i],
+                ['retries', [-1], /retries/i],
+                ['retryDelay', [-1], /retry delay/i],
+                ['maxRedirects', [-1], /max redirects/i],
+                ['maxRequestBodySize', [0, -2], /max request body size/i],
+                ['maxResponseBodySize', [0, -2], /max response body size/i]
+            ] as const;
+            for (const [key, invalidValues, message] of limits) {
+                for (const value of invalidValues) {
+                    const config = mergeConfig();
+                    config.request[key] = value;
+                    assert.throws(() => validateConfig(config), message, `${ key }=${ value }`);
+                }
+            }
         });
 
-        it('应该拒绝 0 超时', () => {
-            const config = mergeConfig({ request: { timeout: 0 } });
-
-            assert.equal(config.request.timeout, 0);
-            assert.throws(() => validateConfig(config), /timeout/i);
+        it('config: accept DNS cache TTL from zero through five minutes', () => {
+            const maxTtl = 5 * 60 * 1000;
+            const config = mergeConfig();
+            for (const ttl of [0, maxTtl]) {
+                config.security.dnsCacheTtl = ttl;
+                assert.doesNotThrow(() => validateConfig(config));
+            }
+            for (const ttl of [-1, maxTtl + 1]) {
+                config.security.dnsCacheTtl = ttl;
+                assert.throws(() => validateConfig(config), /dns cache ttl/i);
+            }
         });
-
-        it('应该拒绝负数重试次数', () => {
-            const config = mergeConfig({ request: { retries: -1 } as any });
-            assert.throws(() => validateConfig(config), /retries/i);
-        });
-
-        it('应该拒绝负数 DNS 缓存 TTL', () => {
-            const config = mergeConfig({ security: { dnsCacheTtl: -1 } });
-            assert.throws(() => validateConfig(config), /dns cache ttl/i);
-        });
-
-        it('应该拒绝超过最大值的 DNS 缓存 TTL（24 小时）', () => {
-            const maxTtl = 24 * 60 * 60 * 1000; // 24 hours
-            const config = mergeConfig({ security: { dnsCacheTtl: maxTtl + 1 } });
-            assert.throws(() => validateConfig(config), /dns cache ttl.*exceed.*24 hours/i);
-        });
-
-        it('应该接受最大值的 DNS 缓存 TTL（5 分钟）', () => {
-            const maxTtl = 5 * 60 * 1000; // 5 minutes
-            const config = mergeConfig({ security: { dnsCacheTtl: maxTtl } });
-            assert.doesNotThrow(() => validateConfig(config));
-        });
-
-        it('应该拒绝负数重试延迟', () => {
-            const config = mergeConfig({ request: { retryDelay: -1 } as any });
-            assert.throws(() => validateConfig(config), /retry delay/i);
-        });
-
-        it('应该拒绝负数最大重定向次数', () => {
-            const config = mergeConfig({ request: { maxRedirects: -1 } as any });
-            assert.throws(() => validateConfig(config), /max redirects/i);
-        });
-
-        for (const size of [0, -2, -10]) {
-            it(`应该拒绝最大请求体大小 ${ size }`, () => {
-                const config = mergeConfig({ request: { maxRequestBodySize: size } });
-                assert.throws(() => validateConfig(config), /max request body size/i);
-            });
-
-            it(`应该拒绝最大响应体大小 ${ size }`, () => {
-                const config = mergeConfig({ request: { maxResponseBodySize: size } });
-                assert.throws(() => validateConfig(config), /max response body size/i);
-            });
-        }
 
         it('应该拒绝非正数日志体最大长度', () => {
             const config = mergeConfig({ logging: { bodyMaxLength: 0 } as any });

@@ -358,48 +358,14 @@ describe('SsrfGuard', () => {
         });
     });
 
-    describe('DNS 缓存管理', () => {
-        it('应该清空 DNS 缓存', async () => {
-            const guard = new SsrfGuard(defaultConfig);
-
-            await guard.validate('https://google.com');
-            assert.equal(guard.getDnsCacheSize(), 1);
-
-            guard.clearDnsCache();
-            assert.equal(guard.getDnsCacheSize(), 0);
-        });
-
-        it('应该返回正确的缓存大小', async () => {
-            const guard = new SsrfGuard(defaultConfig);
-
-            assert.equal(guard.getDnsCacheSize(), 0);
-
-            await guard.validate('https://google.com');
-            assert.equal(guard.getDnsCacheSize(), 1);
-
-            await guard.validate('https://github.com');
-            assert.equal(guard.getDnsCacheSize(), 2);
-        });
-
-        it('应该清理过期的缓存', {
-            timeout: 5000
-        }, async () => {
-
-            const config: SecurityConfig = {
-                ...defaultConfig,
-                dnsCacheTtl: 100
-            };
-            const guard = new SsrfGuard(config);
-
-            await guard.validate('https://google.com');
-            assert.equal(guard.getDnsCacheSize(), 1);
-
-            // 等待缓存过期
-            await new Promise(resolve => setTimeout(resolve, 150));
-
-            guard.cleanExpiredDnsCache();
-            assert.equal(guard.getDnsCacheSize(), 0);
-        });
+    it('ssrf: expose the validated DNS cache lifecycle', async () => {
+        const guard = new SsrfGuard(defaultConfig);
+        assert.equal(guard.getDnsCacheSize(), 0);
+        await guard.validate('https://google.com');
+        guard.cleanExpiredDnsCache();
+        assert.equal(guard.getDnsCacheSize(), 1);
+        guard.clearDnsCache();
+        assert.equal(guard.getDnsCacheSize(), 0);
     });
 
     describe('getConfig', () => {

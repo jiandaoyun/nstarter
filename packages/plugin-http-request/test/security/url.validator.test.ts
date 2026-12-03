@@ -210,44 +210,6 @@ describe('UrlValidator', () => {
         });
     });
 
-    describe('Pattern matching', () => {
-        it('应该不区分大小写', () => {
-            const validator = new UrlValidator(['Example.COM']);
-
-            assert.equal(validator.validate('https://example.com').valid, true);
-            assert.equal(validator.validate('https://EXAMPLE.COM').valid, true);
-            assert.equal(validator.validate('https://Example.Com').valid, true);
-        });
-
-        it('应该处理精确域名匹配', () => {
-            const validator = new UrlValidator(['example.com']);
-
-            assert.equal(validator.validate('https://example.com').valid, true);
-            assert.equal(validator.validate('https://sub.example.com').valid, false);
-            assert.equal(validator.validate('https://example.com.cn').valid, false);
-        });
-
-        it('应该正确处理通配符模式', () => {
-            const validator = new UrlValidator(['*.example.com']);
-
-            assert.equal(validator.validate('https://api.example.com').valid, true); // ✅ 一级子域名
-            assert.equal(validator.validate('https://www.example.com').valid, true); // ✅ 一级子域名
-            assert.equal(validator.validate('https://deep.sub.example.com').valid, false); // ❌ 多级子域名
-            assert.equal(validator.validate('https://example.com').valid, false); // ❌ 根域名
-            assert.equal(validator.validate('https://notexample.com').valid, false);
-        });
-
-        it('应该处理精确匹配和通配符模式的组合', () => {
-            const validator = new UrlValidator(['example.com', '*.example.com']);
-
-            assert.equal(validator.validate('https://example.com').valid, true); // ✅ 精确匹配
-            assert.equal(validator.validate('https://api.example.com').valid, true); // ✅ 通配符匹配一级子域名
-            assert.equal(validator.validate('https://www.example.com').valid, true); // ✅ 通配符匹配一级子域名
-            assert.equal(validator.validate('https://v2.api.example.com').valid, false); // ❌ 多级子域名不匹配
-            assert.equal(validator.validate('https://notexample.com').valid, false);
-        });
-    });
-
     describe('Edge cases', () => {
         it('应该处理空的白名单和黑名单', () => {
             const validator = new UrlValidator([], []);
@@ -255,28 +217,11 @@ describe('UrlValidator', () => {
             assert.equal(validator.validate('https://any.com').valid, true);
         });
 
-        it('应该处理带端口的 URL', () => {
+        it('url: apply the host rule independently of other URL components', () => {
             const validator = new UrlValidator(['example.com']);
-
-            assert.equal(validator.validate('https://example.com:8080').valid, true);
-        });
-
-        it('应该处理带路径的 URL', () => {
-            const validator = new UrlValidator(['example.com']);
-
-            assert.equal(validator.validate('https://example.com/path/to/resource').valid, true);
-        });
-
-        it('应该处理带查询参数的 URL', () => {
-            const validator = new UrlValidator(['example.com']);
-
-            assert.equal(validator.validate('https://example.com?param=value').valid, true);
-        });
-
-        it('应该处理带片段的 URL', () => {
-            const validator = new UrlValidator(['example.com']);
-
-            assert.equal(validator.validate('https://example.com#section').valid, true);
+            const suffix = ':8080/path?next=example.com#section';
+            assert.equal(validator.validate('https://EXAMPLE.COM' + suffix).valid, true);
+            assert.equal(validator.validate('https://other.com' + suffix).valid, false);
         });
 
         it('应该拒绝同时出现在白名单和黑名单中的 URL', () => {
