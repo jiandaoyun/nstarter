@@ -3,200 +3,145 @@ title: "工程启动器 (CLI)"
 sidebar_position: 1
 ---
 
-`nstarter` 是一个用来基于工程模板初始化 Node.js 项目的命令行工具。允许将各种预定义的 `包依赖`, `代码块`, `工具方法`, `业务模块` 等封装在项目模板中，来统一不同项目的开发规范。
+`nstarter` 可以从模板创建 Node.js 工程，也可以为已有工程预览依赖升级、追加模块文件。
 
-> ⚠ 本工具当前仅适用于私有项目内部测试使用.
+CLI 采用**人类用户优先（Human First）**的设计，同时支持**面向 agent 的自动化调用**。开发者在终端运行 `nstarter deploy` 即可进入向导，已通过参数指定的选择会直接采用，默认结果以简短文本呈现。编码 agent 可以先运行 `nstarter guide` 读取离线指南，再通过同一部署命令显式传参，用 `--non-interactive` 执行并用 `--format json` 读取结果。
 
-## 环境要求
+> 本工具当前适用于私有项目内部测试。
 
-* Node.js >= 24.22.3
-* npm >= 11.19.1（Node.js 24.22.3 内置）
-* git
+## 安装与帮助
 
-
-## 安装
-
-通过 npm 可以直接安装 nstater CLI 的最新版本。
+- Node.js ≥ 24.22.3，npm ≥ 11.19.1。
+- 安装 Git。部署会创建首次提交，请先配置 Git 提交身份。首次克隆公共模板需要网络，私有仓库还需要可用的 Git 凭据。
 
 ```bash
 npm install -g nstarter
+nstarter --version
 ```
 
-## 使用方式
+运行 `nstarter --help` 查看命令列表，进入具体命令后用 `--help` 查看参数，例如 `nstarter add module --help`。离线指南默认使用英文，简体中文可通过 `nstarter guide --lang zh-cn` 读取。
+
+## 与编码 agent 配合使用
+
+让 agent 在能访问目标工程的终端运行 `nstarter guide`。它会读到与已安装 CLI 版本配套的命令说明。交代任务时，给出目标工程、要使用的模板，以及本次期望的结果，例如创建工程、仅评估变更，或应用变更并运行测试。
+
+下面这段任务说明可以直接交给 agent：
+
+> 请先运行 `nstarter guide`，列出缓存模板及可选模块，让我选择适用于 `./demo` 的模板和要追加的模块。确定选择后，用 `add module` 做非交互预览并读取 JSON 报告。列出 CLI 可以创建的文件和遇到的冲突；对照模板和当前工程，指出还要调整哪些注册代码、配置或依赖。本次只做评估。
+
+模块追加预览时，agent 可用 `files` 和 `conflicts` 说明哪些文件可以创建、哪些路径受阻，再按 `review` 的位置读取模板和工程内容。评估依赖升级时，同样可以先用 `upgrade` 的 `--dry-run` 和 `--format json` 获取逐包差异，让 agent 据此查找受影响的调用点并列出需要验证的测试。[模块追加](#已有工程的模块追加) · [依赖升级](#已有工程的依赖升级)
+
+## 模板准备与模块查询
+
+首次使用先准备默认仓库缓存，再列出可用模板。下文的 `<template>` 请替换为列表中的模板名，`<module>` 请替换为该模板详情中的模块名。[公共模板仓库](https://github.com/jiandaoyun/nstarter-templates)
 
 ```bash
-nstarter deploy [target]
+nstarter update default
 
-CLI tools to deploy TypeScript project.
+nstarter get templates \
+    --repo default
 
-Commands:
-  nstarter deploy [target]           CLI tools to deploy TypeScript project.
-                                                                       [default]
-  nstarter config set <key> <value>  Config nstarter options.
-  nstarter list                      List all templates configured.[aliases: ls]
-  nstarter update [repo]             Update local repository cache.[aliases: up]
-  nstarter upgrade [target]          Upgrade local project with template.
-  nstarter clean [repo]              Clear local repository cache.
-  nstarter remove <repo>             Remove selected repository.   [aliases: rm]
-
-Positionals:
-  target  Target project deploy path.                                   [string]
-
-Options:
-      --help      Show help                                            [boolean]
-  -v, --verbose   Show debug info.                                     [boolean]
-      --version   Show version number                                  [boolean]
-  -n, --name      Project name.                                         [string]
-  -r, --repo      Template repository to use.      [string] [default: "default"]
-  -t, --template  Template to use.                                      [string]
-  -y, --yes       Proceed deploy without confirm.     [boolean] [default: false]
+nstarter get template "<template>"
 ```
 
-* 本地模板缓存 - `nstarter` 会将模板工程拉取到 `~/.nstarter/repos/` 目录下，进行统一管理。目前支持 git 类型的模板工程，同时支持对模板工程支持更新，清理等维护性操作。
+列表查询默认涵盖所有已配置仓库，详情查询默认使用 `default`。列表为空时，确认仓库标签并查看 `update` 的诊断信息。团队仓库的配置方式见[仓库管理](#仓库管理)。
 
-
-### 部署工程
-
-通过使用 `nstarter deploy` 即可进入默认部署模式，用于基于模板初始化新的工程。`nstarter` 默认情况下也会进入部署模式，基于模板执行目标工程部署。
-
-`nstarter` 工具默认以交互式模式运行，同时也支持非交互模式命令行下使用，以支持自动化脚本编写。通过命令行参数制定部署所必要的参数，可以进入非交互模式，例如：
+要自选模块，可在部署前校验完整组合。每个选中的模块和它依赖的模块各传一次 `--module`。
 
 ```bash
-nstarter deploy -t default -n demo -y ~/projects/demo
+nstarter get template "<template>" \
+    --module "<module>" \
+    --format json
 ```
 
+成功时可在 `selectedModules` 查看通过校验的选择。若收到 `MISSING_MODULES`，按 `error.missingModules` 补齐所列依赖，再用同一组模块名部署。
 
-### 配置设定
+## 新工程部署
 
-`nstarter` 支持通过命令操作修改工具的配置参数，用于配置使用的模板等相关行为。
+在终端运行 `nstarter deploy` 进入向导。可预先传入已确定的选项，向导只补问缺项。目标目录须为空或尚未创建。以下命令用所选模板的默认模块创建 `demo` 工程，并跳过依赖安装。
 
 ```bash
-nstarter config set <key> <value>
-
-Config nstarter options.
-
-Positionals:
-  key    The key to set value at.                            [string] [required]
-  value  The value to set.                                   [string] [required]
-
-Options:
-      --help     Show help                                             [boolean]
-  -v, --verbose  Show debug info.                                      [boolean]
-      --version  Show version number                                   [boolean]
+nstarter deploy \
+    ./demo \
+    --name demo \
+    --template "<template>" \
+    --non-interactive \
+    --no-install
 ```
 
-目前 `nstarter` 支持设置以下配置项：
+| 输入 | 终端向导 | 非交互部署 |
+| --- | --- | --- |
+| 目标目录、`--name`、`--template` | 询问缺项，目标目录提供建议值。 | 三项均须显式传入。 |
+| `--repo` | 已指定模板时使用默认仓库，也可显式指定其他来源。 | 默认为 `default`。 |
+| `--module`、`--no-modules` | 模块名可重复传入。省略时向导按模板默认值预选。 | 省略时采用模板默认组合。显式模块名表示完整选择，`--no-modules` 表示空集合。 |
+| `--install`、`--no-install` | 省略时询问是否安装。 | 必须选择一项。 |
 
-|      设置      | 类型 | 说明 |
-|:------------:|:---:|:---|
-| `repo.<tag>` | string | 设定制定标签模板工程的 git 版本库 url。 |
+> [!NOTE]
+>
+> - 部署先生成工程并创建 Git 首次提交，再按选择安装 npm 依赖。
+> - Git 初始化失败时，生成的文件已在目标目录；安装失败时，首次提交已经创建，可以在目标目录直接重试 `npm install`。
 
-`nstarter` 默认配置文件存储在本地用户 HOME 路径下 `~/.nstarter/config.json`。
+## 已有工程的模块追加
 
-### 查看已配置模板
-
-使用 `nstarter list` 可查看当前本地已配置的工程模板信息。
+从模板详情中选取工程尚需接入的模块，先预览追加计划。`add module` 后直接列出一个或多个模块名，`--target` 指向已有工程，默认取当前目录。可交互时省略名称会打开模块选择；自动化调用需显式提供模板和至少一个模块名。
 
 ```bash
-nstarter list
-
-List all templates configured.
-
-Options:
-      --help     Show help                                             [boolean]
-  -v, --verbose  Show debug info.                                      [boolean]
-      --version  Show version number                                   [boolean]
+nstarter add module "<module>" \
+    --target ./demo \
+    --template "<template>" \
+    --non-interactive \
+    --dry-run \
+    --format json
 ```
 
-### 更新本地模板
+- 查看 `files` 确认候选文件。目标须有有效的 `package.json`，所有候选文件的父目录须已存在。遇到 `conflicts` 时按路径核对原因，已存在且内容相同的文件也会拦截。确认目录布局适合本工程后重新预览。
+- 从 `template.directory` 定位模板，对照 `review` 中的文件、区段行号或配置键评估共享内容。依赖模块、包声明、脚本和注册代码由调用者结合当前工程接入。
+- 核对通过后移除 `--dry-run`，保留其他参数执行。预检冲突时整批零写入；写入中途失败时，根据各文件状态区分已创建和待处理项。
 
-通过 `nstarter update` 可以将指定工程模板的本地缓存更新到上游的最新状态。
+## 已有工程的依赖升级
+
+先选定要对齐的本地模板。需要比较上游最新内容时先更新仓库缓存，再预览依赖差异。下例中的两条命令分别用于预览和确认后的执行。
 
 ```bash
-nstarter update [repo]
+nstarter upgrade \
+    ./demo \
+    --template "<template>" \
+    --dry-run
 
-Update local repository cache.
-
-Positionals:
-  repo  Template repository to update.                                  [string]
-
-Options:
-      --help     Show help                                             [boolean]
-  -v, --verbose  Show debug info.                                      [boolean]
-      --version  Show version number                                   [boolean]
+nstarter upgrade \
+    ./demo \
+    --template "<template>" \
+    --format json \
+    --output ./upgrade-report.json
 ```
 
-### 基于模板升级本地工程
+| 选项 | 行为 |
+| --- | --- |
+| `--repo`、`--template` | 显式选项分别覆盖工程已有模板记录。仓库默认为 `default`，工程缺少模板记录时须指定模板名。 |
+| `--strict` | 对双方共有的包采用模板的完整版本声明。默认尽量保留工程的版本约束形式，无法可靠对齐时报告跳过原因。 |
+| `--dry-run` | 预览本次差异。也可与报告文件选项组合，在修改工程前保存完整报告。 |
+| `--format json` | 终端默认给出简短文本摘要，最多列三项变更。选择 JSON 后可读取完整报告。 |
+| `--output <path>` | 将完整文本或 JSON 报告写入指定文件。相对路径以调用目录为准，父目录须存在。JSON 模式下 stdout 返回含保存路径和变更数的回执。 |
 
-可以使用 `nstarter upgrade` 操作，将本地现有工程，按照模板所提供的包依赖进行升级操作。
+报告分别比较运行、开发和对等依赖。对 `updated` 的包检查变更记录与工程调用点，对 `skipped` 的包查看原因。工程独有包保留，模板独有包列为参考。根据报告的模板来源和可核对的提交号查阅上游变化，再更新锁文件、安装依赖并运行构建与测试。
 
-```bash
-nstarter upgrade [target]
+## 自动化输出与退出码
 
-Upgrade local project with template.
+`get`、`deploy`、`upgrade` 和 `add module` 支持 `--format json`。从标准输出读取一个 JSON 对象，进度、交互提示和诊断写入标准错误。支持向导的命令在自动化环境中使用 `--non-interactive`。
 
-Positionals:
-  target  Target project directory.                                     [string]
+| 退出码 | 调用方处理 |
+| --- | --- |
+| `0` | 命令正常完成。部署查看是否取消；升级和追加区分预览及实际执行。 |
+| `2` | 输入或前置条件有误。读取 `error.code`、`error.message` 及缺少的模块或冲突位置，修正后重试。 |
+| `1` | 执行失败。先检查当前工程及报告中的阶段或已完成项。升级报告保存失败时，`error.applied` 表示已经写回的变更数。 |
 
-Options:
-      --help      Show help                                            [boolean]
-  -v, --verbose   Show debug info.                                     [boolean]
-      --version   Show version number                                  [boolean]
-  -r, --repo      Template repository to use.      [string] [default: "default"]
-  -t, --template  Template to use.                                      [string]
-  -s, --strict    Use strict version rule to upgrade.                  [boolean]
-```
+## 仓库管理
 
-其中，使用严格模式 (strict) 可以将本地目标工程中的依赖包版本限定为与模板严格相等的状态，默认情况下，不启用严格模式，按照原始范围限定规则替换版本号。
+| 命令 | 用途 |
+| --- | --- |
+| `config set repo.<tag> <url>` | 在用户目录的 `.nstarter/config.json` 中保存仓库标签和 Git 地址。 |
+| `update [repo]` | 克隆或更新指定仓库的本地缓存，省略标签时使用 `default`。 |
+| `clean [repo]` | 清理缓存，保留来源配置。省略标签时清理所有仓库缓存。 |
+| `remove <repo>` | 移除指定自定义仓库的配置并清理其缓存。 |
 
-### 清除本地模板缓存
-
-使用 `nstarter clean` 可对本地模板缓存进行清理操作，通过制定模板标签清理指定模板。默认情况下清理所有模板的本地缓存。
-
-```bash
-nstarter clean [repo]
-
-Clear local repository cache.
-
-Positionals:
-  repo  Repository to clear. Use "all" to clear all repositories.
-                                                       [string] [default: "all"]
-
-Options:
-      --help     Show help                                             [boolean]
-  -v, --verbose  Show debug info.                                      [boolean]
-      --version  Show version number                                   [boolean]
-```
-
-### 删除模板配置
-
-通过 `nstarter remove` 操作可删除配置的模板。此操作会同时删除模板配置，并清除缓存文件。
-
-```bash
-nstarter remove <repo>
-
-Remove selected repository.
-
-Positionals:
-  repo  Repository to remove.               [string] [required] [default: "all"]
-
-Options:
-      --help     Show help                                             [boolean]
-  -v, --verbose  Show debug info.                                      [boolean]
-      --version  Show version number                                   [boolean]
-```
-
-## 模板开发
-
-可以根据工程的实际需要，定制自己的 `nstarter` 模板工程，以满足不同场景下，统一项目开发规范的需求。
-
-更多关于模板开发的详细信息，可以参考 [templating](../extension/develop/templating.md).
-
-
-## 许可
-
-[MIT]
-
-----
-
-Made on 🌍 with 💓.
+配置团队仓库后，先执行 `nstarter update team` 准备缓存，再在查询、部署或维护命令中传入 `--repo team`。自定义模板的目录、模块声明和条件代码块见[模板开发文档](../extension/develop/templating.md)。

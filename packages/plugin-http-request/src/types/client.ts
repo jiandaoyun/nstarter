@@ -5,8 +5,8 @@
 import type {
     HttpRequestOptions,
     HttpResponse
-} from './request_response';
-import type { EClientAdapter } from '../const';
+} from './request_response.js';
+import type { EClientAdapter } from '../const/index.js';
 
 /**
  * 正向代理配置

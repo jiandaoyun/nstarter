@@ -44,7 +44,7 @@ export enum ConsumerEvents {
 /** 生产消息默认等待所有同步副本确认，对应 acks=all */
 export const DEFAULT_PRODUCER_ACKS = -1;
 
-/** 生产者幂等开关，认开启 */
+/** 生产者幂等开关，默认开启 */
 export const DEFAULT_PRODUCER_IDEMPOTENCE = true;
 
 /** 首次投递失败后允许的默认重试次数 */

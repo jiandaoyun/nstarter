@@ -3,9 +3,9 @@ import type {
     LoggingConfig,
     RequestConfig,
     SecurityConfig
-} from '../types';
-import { EClientAdapter } from './enum.const';
-import { DEFAULT_DNS_CACHE_TTL, DEFAULT_DNS_CACHE_MAX_SIZE } from './dns.const';
+} from '../types/index.js';
+import { EClientAdapter } from './enum.const.js';
+import { DEFAULT_DNS_CACHE_TTL, DEFAULT_DNS_CACHE_MAX_SIZE } from './dns.const.js';
 
 /**
  * DNS 缓存最大 TTL（毫秒）- 5 分钟

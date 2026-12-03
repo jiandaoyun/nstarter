@@ -1,6 +1,6 @@
 {
   "name": "nstarter-http-request",
-  "version": "0.1.15",
+  "version": "0.2.0",
   "description": "nstarter HTTP 请求客户端插件",
   "license": "MIT",
   "repository": {
@@ -15,11 +15,11 @@
   ],
   "scripts": {
     "build": "rimraf dist && tsc --build tsconfig.json tsconfig.esm.json",
-    "test": "nyc --nycrc-path ../../.nycrc mocha --config .mocharc.yml",
+    "test": "tsc -p test && c8 --check-coverage --lines 99 --statements 99 --functions 99 --branches 96 node --stack-trace-limit=100 --test --test-timeout=5000 \"dist/.build/test/**/*.test.js\"",
     "eslint": "eslint --ext .js,.ts --config ../../.eslintrc.js ./src",
     "eslint:fix": "npm run eslint -- --fix",
     "eslint:html": "npm run eslint -- --output-file ./lint/eslint.html --format html",
-    "clean": "rimraf dist && rimraf lint && rimraf coverage && rimraf .nyc_output",
+    "clean": "rimraf dist lint coverage",
     "upload": "npm-publish ./"
   },
   "main": "./dist/cjs/index.js",
@@ -34,18 +34,18 @@
     }
   },
   "dependencies": {
-    "axios": "^1.15.0",
-    "escape-string-regexp": "^4.0.0",
-    "https-proxy-agent": "^7.0.6",
-    "lru-cache": "^11.2.4",
-    "undici": "^6.25.0"
+    "axios": "^1.21.1",
+    "escape-string-regexp": "^5.0.0",
+    "https-proxy-agent": "^9.1.0",
+    "lru-cache": "^11.5.4",
+    "undici": "^8.14.0"
   },
   "peerDependencies": {
-    "nstarter-core": ">=1.2.0 <2.0.0"
+    "nstarter-core": ">=1.4.0 <2.0.0"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
-    "nock": "^14.0.10",
+    "nock": "^15.0.7",
     "nstarter-core": "*"
   }
 }

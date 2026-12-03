@@ -1,6 +1,5 @@
-import type { TransactionOptions } from 'mongodb';
-import type { ClientSession } from 'mongoose';
-import { defaultConnection } from './connector';
+import type { ClientSession, mongo } from 'mongoose';
+import { defaultConnection } from './connector.js';
 
 const SESSION_IDX = 'mongodb:sess_idx';
 
@@ -17,7 +16,7 @@ function getMetadataKey(propertyKey: string) {
  * @param options
  * @param connection
  */
-export function transaction(options?: TransactionOptions, connection = defaultConnection) {
+export function transaction(options?: mongo.TransactionOptions, connection = defaultConnection) {
     if (!connection) {
         throw new Error('Default mongodb connection is not set');
     }

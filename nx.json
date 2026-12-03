@@ -19,7 +19,7 @@
       "cache": true
     },
     "test": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["build"],
       "inputs": ["default", "^default", "{workspaceRoot}/.c8rc.json"],
       "outputs": [
         "{projectRoot}/coverage"

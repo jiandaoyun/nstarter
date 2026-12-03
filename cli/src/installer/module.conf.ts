@@ -1,4 +1,4 @@
-import type { IModuleConf } from './types';
+import type { IModuleConf } from './types.js';
 
 export class ProjectModule implements IModuleConf {
     public readonly isValid: boolean;
@@ -13,15 +13,19 @@ export class ProjectModule implements IModuleConf {
     public readonly scripts: string[];
     public readonly dependencies: string[];
 
+    /**
+     * 从模板声明中读取选装模块及其部署资源
+     * @param conf - module.conf.yml 中的一条模块定义
+     */
     constructor (conf: IModuleConf) {
-        if (!conf.name && !conf.type) {
+        if (typeof conf?.name !== 'string' || !conf.name.trim()) {
             this.isValid = false;
             return;
         }
         this.name = conf.name;
-        this.label = conf.label;
-        this.type = conf.type;
-        this.default = conf.default;
+        this.label = conf.label || conf.name;
+        this.type = conf.type || 'default';
+        this.default = conf.default === true;
         this.files = conf.files || [];
         this.config = conf.config || [];
         this.packages = conf.packages || [];

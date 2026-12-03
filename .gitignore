@@ -6,13 +6,14 @@ dist/
 log/
 lint/
 build/
+/.build/
 
 coverage/
-.nyc_output/
 
 *.tgz
 
 resources/
+!/cli/resources/
 
 ## IDE
 *.code-workspace

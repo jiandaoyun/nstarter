@@ -1,7 +1,8 @@
-import { expect } from 'chai';
+import { afterEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 import * as sinon from 'sinon';
-import { NsHttpClientLogger } from '../../src';
-import type { ILogger } from '../../src';
+import { NsHttpClientLogger } from 'nstarter-http-request';
+import type { ILogger } from 'nstarter-http-request';
 
 describe('NsHttpClientLogger', () => {
     const createLogger = () => {
@@ -44,8 +45,8 @@ describe('NsHttpClientLogger', () => {
             retryCount: 1
         });
 
-        expect(info.called).to.be.false;
-        expect(error.called).to.be.false;
+        assert.equal(info.called, false);
+        assert.equal(error.called, false);
     });
 
     it('logSuccess 应记录流式完成的指标', () => {
@@ -74,11 +75,11 @@ describe('NsHttpClientLogger', () => {
             }
         });
 
-        expect(info.calledOnce).to.be.true;
+        assert.equal(info.calledOnce, true);
         const meta = info.firstCall.args[1];
-        expect(meta.responseBody).to.equal('# --- stream (completed) --- #');
-        expect(meta.streamMetrics.throughput).to.include('KB/s');
-        expect(meta.streamMetrics.bytesTransferredHuman).to.include('KB');
+        assert.equal(meta.responseBody, '# --- stream (completed) --- #');
+        assert.ok(meta.streamMetrics.throughput.includes('KB/s'));
+        assert.ok(meta.streamMetrics.bytesTransferredHuman.includes('KB'));
     });
 
     it('logSuccess 流式未完成时应标记 in progress', () => {
@@ -100,7 +101,7 @@ describe('NsHttpClientLogger', () => {
         });
 
         const meta = info.firstCall.args[1];
-        expect(meta.responseBody).to.equal('# --- stream (in progress) --- #');
+        assert.equal(meta.responseBody, '# --- stream (in progress) --- #');
     });
 
     it('logFailed 应记录请求/响应体并截断特殊类型', () => {
@@ -126,11 +127,11 @@ describe('NsHttpClientLogger', () => {
             }
         });
 
-        expect(error.calledOnce).to.be.true;
+        assert.equal(error.calledOnce, true);
         const meta = error.firstCall.args[1];
-        expect(meta.requestBody).to.equal('# --- buffer (3 bytes) --- #');
-        expect(meta.responseBody).to.equal('# --- buffer (4 bytes) --- #');
-        expect(meta.status).to.equal(500);
+        assert.equal(meta.requestBody, '# --- buffer (3 bytes) --- #');
+        assert.equal(meta.responseBody, '# --- buffer (4 bytes) --- #');
+        assert.equal(meta.status, 500);
     });
 
     it('truncateBody 应处理 arraybuffer / null / undefined / stream', () => {
@@ -143,10 +144,10 @@ describe('NsHttpClientLogger', () => {
             }
         };
 
-        expect(instance.truncateBody(arr)).to.equal('# --- arraybuffer (8 bytes) --- #');
-        expect(instance.truncateBody(null)).to.equal('# --- null --- #');
-        expect(instance.truncateBody(undefined)).to.equal('# --- undefined --- #');
-        expect(instance.truncateBody(stream)).to.equal('# --- stream --- #');
+        assert.equal(instance.truncateBody(arr), '# --- arraybuffer (8 bytes) --- #');
+        assert.equal(instance.truncateBody(null), '# --- null --- #');
+        assert.equal(instance.truncateBody(undefined), '# --- undefined --- #');
+        assert.equal(instance.truncateBody(stream), '# --- stream --- #');
     });
 
     it('formatBytes 应处理 0 Bytes', () => {
@@ -154,7 +155,7 @@ describe('NsHttpClientLogger', () => {
         const clientLogger = new NsHttpClientLogger({ logger, logRequestBody: true });
         const instance: any = clientLogger;
 
-        expect(instance['formatBytes'](0)).to.equal('0 Bytes');
+        assert.equal(instance['formatBytes'](0), '0 Bytes');
     });
 
     it('truncateBody 应处理 Blob 标记', () => {
@@ -163,7 +164,7 @@ describe('NsHttpClientLogger', () => {
         const instance: any = clientLogger;
         const fakeBlob = { size: 5, constructor: { name: 'Blob' } } as any;
 
-        expect(instance.truncateBody(fakeBlob)).to.equal('# --- blob (5 bytes) --- #');
+        assert.equal(instance.truncateBody(fakeBlob), '# --- blob (5 bytes) --- #');
     });
 
     it('buildLogMeta 应计算 streamDuration', () => {
@@ -187,8 +188,8 @@ describe('NsHttpClientLogger', () => {
         });
 
         const meta = info.firstCall.args[1];
-        expect(meta.streamMetrics.streamDuration).to.equal(100);
-        expect(meta.responseBody).to.equal('# --- stream (completed) --- #');
+        assert.equal(meta.streamMetrics.streamDuration, 100);
+        assert.equal(meta.responseBody, '# --- stream (completed) --- #');
     });
 
     it('buildLogMeta 应处理完成但无 bytesTransferred 的流', () => {
@@ -208,8 +209,8 @@ describe('NsHttpClientLogger', () => {
         });
 
         const meta = info.firstCall.args[1];
-        expect(meta.streamMetrics.streamDuration).to.equal(40);
-        expect(meta.responseBody).to.equal('# --- stream (completed) --- #');
+        assert.equal(meta.streamMetrics.streamDuration, 40);
+        assert.equal(meta.responseBody, '# --- stream (completed) --- #');
     });
 
     it('buildLogMeta 直接调用应计算 streamDuration', () => {
@@ -229,14 +230,14 @@ describe('NsHttpClientLogger', () => {
             }
         });
 
-        expect(meta.streamMetrics.streamDuration).to.equal(70);
+        assert.equal(meta.streamMetrics.streamDuration, 70);
     });
 
     it('create 应返回带过滤器的新实例', () => {
         const { logger } = createLogger();
         const clientLogger = NsHttpClientLogger.create(logger, { statusCodes: [500] }, { logRequestBody: true });
 
-        expect(clientLogger).to.be.instanceOf(NsHttpClientLogger);
+        assert.ok(clientLogger instanceof NsHttpClientLogger);
     });
 
     it('truncateBody 应直接返回短字符串', () => {
@@ -244,7 +245,7 @@ describe('NsHttpClientLogger', () => {
         const clientLogger = new NsHttpClientLogger({ logger, logRequestBody: true });
         const instance: any = clientLogger;
 
-        expect(instance.truncateBody('short')).to.equal('short');
+        assert.equal(instance.truncateBody('short'), 'short');
     });
 
     it('truncateBody 对小对象返回原对象', () => {
@@ -253,7 +254,7 @@ describe('NsHttpClientLogger', () => {
         const instance: any = clientLogger;
         const obj = { a: 1 };
 
-        expect(instance.truncateBody(obj)).to.equal(obj);
+        assert.equal(instance.truncateBody(obj), obj);
     });
 
     it('truncateBody 应返回数值和布尔', () => {
@@ -261,8 +262,8 @@ describe('NsHttpClientLogger', () => {
         const clientLogger = new NsHttpClientLogger({ logger, logRequestBody: true });
         const instance: any = clientLogger;
 
-        expect(instance.truncateBody(42)).to.equal(42);
-        expect(instance.truncateBody(true)).to.equal(true);
+        assert.equal(instance.truncateBody(42), 42);
+        assert.equal(instance.truncateBody(true), true);
     });
 
     it('truncateBody 应截断过大的对象', () => {
@@ -272,8 +273,8 @@ describe('NsHttpClientLogger', () => {
         const obj = { a: 'very-long-value' };
 
         const result = instance.truncateBody(obj);
-        expect(result).to.be.a('string');
-        expect(result).to.include('(truncated)');
+        assert.equal(typeof result, 'string');
+        assert.ok(result.includes('(truncated)'));
     });
 
     it('truncateBody 无法序列化时返回占位符', () => {
@@ -283,6 +284,6 @@ describe('NsHttpClientLogger', () => {
         const circular: any = { name: 'test' };
         circular.self = circular;
 
-        expect(instance.truncateBody(circular)).to.equal('[unable to serialize body]');
+        assert.equal(instance.truncateBody(circular), '[unable to serialize body]');
     });
 });

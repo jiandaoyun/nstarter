@@ -21,8 +21,8 @@ import {
     RETRY_GROUP_ID_HEADER,
     REVOKE_PARTITIONS_CODE,
     RetryMethod
-} from '../constants';
-import { ConsumerMode, ConsumerStatus, parseHeader } from '../types';
+} from '../constants.js';
+import { ConsumerMode, ConsumerStatus, parseHeader } from '../types.js';
 import type {
     ICallbackConsumerConfig,
     IConsumerConfig,
@@ -36,8 +36,8 @@ import type {
     TConsumerOptions,
     TConsumerStatus,
     TPullConsumer
-} from '../types';
-import type { KafkaConnector } from './connector';
+} from '../types.js';
+import type { KafkaConnector } from './connector.js';
 
 /** 消费事件 */
 export declare interface KafkaConsumer {

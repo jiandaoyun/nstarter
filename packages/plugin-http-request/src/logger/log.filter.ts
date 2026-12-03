@@ -7,7 +7,7 @@ import type {
     LogFilterConfig,
     IResSuccessOptions,
     IResFailedOptions
-} from '../types';
+} from '../types/index.js';
 
 /**
  * 默认日志过滤器

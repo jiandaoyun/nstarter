@@ -10,8 +10,8 @@ import type {
     IResSuccessOptions,
     LogFilterConfig,
     HttpClientLoggerConfig
-} from '../types';
-import { LogFilter } from './log.filter';
+} from '../types/index.js';
+import { LogFilter } from './log.filter.js';
 
 /**
  * HTTP 客户端日志记录器

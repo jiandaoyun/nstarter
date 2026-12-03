@@ -1,105 +1,52 @@
-import chai from 'chai';
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { ConsumerEvents, CustomProps, RetryMethod } from 'nstarter-rabbitmq';
+import { createConsumerDelivery } from '../create-consumer-delivery.js';
 
-import {
-    ConsumerEvents,
-    IQueueMessage,
-    queueConsumerFactory,
-    queueFactory,
-    queueProducerFactory, RabbitMqConsumer, RabbitMqProducer,
-    RetryMethod
-} from '../../src';
-import { amqp, normalQueueConf } from '../amqp';
-import { BaseContext, ContextProvider } from 'nstarter-core';
-import { sleep } from 'nstarter-utils';
-
-const expect = chai.expect;
-
-describe('test: republish', () => {
-    context('republish success', () => {
-        const queue = queueFactory<number>(amqp.connection, normalQueueConf);
-        let producer: RabbitMqProducer<number>,
-            consumer: RabbitMqConsumer<number>;
-
-        before(async () => {
-            producer = queueProducerFactory(queue);
-            ContextProvider.initialize(BaseContext);
-            await producer.setup();
-        });
-
-        it('republish success', (done) => {
-            let count = 0;
-            consumer = queueConsumerFactory<number>(queue, {
-                retryMethod: RetryMethod.republish,
-                retryTimes: 2,
-                retryDelay: 0,
-                run: async (message: IQueueMessage<number>): Promise<void> => {
-                    count ++;
-                    if (count < message.content) {
-                        throw Error('run failed');
-                    }
-                    expect(count).to.equal(2);
-                    expect(message).to.exist;
-                    console.log('run success');
-                    done();
-                }
-            });
-            consumer.start();
-            sleep(100);
-            consumer.on(ConsumerEvents.error, (err, message) => {
-                expect(err).to.not.exist;
-                expect(message).to.exist;
-            });
-            producer.publish(2);
-        });
-
-        after(async () => {
-            await sleep(300);
-            await consumer.stop();
-        });
+it('republish: preserve headers and record the retry before acknowledging', async (t) => {
+    const run = t.mock.fn(async () => {});
+    run.mock.mockImplementationOnce(async () => {
+        throw new Error('temporary failure');
     });
-
-    context('republish fail', () => {
-        const queue = queueFactory<number>(amqp.connection, normalQueueConf);
-        let producer: RabbitMqProducer<number>,
-            consumer: RabbitMqConsumer<number>;
-
-        before(async () => {
-            producer = queueProducerFactory(queue, {
-                pushRetryTimes: 3
-            })
-            await producer.setup();
-        });
-
-        it('republish fail', (done) => {
-            let count = 0;
-            consumer = queueConsumerFactory<number>(queue, {
-                retryMethod: RetryMethod.republish,
-                retryTimes: 2,
-                retryDelay: 50,
-                run: async (message: IQueueMessage<number>): Promise<void> => {
-                    count ++;
-                    if (count < message.content) {
-                        throw Error('run failed');
-                    }
-                }
-            });
-            consumer.start();
-            sleep(100);
-            consumer.on(ConsumerEvents.error,  (err, message) => {
-                expect(err).to.exist;
-                expect(message).to.exist;
-                if (count > 1) {
-                    done();
-                } else {
-                    throw Error('error');
-                }
-            });
-            producer.publish(5);
-        });
-
-        after(async() => {
-            await sleep(300);
-            await consumer.stop();
-        });
+    const { deliver, publish, ack } = await createConsumerDelivery(t, {
+        retryMethod: RetryMethod.republish,
+        retryTimes: 2,
+        retryDelay: 0,
+        run
     });
+    const message = await deliver({
+        [CustomProps.publishTime]: 123
+    });
+    const [content, , options] = publish.mock.calls[0].arguments;
+    assert.equal(content, message.content);
+    const headers = options?.headers;
+    assert.ok(headers);
+    assert.equal(headers[CustomProps.publishTime], 123);
+    assert.equal(headers[CustomProps.retryTimes], 1);
+    assert.ok(Number.isSafeInteger(headers[CustomProps.republishTime]));
+    await deliver(headers);
+    assert.equal(run.mock.callCount(), 2);
+    assert.equal(publish.mock.callCount(), 1);
+    assert.equal(ack.mock.callCount(), 2);
+});
+
+it('republish: report a failed redelivery at the retry limit', async (t) => {
+    const error = new Error('run failed');
+    const { consumer, deliver, publish, ack } = await createConsumerDelivery(t, {
+        retryMethod: RetryMethod.republish,
+        retryTimes: 2,
+        retryDelay: 0,
+        run: async () => {
+            throw error;
+        }
+    });
+    const failed = t.mock.fn();
+    consumer.on(ConsumerEvents.error, failed);
+    await deliver();
+    const [, , options] = publish.mock.calls[0].arguments;
+    assert.ok(options?.headers);
+    const message = await deliver(options.headers);
+    assert.deepEqual(failed.mock.calls[0].arguments, [error, message]);
+    assert.equal(publish.mock.callCount(), 1);
+    assert.equal(ack.mock.callCount(), 2);
 });

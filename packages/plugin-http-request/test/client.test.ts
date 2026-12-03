@@ -2,20 +2,26 @@
  * NsHttpClient 核心测试
  */
 
-import { expect } from 'chai';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { mockDnsResolution } from './security/mock-dns-resolution.js';
+import assert from 'node:assert/strict';
 import * as sinon from 'sinon';
-import { NsHttpClient } from '../src';
-import { EClientAdapter } from '../src';
-import { HttpError } from '../src';
+import {
+    AxiosAdapter,
+    DnsValidator,
+    EClientAdapter,
+    HttpError,
+    NsHttpClient,
+    SecurityError,
+    SsrfGuard,
+    UndiciAdapter
+} from 'nstarter-http-request';
 import type {
     PartialHttpClientConfig,
     HttpResponse,
     HttpRequestOptions,
     IForwardProxy
-} from '../src';
-import { SecurityError } from '../src';
-import * as adapters from '../src/adapter';
-import * as security from '../src/security';
+} from 'nstarter-http-request';
 import { PassThrough, Readable } from 'stream';
 import {
     createServer,
@@ -37,7 +43,7 @@ describe('NsHttpClient', () => {
     describe('构造函数', () => {
         it('应该使用默认配置创建客户端', () => {
             const client = new NsHttpClient();
-            expect(client).to.be.instanceOf(NsHttpClient);
+            assert.ok(client instanceof NsHttpClient);
         });
 
         it('应该使用自定义配置创建客户端', () => {
@@ -52,7 +58,7 @@ describe('NsHttpClient', () => {
             };
 
             const client = new NsHttpClient(config);
-            expect(client).to.exist;
+            assert.ok(client != null);
         });
 
         it('应该初始化所有内部组件', () => {
@@ -60,17 +66,17 @@ describe('NsHttpClient', () => {
                 logging: { enabled: false }
             });
 
-            expect(client).to.exist;
-            expect(client.getDnsCacheSize()).to.equal(0);
+            assert.ok(client != null);
+            assert.equal(client.getDnsCacheSize(), 0);
         });
 
         it('应该在适配器不可用时抛出错误', () => {
             // Mock adapter isAvailable to return false
-            const axiosStub = sandbox.stub(adapters.AxiosAdapter.prototype, 'isAvailable').returns(false);
+            const axiosStub = sandbox.stub(AxiosAdapter.prototype, 'isAvailable').returns(false);
 
-            expect(() => {
+            assert.throws(() => {
                 new NsHttpClient({ adapter: EClientAdapter.axios });
-            }).to.throw(/not available/);
+            }, /not available/);
 
             axiosStub.restore();
         });
@@ -82,12 +88,12 @@ describe('NsHttpClient', () => {
                 logging: { enabled: false }
             });
 
-            expect(client).to.be.instanceOf(NsHttpClient);
+            assert.ok(client instanceof NsHttpClient);
         });
 
         it('应该支持无参数调用', () => {
             const client = NsHttpClient.fromHttpClientConfig();
-            expect(client).to.be.instanceOf(NsHttpClient);
+            assert.ok(client instanceof NsHttpClient);
         });
     });
 
@@ -99,7 +105,7 @@ describe('NsHttpClient', () => {
             });
 
             client.withAdapter(EClientAdapter.undici);
-            expect(client).to.exist;
+            assert.ok(client != null);
         });
 
         it('应该支持链式调用', () => {
@@ -109,7 +115,7 @@ describe('NsHttpClient', () => {
                 .withAdapter(EClientAdapter.axios)
                 .withAdapter(EClientAdapter.undici);
 
-            expect(result).to.equal(client);
+            assert.equal(result, client);
         });
     });
 
@@ -125,7 +131,7 @@ describe('NsHttpClient', () => {
             };
 
             client.withForwardProxy(proxy);
-            expect(client).to.exist;
+            assert.ok(client != null);
         });
 
         it('应该支持链式调用', () => {
@@ -139,7 +145,7 @@ describe('NsHttpClient', () => {
             };
 
             const result = client.withForwardProxy(proxy);
-            expect(result).to.equal(client);
+            assert.equal(result, client);
         });
 
         it('应该记录代理配置日志', () => {
@@ -172,7 +178,7 @@ describe('NsHttpClient', () => {
                 log.args[0]?.includes?.('Forward proxy') ||
                 log.args[0] === 'Forward proxy configured'
             );
-            expect(proxyLog).to.exist;
+            assert.ok(proxyLog != null);
         });
     });
 
@@ -189,15 +195,15 @@ describe('NsHttpClient', () => {
                 config: { method: 'GET', url: 'https://example.com' }
             };
 
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').resolves(mockResponse);
+            sandbox.stub(AxiosAdapter.prototype, 'request').resolves(mockResponse);
 
             const response = await client.request({
                 method: 'GET',
                 url: 'https://example.com'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.deep.equal({ success: true });
+            assert.equal(response.status, 200);
+            assert.deepEqual(response.data, { success: true });
         });
 
         it('应该进行SSRF安全验证', async () => {
@@ -210,18 +216,16 @@ describe('NsHttpClient', () => {
             });
 
             // Mock adapter to never be called
-            const adapterStub = sandbox.stub(adapters.AxiosAdapter.prototype, 'request');
+            const adapterStub = sandbox.stub(AxiosAdapter.prototype, 'request');
 
-            try {
-                await client.request({
-                    method: 'GET',
-                    url: 'http://127.0.0.1'
-                });
-                expect.fail('应该抛出SecurityError');
-            } catch (error) {
-                expect(error).to.be.instanceOf(SecurityError);
-                expect(adapterStub.called).to.be.false;
-            }
+            await assert.rejects(client.request({
+                method: 'GET',
+                url: 'http://127.0.0.1'
+            }), (error) => {
+                assert.ok(error instanceof SecurityError);
+                assert.equal(adapterStub.called, false);
+                return true;
+            });
         });
 
         it('应该在URL安全验证失败时抛出错误', async () => {
@@ -232,15 +236,10 @@ describe('NsHttpClient', () => {
                 }
             });
 
-            try {
-                await client.request({
-                    method: 'GET',
-                    url: 'https://bad.example.com'
-                });
-                expect.fail('应该抛出SecurityError');
-            } catch (error) {
-                expect(error).to.be.instanceOf(SecurityError);
-            }
+            await assert.rejects(client.request({
+                method: 'GET',
+                url: 'https://bad.example.com'
+            }), SecurityError);
         });
 
         it('DNS 校验不应该自动补充 Host 头', async () => {
@@ -252,9 +251,7 @@ describe('NsHttpClient', () => {
                 }
             });
 
-            let capturedOptions: HttpRequestOptions | null = null;
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options) => {
-                capturedOptions = options;
+            const request = sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options) => {
                 return {
                     status: 200,
                     statusText: 'OK',
@@ -265,7 +262,7 @@ describe('NsHttpClient', () => {
             });
 
             // 即使 DNS 校验得到了安全 IP，也不能覆盖运行时按 URL 生成的 Host。
-            sandbox.stub(security.SsrfGuard.prototype, 'validateAndGetSafeUrl').resolves({
+            sandbox.stub(SsrfGuard.prototype, 'validateAndGetSafeUrl').resolves({
                 safeUrl: 'https://example.com',
                 result: {
                     passed: true,
@@ -281,8 +278,8 @@ describe('NsHttpClient', () => {
                 url: 'https://example.com'
             });
 
-            expect(capturedOptions).to.exist;
-            expect(Object.keys(capturedOptions?.headers || {}).filter(key => key.toLowerCase() === 'host')).to.have.lengthOf(0);
+            const [capturedOptions] = request.firstCall.args;
+            assert.equal(Object.keys(capturedOptions.headers || {}).filter(key => key.toLowerCase() === 'host').length, 0);
         });
 
         it('应该保留调用方已传 Host 头', async () => {
@@ -295,7 +292,7 @@ describe('NsHttpClient', () => {
             });
 
             const capturedOptionsList: HttpRequestOptions[] = [];
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
                 capturedOptionsList.push(options);
                 return {
                     status: 200,
@@ -306,7 +303,7 @@ describe('NsHttpClient', () => {
                 };
             });
 
-            sandbox.stub(security.SsrfGuard.prototype, 'validateAndGetSafeUrl').resolves({
+            sandbox.stub(SsrfGuard.prototype, 'validateAndGetSafeUrl').resolves({
                 safeUrl: 'https://example.com',
                 result: {
                     passed: true,
@@ -334,8 +331,8 @@ describe('NsHttpClient', () => {
 
             for (const capturedOptions of capturedOptionsList) {
                 const headerKeys = Object.keys(capturedOptions.headers || {});
-                expect(headerKeys.filter(key => key.toLowerCase() === 'host')).to.have.lengthOf(1);
-                expect((capturedOptions.headers?.host || capturedOptions.headers?.Host)).to.equal('callback.example.com');
+                assert.equal(headerKeys.filter(key => key.toLowerCase() === 'host').length, 1);
+                assert.equal((capturedOptions.headers?.host || capturedOptions.headers?.Host), 'callback.example.com');
             }
         });
 
@@ -357,7 +354,7 @@ describe('NsHttpClient', () => {
                 }
             });
 
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').resolves({
+            sandbox.stub(AxiosAdapter.prototype, 'request').resolves({
                 status: 200,
                 statusText: 'OK',
                 headers: {},
@@ -376,9 +373,9 @@ describe('NsHttpClient', () => {
                 log.args[0] === 'HTTP request succeeded: POST https://example.com'
             );
 
-            expect(successLog).to.exist;
-            expect(successLog?.args[1]).to.have.property('method', 'POST');
-            expect(successLog?.args[1]).to.have.property('duration');
+            assert.ok(successLog != null);
+            assert.equal(successLog?.args[1].method, 'POST');
+            assert.ok('duration' in successLog?.args[1]);
         });
 
         it('应该在请求失败时记录错误日志', async () => {
@@ -399,25 +396,23 @@ describe('NsHttpClient', () => {
             });
 
             const testError = new Error('Network error');
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').rejects(testError);
+            sandbox.stub(AxiosAdapter.prototype, 'request').rejects(testError);
 
-            try {
-                await client.request({
-                    method: 'GET',
-                    url: 'https://example.com'
-                });
-                expect.fail('应该抛出错误');
-            } catch (error) {
-                expect(error).to.equal(testError);
-            }
+            await assert.rejects(client.request({
+                method: 'GET',
+                url: 'https://example.com'
+            }), (error) => {
+                assert.equal(error, testError);
+                return true;
+            });
 
             const errorLog = logs.find(log =>
                 log.args[0]?.includes?.('HTTP request failed')
             );
 
-            expect(errorLog).to.exist;
-            expect(errorLog?.args[1]).to.have.property('method', 'GET');
-            expect(errorLog?.args[1]).to.have.property('error');
+            assert.ok(errorLog != null);
+            assert.equal(errorLog?.args[1].method, 'GET');
+            assert.ok('error' in errorLog?.args[1]);
         });
 
         it('应该应用正向代理配置', async () => {
@@ -433,7 +428,7 @@ describe('NsHttpClient', () => {
             client.withForwardProxy(proxy);
 
             let capturedOptions: HttpRequestOptions | null = null;
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
                 capturedOptions = options;
                 return {
                     status: 200,
@@ -449,9 +444,9 @@ describe('NsHttpClient', () => {
                 url: 'https://example.com'
             });
 
-            expect(capturedOptions).to.exist;
-            expect((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy).to.exist;
-            expect((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy?.isHttps).to.be.true;
+            assert.ok(capturedOptions != null);
+            assert.ok((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy != null);
+            assert.equal((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy?.isHttps, true);
         });
 
         it('走正向代理时应跳过目标域名本机 DNS 校验', async () => {
@@ -473,10 +468,10 @@ describe('NsHttpClient', () => {
 
             client.withForwardProxy(proxy);
 
-            const dnsStub = sandbox.stub(security.DnsValidator.prototype, 'resolveAndValidate')
+            const dnsStub = sandbox.stub(DnsValidator.prototype, 'resolveAndValidate')
                 .rejects(new Error('不应解析目标域名'));
             let capturedOptions: HttpRequestOptions | null = null;
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
                 capturedOptions = options;
                 return {
                     status: 200,
@@ -492,8 +487,8 @@ describe('NsHttpClient', () => {
                 url: 'https://proxy-only.example.test'
             });
 
-            expect(dnsStub.called).to.be.false;
-            expect((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy).to.deep.include({
+            assert.equal(dnsStub.called, false);
+            assert.partialDeepStrictEqual((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy, {
                 proxyUrl: 'https://proxy.example.com:8443',
                 isHttps: true,
                 protocol: 'https:'
@@ -519,7 +514,7 @@ describe('NsHttpClient', () => {
 
             client.withForwardProxy(proxy);
 
-            const dnsStub = sandbox.stub(security.DnsValidator.prototype, 'resolveAndValidate').resolves({
+            const dnsStub = sandbox.stub(DnsValidator.prototype, 'resolveAndValidate').resolves({
                 dnsResult: {
                     hostname: 'example.com',
                     addresses: ['93.184.216.34'],
@@ -530,7 +525,7 @@ describe('NsHttpClient', () => {
                 invalidIps: []
             });
             let capturedOptions: HttpRequestOptions | null = null;
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
                 capturedOptions = options;
                 return {
                     status: 200,
@@ -546,8 +541,8 @@ describe('NsHttpClient', () => {
                 url: 'https://example.com'
             });
 
-            expect(dnsStub.calledOnceWith('example.com', false)).to.be.true;
-            expect((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy).to.be.undefined;
+            assert.equal(dnsStub.calledOnceWith('example.com', false), true);
+            assert.equal((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy, undefined);
         });
 
         it('走正向代理时仍应拦截不安全的 IP 字面量目标', async () => {
@@ -569,20 +564,18 @@ describe('NsHttpClient', () => {
 
             client.withForwardProxy(proxy);
 
-            const dnsStub = sandbox.stub(security.DnsValidator.prototype, 'resolveAndValidate');
-            const adapterStub = sandbox.stub(adapters.AxiosAdapter.prototype, 'request');
+            const dnsStub = sandbox.stub(DnsValidator.prototype, 'resolveAndValidate');
+            const adapterStub = sandbox.stub(AxiosAdapter.prototype, 'request');
 
-            try {
-                await client.request({
-                    method: 'GET',
-                    url: 'http://127.0.0.1'
-                });
-                expect.fail('应该抛出 SecurityError');
-            } catch (error) {
-                expect(error).to.be.instanceOf(SecurityError);
-                expect(dnsStub.called).to.be.false;
-                expect(adapterStub.called).to.be.false;
-            }
+            await assert.rejects(client.request({
+                method: 'GET',
+                url: 'http://127.0.0.1'
+            }), (error) => {
+                assert.ok(error instanceof SecurityError);
+                assert.equal(dnsStub.called, false);
+                assert.equal(adapterStub.called, false);
+                return true;
+            });
         });
 
         it('应该跳过no_proxy列表中的域名', async () => {
@@ -605,7 +598,7 @@ describe('NsHttpClient', () => {
             client.withForwardProxy(proxy);
 
             let capturedOptions: HttpRequestOptions | null = null;
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
                 capturedOptions = options;
                 return {
                     status: 200,
@@ -622,7 +615,7 @@ describe('NsHttpClient', () => {
             });
 
             // 应该不包含代理配置
-            expect((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy).to.be.undefined;
+            assert.equal((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy, undefined);
         });
 
         it('应该处理正向代理未配置URL的情况', async () => {
@@ -648,7 +641,7 @@ describe('NsHttpClient', () => {
 
             client.withForwardProxy(proxy);
 
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').resolves({
+            sandbox.stub(AxiosAdapter.prototype, 'request').resolves({
                 status: 200,
                 statusText: 'OK',
                 headers: {},
@@ -665,7 +658,7 @@ describe('NsHttpClient', () => {
                 log.level === 'warn' && 
                 log.args[0]?.includes?.('proxy URL not configured')
             );
-            expect(warnLog).to.exist;
+            assert.ok(warnLog != null);
         });
 
         it('应该处理正向代理禁用的情况', async () => {
@@ -681,7 +674,7 @@ describe('NsHttpClient', () => {
             client.withForwardProxy(proxy);
 
             let capturedOptions: HttpRequestOptions | null = null;
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
                 capturedOptions = options;
                 return {
                     status: 200,
@@ -698,7 +691,7 @@ describe('NsHttpClient', () => {
             });
 
             // 代理禁用时不应该包含代理配置
-            expect((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy).to.be.undefined;
+            assert.equal((capturedOptions as unknown as HttpRequestOptions)?.meta?.__forwardProxy, undefined);
         });
 
         it('应该正确截断过长的请求体', async () => {
@@ -720,7 +713,7 @@ describe('NsHttpClient', () => {
                 }
             });
 
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').resolves({
+            sandbox.stub(AxiosAdapter.prototype, 'request').resolves({
                 status: 200,
                 statusText: 'OK',
                 headers: {},
@@ -740,7 +733,7 @@ describe('NsHttpClient', () => {
 
             if (successLog && successLog.args[1]?.requestBody) {
                 const loggedBody = successLog.args[1].requestBody;
-                expect(loggedBody).to.include('(truncated)');
+                assert.ok(loggedBody.includes('(truncated)'));
             }
         });
 
@@ -762,7 +755,7 @@ describe('NsHttpClient', () => {
                 }
             });
 
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').resolves({
+            sandbox.stub(AxiosAdapter.prototype, 'request').resolves({
                 status: 200,
                 statusText: 'OK',
                 headers: {},
@@ -781,12 +774,12 @@ describe('NsHttpClient', () => {
                 log.args[0]?.includes?.('HTTP request succeeded')
             );
 
-            expect(successLog).to.exist;
+            assert.ok(successLog != null);
             // Buffer 应该被标记为特殊类型
             if (successLog && successLog.args[1]?.requestBody) {
                 const loggedBody = successLog.args[1].requestBody;
-                expect(loggedBody).to.include('# --- buffer');
-                expect(loggedBody).to.include('bytes');
+                assert.ok(loggedBody.includes('# --- buffer'));
+                assert.ok(loggedBody.includes('bytes'));
             }
         });
 
@@ -811,7 +804,7 @@ describe('NsHttpClient', () => {
                 }
             });
 
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').resolves({
+            sandbox.stub(AxiosAdapter.prototype, 'request').resolves({
                 status: 200,
                 statusText: 'OK',
                 headers: {},
@@ -825,7 +818,7 @@ describe('NsHttpClient', () => {
                 responseType: 'stream'
             });
 
-            expect(response.data).to.exist;
+            assert.ok(response.data != null);
 
             // 等待流错误事件
             return new Promise<void>((resolve) => {
@@ -834,155 +827,76 @@ describe('NsHttpClient', () => {
                         log.level === 'error' && 
                         log.args[0]?.includes?.('Stream read error')
                     );
-                    expect(errorLog).to.exist;
+                    assert.ok(errorLog != null);
                     resolve();
                 });
             });
         });
     });
 
-    describe('便捷方法', () => {
-        beforeEach(() => {
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').resolves({
-                status: 200,
-                statusText: 'OK',
-                headers: {},
-                data: { success: true },
-                config: { method: 'GET', url: 'https://example.com' }
-            });
-        });
-
-        describe('get', () => {
-            it('应该发送GET请求', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.get('https://example.com');
-
-                expect(response.status).to.equal(200);
-            });
-
-            it('应该支持查询参数', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.get('https://example.com', {
-                    params: { foo: 'bar' }
-                });
-
-                expect(response.status).to.equal(200);
-            });
-        });
-
-        describe('post', () => {
-            it('应该发送POST请求', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.post('https://example.com', { data: 'test' });
-
-                expect(response.status).to.equal(200);
-            });
-
-            it('应该支持没有body的POST请求', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.post('https://example.com');
-
-                expect(response.status).to.equal(200);
-            });
-
-            it('应该支持额外的选项', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.post('https://example.com', { data: 'test' }, {
-                    headers: { 'X-Custom': 'header' }
-                });
-
-                expect(response.status).to.equal(200);
-            });
-        });
-
-        describe('put', () => {
-            it('应该发送PUT请求', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.put('https://example.com', { data: 'test' });
-
-                expect(response.status).to.equal(200);
-            });
-        });
-
-        describe('delete', () => {
-            it('应该发送DELETE请求', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.delete('https://example.com');
-
-                expect(response.status).to.equal(200);
-            });
-
-            it('应该支持额外的选项', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.delete('https://example.com', {
-                    headers: { 'Authorization': 'Bearer token' }
-                });
-
-                expect(response.status).to.equal(200);
-            });
-        });
-
-        describe('patch', () => {
-            it('应该发送PATCH请求', async () => {
-                const client = new NsHttpClient({ logging: { enabled: false } });
-                const response = await client.patch('https://example.com', { data: 'test' });
-
-                expect(response.status).to.equal(200);
-            });
-        });
+    it('client: forward the method, URL and options to request', async () => {
+        const client = new NsHttpClient();
+        const url = 'https://example.com/items';
+        const options = {
+            params: {
+                page: 2
+            }
+        };
+        const body = {
+            id: 42
+        };
+        const request = sandbox.stub(client, 'request');
+        for (const method of ['get', 'delete'] as const) {
+            await client[method](url, options);
+            assert.deepEqual(request.lastCall.args, [{
+                ...options,
+                method: method.toUpperCase(),
+                url
+            }], method);
+        }
+        for (const method of ['post', 'put', 'patch'] as const) {
+            await client[method](url, body, options);
+            assert.deepEqual(request.lastCall.args, [{
+                ...options,
+                method: method.toUpperCase(),
+                url,
+                body
+            }], method);
+        }
+        await client.post(url);
+        assert.deepEqual(request.lastCall.args, [{
+            method: 'POST',
+            url,
+            body: undefined
+        }]);
     });
 
-    describe('DNS缓存管理', () => {
-        it('应该清空DNS缓存', () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
-
-            const spy = sandbox.spy(security.SsrfGuard.prototype, 'clearDnsCache');
-
-            client.clearDnsCache();
-
-            expect(spy.calledOnce).to.be.true;
-        });
-
-        it('应该返回DNS缓存大小', () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
-
-            const size = client.getDnsCacheSize();
-            expect(size).to.be.a('number');
-            expect(size).to.be.greaterThanOrEqual(0);
-        });
-
-        it('应该在清空后DNS缓存大小为0', async () => {
-            const client = new NsHttpClient({
-                logging: { enabled: false },
-                security: {
-                    enableDnsValidation: true
-                }
-            });
-
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').resolves({
-                status: 200,
-                statusText: 'OK',
-                headers: {},
-                data: {},
-                config: { method: 'GET', url: 'https://example.com' }
-            });
-
-            // 发送一个请求以填充DNS缓存
-            try {
-                await client.request({
-                    method: 'GET',
-                    url: 'https://google.com'
-                });
-            } catch {
-                // 忽略可能的网络错误
+    it('dns cache: populate and clear cached addresses through the client', async (t) => {
+        mockDnsResolution(t.mock);
+        const client = new NsHttpClient({
+            logging: {
+                enabled: false
+            },
+            security: {
+                enableDnsValidation: true
             }
-
-            // 清空缓存
-            client.clearDnsCache();
-
-            // 验证缓存已清空
-            expect(client.getDnsCacheSize()).to.equal(0);
         });
+        const url = 'https://example.com';
+        sandbox.stub(AxiosAdapter.prototype, 'request').resolves({
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            data: {},
+            config: {
+                method: 'GET',
+                url
+            }
+        });
+        assert.equal(client.getDnsCacheSize(), 0);
+        await client.get(url);
+        assert.equal(client.getDnsCacheSize(), 1);
+        client.clearDnsCache();
+        assert.equal(client.getDnsCacheSize(), 0);
     });
 
     describe('错误处理', () => {
@@ -990,17 +904,15 @@ describe('NsHttpClient', () => {
             const client = new NsHttpClient({ logging: { enabled: false } });
 
             const testError = new Error('Adapter error');
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').rejects(testError);
+            sandbox.stub(AxiosAdapter.prototype, 'request').rejects(testError);
 
-            try {
-                await client.request({
-                    method: 'GET',
-                    url: 'https://example.com'
-                });
-                expect.fail('应该抛出错误');
-            } catch (error) {
-                expect(error).to.equal(testError);
-            }
+            await assert.rejects(client.request({
+                method: 'GET',
+                url: 'https://example.com'
+            }), (error) => {
+                assert.equal(error, testError);
+                return true;
+            });
         });
 
         it('应该正确传播安全错误', async () => {
@@ -1011,15 +923,10 @@ describe('NsHttpClient', () => {
                 }
             });
 
-            try {
-                await client.request({
-                    method: 'GET',
-                    url: 'https://not-allowed.com'
-                });
-                expect.fail('应该抛出SecurityError');
-            } catch (error) {
-                expect(error).to.be.instanceOf(SecurityError);
-            }
+            await assert.rejects(client.request({
+                method: 'GET',
+                url: 'https://not-allowed.com'
+            }), SecurityError);
         });
     });
 
@@ -1027,7 +934,7 @@ describe('NsHttpClient', () => {
         it('应该处理null和undefined的请求体', async () => {
             const client = new NsHttpClient({ logging: { enabled: false } });
 
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').resolves({
+            sandbox.stub(AxiosAdapter.prototype, 'request').resolves({
                 status: 200,
                 statusText: 'OK',
                 headers: {},
@@ -1036,50 +943,46 @@ describe('NsHttpClient', () => {
             });
 
             const responseNull = await client.post('https://example.com', null);
-            expect(responseNull.status).to.equal(200);
+            assert.equal(responseNull.status, 200);
 
             const responseUndefined = await client.post('https://example.com', undefined);
-            expect(responseUndefined.status).to.equal(200);
+            assert.equal(responseUndefined.status, 200);
         });
 
         it('应该处理空字符串URL', async () => {
             const client = new NsHttpClient({ logging: { enabled: false } });
 
-            try {
-                await client.request({
-                    method: 'GET',
-                    url: ''
-                });
-                expect.fail('应该抛出错误');
-            } catch (error) {
-                expect(error).to.exist;
-            }
+            await assert.rejects(client.request({
+                method: 'GET',
+                url: ''
+            }), (error) => {
+                assert.ok(error != null);
+                return true;
+            });
         });
 
         it('应该处理无效的URL格式', async () => {
             const client = new NsHttpClient({ logging: { enabled: false } });
 
-            try {
-                await client.request({
-                    method: 'GET',
-                    url: 'not-a-valid-url'
-                });
-                expect.fail('应该抛出错误');
-            } catch (error) {
-                expect(error).to.exist;
-            }
+            await assert.rejects(client.request({
+                method: 'GET',
+                url: 'not-a-valid-url'
+            }), (error) => {
+                assert.ok(error != null);
+                return true;
+            });
         });
     });
 
     describe('配置验证', () => {
         it('应该在配置无效时抛出错误', () => {
-            expect(() => {
+            assert.throws(() => {
                 new NsHttpClient({
                     request: {
                         timeout: -1 // 无效的超时值
                     }
                 });
-            }).to.throw();
+            });
         });
     });
 
@@ -1088,7 +991,7 @@ describe('NsHttpClient', () => {
             const client = new NsHttpClient({ logging: { enabled: false } });
 
             let callCount = 0;
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async () => {
+            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async () => {
                 callCount++;
                 return {
                     status: 200,
@@ -1107,156 +1010,56 @@ describe('NsHttpClient', () => {
 
             const responses = await Promise.all(promises);
 
-            expect(responses).to.have.lengthOf(3);
-            expect(callCount).to.equal(3);
+            assert.equal(responses.length, 3);
+            assert.equal(callCount, 3);
         });
     });
 
-    describe('W3C Trace Context traceparent 支持', () => {
-        it('应该在请求头中添加有效的 traceparent', async () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
-            const traceparent = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
-            
-            let capturedOptions: HttpRequestOptions | undefined;
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
-                capturedOptions = options;
-                return {
-                    status: 200,
-                    statusText: 'OK',
-                    headers: {},
-                    data: {},
-                    config: options
-                };
-            });
+    describe('traceparent', () => {
+        const url = 'https://example.com';
+        let client: NsHttpClient;
 
-            await client.request({
-                method: 'GET',
-                url: 'https://example.com',
-                traceparent
+        beforeEach(() => {
+            client = new NsHttpClient({
+                logging: {
+                    enabled: false
+                }
             });
-
-            expect(capturedOptions?.headers).to.exist;
-            expect(capturedOptions?.headers?.traceparent).to.equal(traceparent);
+            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async config => ({
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                data: {},
+                config
+            }));
         });
 
-        it('应该忽略无效的 traceparent', async () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
-            const invalidTraceparent = 'invalid-traceparent';
-            
-            let capturedOptions: HttpRequestOptions | undefined;
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
-                capturedOptions = options;
-                return {
-                    status: 200,
-                    statusText: 'OK',
-                    headers: {},
-                    data: {},
-                    config: options
-                };
-            });
-
-            await client.request({
-                method: 'GET',
-                url: 'https://example.com',
-                traceparent: invalidTraceparent
-            });
-
-            // 无效的 traceparent 不应该被添加到请求头
-            expect(capturedOptions?.headers?.traceparent).to.be.undefined;
-        });
-
-        it('应该支持在 GET 请求中使用 traceparent', async () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
+        it('trace: forward a valid traceparent alongside existing headers', async () => {
             const traceparent = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
-            
-            let capturedOptions: HttpRequestOptions | undefined;
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
-                capturedOptions = options;
-                return {
-                    status: 200,
-                    statusText: 'OK',
-                    headers: {},
-                    data: {},
-                    config: options
-                };
-            });
-
-            await client.get('https://example.com', { traceparent });
-
-            expect(capturedOptions?.headers?.traceparent).to.equal(traceparent);
-        });
-
-        it('应该支持在 POST 请求中使用 traceparent', async () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
-            const traceparent = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
-            
-            let capturedOptions: HttpRequestOptions | undefined;
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
-                capturedOptions = options;
-                return {
-                    status: 200,
-                    statusText: 'OK',
-                    headers: {},
-                    data: {},
-                    config: options
-                };
-            });
-
-            await client.post('https://example.com', { data: 'test' }, { traceparent });
-
-            expect(capturedOptions?.headers?.traceparent).to.equal(traceparent);
-        });
-
-        it('应该保留现有的 headers 并添加 traceparent', async () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
-            const traceparent = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
-            const customHeaders = {
+            const existingHeaders = {
                 'X-Custom-Header': 'custom-value',
-                'Authorization': 'Bearer token123'
+                Authorization: 'Bearer token123'
             };
-            
-            let capturedOptions: HttpRequestOptions | undefined;
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
-                capturedOptions = options;
-                return {
-                    status: 200,
-                    statusText: 'OK',
-                    headers: {},
-                    data: {},
-                    config: options
-                };
-            });
-
-            await client.request({
-                method: 'GET',
-                url: 'https://example.com',
-                headers: customHeaders,
-                traceparent
-            });
-
-            expect(capturedOptions?.headers?.traceparent).to.equal(traceparent);
-            expect(capturedOptions?.headers?.['X-Custom-Header']).to.equal('custom-value');
-            expect(capturedOptions?.headers?.Authorization).to.equal('Bearer token123');
+            for (const headers of [undefined, existingHeaders]) {
+                const response = await client.get(url, {
+                    headers,
+                    traceparent
+                });
+                assert.deepEqual(response.config.headers, {
+                    ...headers,
+                    traceparent
+                });
+            }
         });
 
-        it('应该在没有 traceparent 时正常工作', async () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
-            
-            let capturedOptions: HttpRequestOptions | undefined;
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
-                capturedOptions = options;
-                return {
-                    status: 200,
-                    statusText: 'OK',
-                    headers: {},
-                    data: {},
-                    config: options
-                };
-            });
-
-            await client.get('https://example.com');
-
-            expect(capturedOptions?.headers?.traceparent).to.be.undefined;
+        it('trace: omit the header for invalid or absent traceparent values', async () => {
+            for (const traceparent of ['invalid-traceparent', undefined]) {
+                const response = await client.get(url, {
+                    traceparent
+                });
+                const headers = response.config.headers ?? {};
+                assert.equal(Object.hasOwn(headers, 'traceparent'), false, String(traceparent));
+            }
         });
     });
 
@@ -1276,33 +1079,33 @@ describe('NsHttpClient', () => {
                 }
             });
 
-            expect((client as any).httpLogger).to.equal(customHttpLogger);
+            assert.equal((client as any).httpLogger, customHttpLogger);
         });
 
         it('logResponse 在 httpLogger 缺失时直接返回', () => {
             const client = new NsHttpClient({ logging: { enabled: false } });
             (client as any).httpLogger = undefined;
 
-            expect(() => {
+            assert.doesNotThrow(() => {
                 (client as any).logResponse(
                     { method: 'GET', url: 'https://example.com' },
                     { status: 200, statusText: 'OK', headers: {}, data: '', config: { method: 'GET', url: 'https://example.com' } },
                     10
                 );
-            }).to.not.throw();
+            });
         });
 
         it('logError 在 httpLogger 缺失时直接返回', () => {
             const client = new NsHttpClient({ logging: { enabled: false } });
             (client as any).httpLogger = undefined;
 
-            expect(() => {
+            assert.doesNotThrow(() => {
                 (client as any).logError(
                     { method: 'GET', url: 'https://example.com' },
                     new Error('fail'),
                     5
                 );
-            }).to.not.throw();
+            });
         });
 
         it('logStreamCompleted 记录 N/A 吞吐量分支', () => {
@@ -1329,9 +1132,9 @@ describe('NsHttpClient', () => {
                 0
             );
 
-            expect(debugSpy.called).to.be.true;
+            assert.equal(debugSpy.called, true);
             const meta = debugSpy.lastCall.args[1];
-            expect(meta.throughput).to.equal('N/A');
+            assert.equal(meta.throughput, 'N/A');
         });
 
         it('logStreamCompleted 吞吐量分支应输出数值', () => {
@@ -1358,7 +1161,7 @@ describe('NsHttpClient', () => {
             );
 
             const meta = debugSpy.lastCall.args[1];
-            expect(meta.throughput).to.not.equal('N/A');
+            assert.notEqual(meta.throughput, 'N/A');
         });
 
         it('logError 应调用 httpLogger.logFailed', () => {
@@ -1395,10 +1198,10 @@ describe('NsHttpClient', () => {
 
             (client as any).logError({ method: 'GET', url: 'https://example.com' }, httpError, 20);
 
-            expect(logFailed.calledOnce).to.be.true;
+            assert.equal(logFailed.calledOnce, true);
             const payload = logFailed.firstCall.args[0];
-            expect(payload.errorCode).to.equal('CODE');
-            expect(payload.status).to.equal(500);
+            assert.equal(payload.errorCode, 'CODE');
+            assert.equal(payload.status, 500);
         });
 
         it('logError 非 Error 输入应包装为 UNKNOWN_ERROR', () => {
@@ -1423,8 +1226,8 @@ describe('NsHttpClient', () => {
             (client as any).logError({ method: 'GET', url: 'https://example.com' }, 'boom', 10);
 
             const payload = logFailed.firstCall.args[0];
-            expect(payload.errorCode).to.equal('UNKNOWN_ERROR');
-            expect(payload.error.message).to.equal('boom');
+            assert.equal(payload.errorCode, 'UNKNOWN_ERROR');
+            assert.equal(payload.error.message, 'boom');
         });
     });
 
@@ -1450,13 +1253,7 @@ describe('NsHttpClient', () => {
             });
 
             const stream = new PassThrough();
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
-                // 异步写入模拟流数据
-                setTimeout(() => {
-                    stream.write(Buffer.from('hello'));
-                    stream.end();
-                }, 0);
-
+            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
                 return {
                     status: 200,
                     statusText: 'OK',
@@ -1471,6 +1268,7 @@ describe('NsHttpClient', () => {
                 url: 'https://example.com/stream'
             });
 
+            stream.end('hello');
             // 读取包装后的流，确保 end 触发
             await new Promise<void>((resolve, reject) => {
                 let received = '';
@@ -1478,17 +1276,13 @@ describe('NsHttpClient', () => {
                     received += chunk.toString();
                 });
                 res.data.on('end', () => {
-                    expect(received).to.equal('hello');
+                    assert.equal(received, 'hello');
                     resolve();
                 });
                 res.data.on('error', reject);
             });
 
-            const hasCompletedLog = debugLogs.some(log =>
-                log.level === 'debug' &&
-                log.args[0]?.includes?.('Stream response completed')
-            );
-            expect(debugLogs.length).to.be.greaterThan(0);
+            assert.ok(debugLogs.length > 0);
         });
 
         it('wrapStreamResponse 直接调用应触发 data/end 分支', async () => {
@@ -1518,7 +1312,7 @@ describe('NsHttpClient', () => {
                     buf += chunk.toString();
                 });
                 wrapped.data.on('end', () => {
-                    expect(buf).to.include('data');
+                    assert.ok(buf.includes('data'));
                     resolve();
                 });
                 wrapped.data.on('error', reject);
@@ -1550,8 +1344,8 @@ describe('NsHttpClient', () => {
             const options: any = { method: 'GET', url: 'http://skip.com' };
             (client as any).applyForwardProxy(options);
 
-            expect(options.meta).to.be.undefined;
-            expect(debugSpy.called).to.be.true;
+            assert.equal(options.meta, undefined);
+            assert.equal(debugSpy.called, true);
         });
 
         it('applyForwardProxy http 分支应附加正向代理', () => {
@@ -1566,8 +1360,8 @@ describe('NsHttpClient', () => {
             const options: any = { method: 'GET', url: 'http://example.com' };
             (client as any).applyForwardProxy(options);
 
-            expect(options.meta.__forwardProxy.proxyUrl).to.equal('http://proxy.example.com:8080');
-            expect(options.meta.__forwardProxy.isHttps).to.be.false;
+            assert.equal(options.meta.__forwardProxy.proxyUrl, 'http://proxy.example.com:8080');
+            assert.equal(options.meta.__forwardProxy.isHttps, false);
         });
 
         it('applyForwardProxy https 分支应附加正向代理', () => {
@@ -1582,8 +1376,8 @@ describe('NsHttpClient', () => {
             const options: any = { method: 'GET', url: 'https://secure.example.com' };
             (client as any).applyForwardProxy(options);
 
-            expect(options.meta.__forwardProxy.proxyUrl).to.equal('https://proxy.example.com:8443');
-            expect(options.meta.__forwardProxy.isHttps).to.be.true;
+            assert.equal(options.meta.__forwardProxy.proxyUrl, 'https://proxy.example.com:8443');
+            assert.equal(options.meta.__forwardProxy.isHttps, true);
         });
 
         it('applyForwardProxy no_proxy 未匹配时应继续附加代理', () => {
@@ -1598,8 +1392,8 @@ describe('NsHttpClient', () => {
             const options: any = { method: 'GET', url: 'https://example.com' };
             (client as any).applyForwardProxy(options);
 
-            expect(options.meta.__forwardProxy.proxyUrl).to.equal('https://proxy.example.com:8443');
-            expect(options.meta.__forwardProxy.isHttps).to.be.true;
+            assert.equal(options.meta.__forwardProxy.proxyUrl, 'https://proxy.example.com:8443');
+            assert.equal(options.meta.__forwardProxy.isHttps, true);
         });
     });
 
@@ -1638,8 +1432,8 @@ describe('NsHttpClient', () => {
         const stubResponses = (responses: HttpResponse[], adapter = EClientAdapter.axios): HttpRequestOptions[] => {
             const calls: HttpRequestOptions[] = [];
             const prototype = adapter === EClientAdapter.undici
-                ? adapters.UndiciAdapter.prototype
-                : adapters.AxiosAdapter.prototype;
+                ? UndiciAdapter.prototype
+                : AxiosAdapter.prototype;
             sandbox.stub(prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
                 calls.push({
                     ...options,
@@ -1666,8 +1460,8 @@ describe('NsHttpClient', () => {
                 url: 'https://example.com/cached'
             });
 
-            expect(response.status).to.equal(304);
-            expect(calls).to.have.length(1);
+            assert.equal(response.status, 304);
+            assert.equal(calls.length, 1);
         });
 
         it('应该跟到最终响应，并解析相对 Location', async () => {
@@ -1683,11 +1477,11 @@ describe('NsHttpClient', () => {
                 params: { q: '1' }
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.deep.equal({ ok: true });
-            expect(calls).to.have.length(2);
-            expect(calls[1].url).to.equal('https://example.com/next');
-            expect(calls[1].params).to.equal(undefined);
+            assert.equal(response.status, 200);
+            assert.deepEqual(response.data, { ok: true });
+            assert.equal(calls.length, 2);
+            assert.equal(calls[1].url, 'https://example.com/next');
+            assert.equal(calls[1].params, undefined);
         });
 
         it('次数用尽时应该抛出 max redirects', async () => {
@@ -1700,25 +1494,23 @@ describe('NsHttpClient', () => {
                 request: { maxRedirects: 1 }
             });
 
-            try {
-                await client.request({
-                    method: 'GET',
-                    url: 'https://example.com/start'
-                });
-                expect.fail('应该抛出 max redirects');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(Error);
-                expect(error.message).to.equal('max redirects');
-                expect(calls).to.have.length(2);
-                expect(calls[1].url).to.equal('https://example.com/hop-1');
-            }
+            await assert.rejects(client.request({
+                method: 'GET',
+                url: 'https://example.com/start'
+            }), (error: any) => {
+                assert.ok(error instanceof Error);
+                assert.equal(error.message, 'max redirects');
+                assert.equal(calls.length, 2);
+                assert.equal(calls[1].url, 'https://example.com/hop-1');
+                return true;
+            });
         });
 
         it('跟跳应该把剩余超时传给下一跳', async () => {
             let now = 1_000;
             sandbox.stub(Date, 'now').callsFake(() => now);
             const calls: HttpRequestOptions[] = [];
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
                 calls.push(options);
                 if (calls.length === 1) {
                     now += 200;
@@ -1734,15 +1526,15 @@ describe('NsHttpClient', () => {
                 timeout: 300
             });
 
-            expect(calls).to.have.length(2);
-            expect(calls[1].timeout).to.equal(100);
+            assert.equal(calls.length, 2);
+            assert.equal(calls[1].timeout, 100);
         });
 
         it('配置里的超时也应该在跟跳时扣减', async () => {
             let now = 1_000;
             sandbox.stub(Date, 'now').callsFake(() => now);
             const calls: HttpRequestOptions[] = [];
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
                 calls.push(options);
                 if (calls.length === 1) {
                     now += 80;
@@ -1760,34 +1552,32 @@ describe('NsHttpClient', () => {
                 url: 'https://example.com/start'
             });
 
-            expect(calls[1].timeout).to.equal(220);
+            assert.equal(calls[1].timeout, 220);
         });
 
         it('剩余超时用尽时应该停止跟跳', async () => {
             let now = 1_000;
             sandbox.stub(Date, 'now').callsFake(() => now);
             const calls: HttpRequestOptions[] = [];
-            sandbox.stub(adapters.AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
+            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
                 calls.push(options);
                 now += 300;
                 return redirectResponse(302, 'https://example.com/next');
             });
             const client = new NsHttpClient({ logging: { enabled: false } });
 
-            try {
-                await client.request({
-                    method: 'GET',
-                    url: 'https://example.com/start',
-                    timeout: 300
-                });
-                expect.fail('应该抛出超时');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.code).to.equal('ECONNABORTED');
-                expect(error.message).to.equal('timeout of 300ms exceeded');
-                expect(error.request?.url).to.equal('https://example.com/next');
-                expect(calls).to.have.length(1);
-            }
+            await assert.rejects(client.request({
+                method: 'GET',
+                url: 'https://example.com/start',
+                timeout: 300
+            }), (error: any) => {
+                assert.ok(error instanceof HttpError);
+                assert.equal(error.code, 'ECONNABORTED');
+                assert.equal(error.message, 'timeout of 300ms exceeded');
+                assert.equal(error.request?.url, 'https://example.com/next');
+                assert.equal(calls.length, 1);
+                return true;
+            });
         });
 
         it('没有 Location 时应该返回 3xx', async () => {
@@ -1801,8 +1591,8 @@ describe('NsHttpClient', () => {
                 url: 'https://example.com/start'
             });
 
-            expect(response.status).to.equal(302);
-            expect(calls).to.have.length(1);
+            assert.equal(response.status, 302);
+            assert.equal(calls.length, 1);
         });
 
         it('axios 跨源 302 应该把 POST 改成 GET 并去掉内容', async () => {
@@ -1825,13 +1615,13 @@ describe('NsHttpClient', () => {
                 body: '{"a":1}'
             });
 
-            expect(headerValue(calls[1].headers, 'host')).to.equal(undefined);
-            expect(headerValue(calls[1].headers, 'authorization')).to.equal(undefined);
-            expect(headerValue(calls[1].headers, 'cookie')).to.equal(undefined);
-            expect(headerValue(calls[1].headers, 'proxy-authorization')).to.equal(undefined);
-            expect(headerValue(calls[1].headers, 'content-type')).to.equal(undefined);
-            expect(calls[1].method).to.equal('GET');
-            expect(calls[1].body).to.equal(undefined);
+            assert.equal(headerValue(calls[1].headers, 'host'), undefined);
+            assert.equal(headerValue(calls[1].headers, 'authorization'), undefined);
+            assert.equal(headerValue(calls[1].headers, 'cookie'), undefined);
+            assert.equal(headerValue(calls[1].headers, 'proxy-authorization'), undefined);
+            assert.equal(headerValue(calls[1].headers, 'content-type'), undefined);
+            assert.equal(calls[1].method, 'GET');
+            assert.equal(calls[1].body, undefined);
         });
 
         it('undici 跨源 302 应该保留 POST 和 body，并去掉敏感头', async () => {
@@ -1857,13 +1647,13 @@ describe('NsHttpClient', () => {
                 body: '{"a":1}'
             });
 
-            expect(headerValue(calls[1].headers, 'host')).to.equal(undefined);
-            expect(headerValue(calls[1].headers, 'authorization')).to.equal(undefined);
-            expect(headerValue(calls[1].headers, 'cookie')).to.equal(undefined);
-            expect(headerValue(calls[1].headers, 'proxy-authorization')).to.equal(undefined);
-            expect(headerValue(calls[1].headers, 'content-type')).to.equal('application/json');
-            expect(calls[1].method).to.equal('POST');
-            expect(calls[1].body).to.equal('{"a":1}');
+            assert.equal(headerValue(calls[1].headers, 'host'), undefined);
+            assert.equal(headerValue(calls[1].headers, 'authorization'), undefined);
+            assert.equal(headerValue(calls[1].headers, 'cookie'), undefined);
+            assert.equal(headerValue(calls[1].headers, 'proxy-authorization'), undefined);
+            assert.equal(headerValue(calls[1].headers, 'content-type'), 'application/json');
+            assert.equal(calls[1].method, 'POST');
+            assert.equal(calls[1].body, '{"a":1}');
         });
 
         it('同源 302 应该保留 authorization', async () => {
@@ -1882,8 +1672,8 @@ describe('NsHttpClient', () => {
                 }
             });
 
-            expect(headerValue(calls[1].headers, 'host')).to.equal(undefined);
-            expect(headerValue(calls[1].headers, 'authorization')).to.equal('Bearer secret');
+            assert.equal(headerValue(calls[1].headers, 'host'), undefined);
+            assert.equal(headerValue(calls[1].headers, 'authorization'), 'Bearer secret');
         });
 
         it('303 应该改成 GET 并去掉 content 头和 body', async () => {
@@ -1904,11 +1694,11 @@ describe('NsHttpClient', () => {
                 body: '{"a":1}'
             });
 
-            expect(calls[1].method).to.equal('GET');
-            expect(calls[1].body).to.equal(undefined);
-            expect(headerValue(calls[1].headers, 'content-type')).to.equal(undefined);
-            expect(headerValue(calls[1].headers, 'content-length')).to.equal(undefined);
-            expect(headerValue(calls[1].headers, 'authorization')).to.equal('Bearer secret');
+            assert.equal(calls[1].method, 'GET');
+            assert.equal(calls[1].body, undefined);
+            assert.equal(headerValue(calls[1].headers, 'content-type'), undefined);
+            assert.equal(headerValue(calls[1].headers, 'content-length'), undefined);
+            assert.equal(headerValue(calls[1].headers, 'authorization'), 'Bearer secret');
         });
 
         it('下一跳的私网地址应该被拒绝', async () => {
@@ -1924,18 +1714,16 @@ describe('NsHttpClient', () => {
                 }
             });
 
-            try {
-                await client.request({
-                    method: 'GET',
-                    url: 'https://example.com/start'
-                });
-                expect.fail('应该抛出 SecurityError');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(SecurityError);
-                expect(error.code).to.equal('SSRF_VALIDATION_FAILED');
-                expect(error.url).to.equal('http://127.0.0.1/secret');
-                expect(calls).to.have.length(1);
-            }
+            await assert.rejects(client.request({
+                method: 'GET',
+                url: 'https://example.com/start'
+            }), (error: any) => {
+                assert.ok(error instanceof SecurityError);
+                assert.equal(error.code, 'SSRF_VALIDATION_FAILED');
+                assert.equal(error.url, 'http://127.0.0.1/secret');
+                assert.equal(calls.length, 1);
+                return true;
+            });
         });
 
         it('下一跳应该按新地址重新决定是否走代理', async () => {
@@ -1957,9 +1745,9 @@ describe('NsHttpClient', () => {
                 meta: { scene: 'redirect' }
             });
 
-            expect(calls[0].meta?.__forwardProxy.proxyUrl).to.equal('https://proxy.example.com:8443');
-            expect(calls[1].meta?.__forwardProxy).to.equal(undefined);
-            expect(calls[1].meta?.scene).to.equal('redirect');
+            assert.equal(calls[0].meta?.__forwardProxy.proxyUrl, 'https://proxy.example.com:8443');
+            assert.equal(calls[1].meta?.__forwardProxy, undefined);
+            assert.equal(calls[1].meta?.scene, 'redirect');
         });
     });
 });
@@ -2018,15 +1806,15 @@ describe('重定向请求体', () => {
             });
 
             try {
-                await client.request({
+                await assert.rejects(client.request({
                     method: 'PUT',
                     url: running.url,
                     body: Readable.from(['upload-content'])
+                }), (error: any) => {
+                    assert.equal(error.message, 'Request body is not replayable');
+                    assert.deepEqual(running.finalBodies, []);
+                    return true;
                 });
-                expect.fail('应该拒绝不可重放的请求体');
-            } catch (error: any) {
-                expect(error.message).to.equal('Request body is not replayable');
-                expect(running.finalBodies).to.deep.equal([]);
             } finally {
                 await close(running.server);
             }
@@ -2045,8 +1833,8 @@ describe('重定向请求体', () => {
                     url: running.url,
                     body: 'upload-content'
                 });
-                expect(response.status).to.equal(200);
-                expect(running.finalBodies).to.deep.equal(['upload-content']);
+                assert.equal(response.status, 200);
+                assert.deepEqual(running.finalBodies, ['upload-content']);
             } finally {
                 await close(running.server);
             }
@@ -2067,9 +1855,9 @@ describe('重定向请求体', () => {
                 headers: { 'Content-Type': 'text/plain' },
                 body: 'write-once'
             });
-            expect(response.status).to.equal(200);
-            expect(running.finalMethods).to.deep.equal(['GET']);
-            expect(running.finalBodies).to.deep.equal(['']);
+            assert.equal(response.status, 200);
+            assert.deepEqual(running.finalMethods, ['GET']);
+            assert.deepEqual(running.finalBodies, ['']);
         } finally {
             await close(running.server);
         }
@@ -2089,9 +1877,9 @@ describe('重定向请求体', () => {
                 headers: { 'Content-Type': 'text/plain' },
                 body: 'write-once'
             });
-            expect(response.status).to.equal(200);
-            expect(running.finalMethods).to.deep.equal(['POST']);
-            expect(running.finalBodies).to.deep.equal(['write-once']);
+            assert.equal(response.status, 200);
+            assert.deepEqual(running.finalMethods, ['POST']);
+            assert.deepEqual(running.finalBodies, ['write-once']);
         } finally {
             await close(running.server);
         }

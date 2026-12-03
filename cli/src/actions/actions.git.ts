@@ -1,7 +1,8 @@
 import type { outputHandler, SimpleGit } from 'simple-git';
-import simpleGit from 'simple-git';
+import { simpleGit } from 'simple-git';
 import { Logger } from 'nstarter-core';
-import { formatStdOutput } from '../utils';
+import { NON_INTERACTIVE_GIT_ENV } from '../constants.js';
+import { formatStdOutput } from '../utils.js';
 
 
 /**
@@ -36,10 +37,14 @@ export const initRepo = async (repoPath?: string): Promise<SimpleGit|undefined> 
  * 创建 git 模板缓存
  * @param repoPath - 模板工程路径
  * @param repoUri - 模板工程远端地址
+ * @param nonInteractive - 是否允许 Git 读取 CLI 设定的无交互认证环境变量
  */
-export const cloneRepo = async (repoPath: string, repoUri: string) => {
-    const git = await initRepo();
-    git && await git.clone(repoUri, repoPath);
+export const cloneRepo = async (repoPath: string, repoUri: string, nonInteractive = false) => {
+    const allowEnvironment = nonInteractive ? Object.keys(NON_INTERACTIVE_GIT_ENV) : [];
+    const git = simpleGit({
+        allowEnvironment
+    }).outputHandler(_gitLogHandler);
+    await git.clone(repoUri, repoPath);
 };
 
 /**
@@ -60,7 +65,10 @@ export const checkRepoVersion = async (repoPath: string): Promise<string | undef
     if (!git) {
         return;
     }
-    const localRev = (await git.revparse(['--short', 'HEAD']))
+    const localRev = (await git.revparse([
+        '--short',
+        'HEAD'
+    ]))
         .replace('\n', '');
     const re = new RegExp(`^${ localRev }\\w+\\trefs/heads/(master|main)`);
     const remoteHeads = (await git.listRemote(['--heads']))

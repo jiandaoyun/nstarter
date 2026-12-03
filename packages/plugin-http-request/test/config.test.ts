@@ -2,26 +2,27 @@
  * 配置管理测试
  */
 
-import { expect } from 'chai';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 import {
     EClientAdapter,
     mergeConfig,
     validateConfig
-} from '../src';
+} from 'nstarter-http-request';
 
 
 describe('Config', () => {
     describe('mergeConfig', () => {
         it('应该在未提供用户配置时使用默认配置', () => {
             const config = mergeConfig();
-            expect(config.adapter).to.equal('axios');
-            expect(config.security.enableDnsValidation).to.be.false;
-            expect(config.security.enableIpValidation).to.be.false;
-            expect(config.security.allowPrivateIp).to.be.false;
-            expect(config.security.rejectUnauthorized).to.be.true;
-            expect(config.request.timeout).to.be.undefined;
-            expect(config.request.maxRequestBodySize).to.equal(10 * 1024 * 1024);
-            expect(config.request.maxResponseBodySize).to.equal(50 * 1024 * 1024);
+            assert.equal(config.adapter, 'axios');
+            assert.equal(config.security.enableDnsValidation, false);
+            assert.equal(config.security.enableIpValidation, false);
+            assert.equal(config.security.allowPrivateIp, false);
+            assert.equal(config.security.rejectUnauthorized, true);
+            assert.equal(config.request.timeout, undefined);
+            assert.equal(config.request.maxRequestBodySize, 10 * 1024 * 1024);
+            assert.equal(config.request.maxResponseBodySize, 50 * 1024 * 1024);
         });
 
         it('应该将用户配置与默认配置合并', () => {
@@ -32,9 +33,9 @@ describe('Config', () => {
                 }
             });
 
-            expect(config.adapter).to.equal(EClientAdapter.undici);
-            expect(config.security.allowPrivateIp).to.be.true;
-            expect(config.security.enableDnsValidation).to.be.false; // default
+            assert.equal(config.adapter, EClientAdapter.undici);
+            assert.equal(config.security.allowPrivateIp, true);
+            assert.equal(config.security.enableDnsValidation, false); // default
         });
 
         it('应该保留嵌套配置', () => {
@@ -45,8 +46,8 @@ describe('Config', () => {
                 }
             });
 
-            expect(config.security.whitelist).to.deep.equal(['example.com']);
-            expect(config.security.blacklist).to.deep.equal(['bad.com']);
+            assert.deepEqual(config.security.whitelist, ['example.com']);
+            assert.deepEqual(config.security.blacklist, ['bad.com']);
         });
 
         it('应该允许自定义安全配置', () => {
@@ -56,7 +57,7 @@ describe('Config', () => {
                 }
             });
 
-            expect(config.security.rejectUnauthorized).to.be.false;
+            assert.equal(config.security.rejectUnauthorized, false);
         });
 
         it('应该忽略用户配置中的 null 和 undefined 并保留默认值', () => {
@@ -73,90 +74,65 @@ describe('Config', () => {
                 }
             } as any);
 
-            expect(config.security.rejectUnauthorized).to.be.true;
-            expect(config.logging.bodyMaxLength).to.equal(1024 * 1024);
-            expect(config.request.maxRedirects).to.equal(5);
-            expect(config.request.maxResponseBodySize).to.equal(50 * 1024 * 1024);
+            assert.equal(config.security.rejectUnauthorized, true);
+            assert.equal(config.logging.bodyMaxLength, 1024 * 1024);
+            assert.equal(config.request.maxRedirects, 5);
+            assert.equal(config.request.maxResponseBodySize, 50 * 1024 * 1024);
         });
 
         it('应该在用户配置为 null 时使用默认配置', () => {
             const config = mergeConfig(null as any);
 
-            expect(config.adapter).to.equal('axios');
-            expect(config.request.maxResponseBodySize).to.equal(50 * 1024 * 1024);
+            assert.equal(config.adapter, 'axios');
+            assert.equal(config.request.maxResponseBodySize, 50 * 1024 * 1024);
         });
     });
 
     describe('validateConfig', () => {
         it('应该接受有效配置', () => {
             const config = mergeConfig();
-            expect(() => validateConfig(config)).to.not.throw();
+            assert.doesNotThrow(() => validateConfig(config));
         });
 
         it('应该拒绝无效的适配器', () => {
             const config = mergeConfig({ adapter: 'invalid' as any });
-            expect(() => validateConfig(config)).to.throw(/invalid adapter/i);
+            assert.throws(() => validateConfig(config), /invalid adapter/i);
         });
 
-        it('应该拒绝负数超时', () => {
-            const config = mergeConfig({ request: { timeout: -1 } as any });
-            expect(() => validateConfig(config)).to.throw(/timeout/i);
+        it('config: enforce numeric request limits', () => {
+            const limits = [
+                ['timeout', [0, -1], /timeout/i],
+                ['retries', [-1], /retries/i],
+                ['retryDelay', [-1], /retry delay/i],
+                ['maxRedirects', [-1], /max redirects/i],
+                ['maxRequestBodySize', [0, -2], /max request body size/i],
+                ['maxResponseBodySize', [0, -2], /max response body size/i]
+            ] as const;
+            for (const [key, invalidValues, message] of limits) {
+                for (const value of invalidValues) {
+                    const config = mergeConfig();
+                    config.request[key] = value;
+                    assert.throws(() => validateConfig(config), message, `${ key }=${ value }`);
+                }
+            }
         });
 
-        it('应该拒绝 0 超时', () => {
-            const config = mergeConfig({ request: { timeout: 0 } });
-
-            expect(config.request.timeout).to.equal(0);
-            expect(() => validateConfig(config)).to.throw(/timeout/i);
+        it('config: accept DNS cache TTL from zero through five minutes', () => {
+            const maxTtl = 5 * 60 * 1000;
+            const config = mergeConfig();
+            for (const ttl of [0, maxTtl]) {
+                config.security.dnsCacheTtl = ttl;
+                assert.doesNotThrow(() => validateConfig(config));
+            }
+            for (const ttl of [-1, maxTtl + 1]) {
+                config.security.dnsCacheTtl = ttl;
+                assert.throws(() => validateConfig(config), /dns cache ttl/i);
+            }
         });
-
-        it('应该拒绝负数重试次数', () => {
-            const config = mergeConfig({ request: { retries: -1 } as any });
-            expect(() => validateConfig(config)).to.throw(/retries/i);
-        });
-
-        it('应该拒绝负数 DNS 缓存 TTL', () => {
-            const config = mergeConfig({ security: { dnsCacheTtl: -1 } });
-            expect(() => validateConfig(config)).to.throw(/dns cache ttl/i);
-        });
-
-        it('应该拒绝超过最大值的 DNS 缓存 TTL（24 小时）', () => {
-            const maxTtl = 24 * 60 * 60 * 1000; // 24 hours
-            const config = mergeConfig({ security: { dnsCacheTtl: maxTtl + 1 } });
-            expect(() => validateConfig(config)).to.throw(/dns cache ttl.*exceed.*24 hours/i);
-        });
-
-        it('应该接受最大值的 DNS 缓存 TTL（5 分钟）', () => {
-            const maxTtl = 5 * 60 * 1000; // 5 minutes
-            const config = mergeConfig({ security: { dnsCacheTtl: maxTtl } });
-            expect(() => validateConfig(config)).to.not.throw();
-        });
-
-        it('应该拒绝负数重试延迟', () => {
-            const config = mergeConfig({ request: { retryDelay: -1 } as any });
-            expect(() => validateConfig(config)).to.throw(/retry delay/i);
-        });
-
-        it('应该拒绝负数最大重定向次数', () => {
-            const config = mergeConfig({ request: { maxRedirects: -1 } as any });
-            expect(() => validateConfig(config)).to.throw(/max redirects/i);
-        });
-
-        for (const size of [0, -2, -10]) {
-            it(`应该拒绝最大请求体大小 ${ size }`, () => {
-                const config = mergeConfig({ request: { maxRequestBodySize: size } });
-                expect(() => validateConfig(config)).to.throw(/max request body size/i);
-            });
-
-            it(`应该拒绝最大响应体大小 ${ size }`, () => {
-                const config = mergeConfig({ request: { maxResponseBodySize: size } });
-                expect(() => validateConfig(config)).to.throw(/max response body size/i);
-            });
-        }
 
         it('应该拒绝非正数日志体最大长度', () => {
             const config = mergeConfig({ logging: { bodyMaxLength: 0 } as any });
-            expect(() => validateConfig(config)).to.throw(/body max length/i);
+            assert.throws(() => validateConfig(config), /body max length/i);
         });
     });
 });

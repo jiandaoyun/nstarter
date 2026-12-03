@@ -6,10 +6,10 @@
 import type {
     TraceParent,
     TraceParentOptions
-} from '../types';
+} from '../types/index.js';
 import {
     TraceFlags
-} from '../types';
+} from '../types/index.js';
 
 /**
  * 生成随机十六进制字符串

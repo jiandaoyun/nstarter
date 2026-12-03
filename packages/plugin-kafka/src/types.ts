@@ -5,8 +5,8 @@
  */
 
 import type { KafkaJS, RdKafka } from '@confluentinc/kafka-javascript';
-import type { KAFKA_METADATA_HEADERS, RetryMethod } from './constants';
-import { PUBLISH_TIME_HEADER, REPUBLISH_COUNT_HEADER, RETRY_GROUP_ID_HEADER } from './constants';
+import type { KAFKA_METADATA_HEADERS, RetryMethod } from './constants.js';
+import { PUBLISH_TIME_HEADER, REPUBLISH_COUNT_HEADER, RETRY_GROUP_ID_HEADER } from './constants.js';
 
 /**
  * ============== Connector 配置 ==============
@@ -22,10 +22,11 @@ export interface KafkaConfig {
     readonly sasl?: {
         readonly username: string,
         readonly password: string
-    } & (
-        { readonly mechanism: 'PLAIN' | 'SCRAM-SHA-256' | 'SCRAM-SHA-512' } |
-        { readonly mechanism?: never }
-        );
+    } & ({
+        readonly mechanism: 'PLAIN' | 'SCRAM-SHA-256' | 'SCRAM-SHA-512'
+    } | {
+        readonly mechanism?: never
+    });
     readonly reconnectInterval?: number;
     readonly client?: RdKafka.GlobalConfig;
     readonly producer?: TProducerClientConfig;

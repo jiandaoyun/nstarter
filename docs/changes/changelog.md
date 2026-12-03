@@ -12,6 +12,49 @@ title: "变更记录"
 * CI 切换至 Dockerfile 1.20 稳定语法，移除 `-labs`。使用内置 BuildKit 时，建议 Docker Engine 29.1+。
 * 文档站运行镜像升级至 `nginx:1.30.8-alpine`。
 
+### 工程启动器
+
+#### 新特性
+
+* 部署支持预填工程参数、选装模块和安装策略。模板详情支持查询默认模块和模块依赖，并校验选装组合。
+* 提供中英文离线使用指南，部署和模板查询支持 JSON 结果。
+* 工程升级支持预览依赖变更，提供简短终端摘要及可保存的文本或 JSON 报告，附上游模板引用。
+* `add module` 支持向已有工程追加模块独立文件，预检目录及文件冲突，并报告共享代码、配置和依赖声明的位置。
+
+#### 命令变更
+
+* 列出缓存模板时，将 `list` 或 `ls` 替换为 `get templates`。
+* 自动化部署脚本中，将 `-y` 或 `--yes` 替换为 `--non-interactive`，并显式传入 `--install` 或 `--no-install`。
+
+### 扩展包升级
+
+#### nstarter-kafka v0.1.0-alpha.1
+
+* 首次预发布 Kafka 插件，基于 `@confluentinc/kafka-javascript` 1.11.0，支持 SASL 认证、按 topic 发送消息，以及创建回调消费和主动拉取消费客户端。
+
+#### nstarter-rabbitmq v0.11.0
+
+* 移除 `async-retry` 依赖，消费者本地重试的 `retry` 事件现在传递上一次处理失败的异常。
+* 升级 `amqp-connection-manager` 至 5.0.1、`amqplib` 至 2.4.3，采用 `amqplib` 自带的类型声明。
+* `heartbeatInterval: 0` 现在会关闭心跳。此前依赖服务端建议值的项目需显式配置正数秒数。
+* 基础环境要求为 Node.js >= 24.22.3、npm >= 11.19.1，使用方需将 `nstarter-core` 升至 1.4.0 或更高的 1.x 版本。
+
+#### nstarter-http-request v0.2.0
+
+* 组件依赖升级
+    - `axios` -> `1.21.1`
+    - `undici` -> `8.14.0`
+    - `https-proxy-agent` -> `9.1.0`（HTTPS 正向代理）
+    - `lru-cache` -> `11.5.4`（DNS 缓存）
+    - `escape-string-regexp` -> `5.0.0`（域名匹配）
+* Undici 在等待连接时也会按整次请求的超时设置取消请求。依赖 `cause.code` 判断超时的调用方，请改查外层 `error.code`：整次请求超时为 `ECONNABORTED`，连接器先报告建连超时为 `UND_ERR_CONNECT_TIMEOUT`。
+* 基础环境要求为 Node.js >= 24.22.3、npm >= 11.19.1，使用方需将 `nstarter-core` 升至 1.4.0 或更高的 1.x 版本。
+
+#### nstarter-grpc v0.7.0
+
+* 升级 `@grpc/grpc-js` 至 1.14.7、`@grpc/proto-loader` 至 0.8.1。
+* 基础环境要求为 Node.js >= 24.22.3、npm >= 11.19.1，使用方需将 `nstarter-core` 升至 1.4.0 或更高的 1.x 版本。
+
 ## 2026-04 变更记录
 
 - ![nstarter-http-request](https://img.shields.io/badge/nstarter--http--request-v0%2E1%2E4-orange?logo=npm&style=flat)

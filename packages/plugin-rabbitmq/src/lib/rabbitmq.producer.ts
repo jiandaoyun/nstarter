@@ -1,11 +1,11 @@
 import { EventEmitter } from "events";
-import retry from 'async-retry';
 import type { Options } from 'amqplib';
 
-import { CustomProps, DefaultConfig, Priority, ProducerEvents } from '../constants';
-import type { IProduceHeaders, IProducerConfig, IQueueContext, IQueuePayload } from '../types';
-import type { RabbitMqQueue } from './rabbitmq.queue';
+import { CustomProps, DefaultConfig, Priority, ProducerEvents } from '../constants.js';
+import type { IProduceHeaders, IProducerConfig, IQueueContext, IQueuePayload } from '../types.js';
+import type { RabbitMqQueue } from './rabbitmq.queue.js';
 import type { BaseContext } from 'nstarter-core';
+import { retry } from '../utils.js';
 
 /**
  * 生产事件
@@ -77,25 +77,22 @@ export class RabbitMqProducer<T, C extends BaseContext = BaseContext> extends Ev
     /**
      * 发送队列消息
      * @param content - 内容
-     * @param context - 上下文
+     * @param context - 可选的消息上下文，省略时只发送消息内容
      */
     public async publish(content: IQueuePayload<T>, context?: IQueueContext<C>): Promise<void> {
         const o = this._options;
-        return retry(async () => {
+        await retry(async () => {
             this.emit(ProducerEvents.publish, content, context);
-            await this._queue.publish(content, context, this._getProduceOptions({}));
-        }, {
-            retries: o.pushRetryTimes,
-            minTimeout: o.pushRetryDelay,
-            randomize: false
-        });
+            const options = this._getProduceOptions({});
+            await this._queue.publish(content, context, options);
+        }, o.pushRetryTimes, o.pushRetryDelay);
     }
 
     /**
      * 队列生产者启动方法
      */
     public async setup(): Promise<void> {
-        return this._queue.waitForSetup();
+        return await this._queue.waitForSetup();
     }
 }
 

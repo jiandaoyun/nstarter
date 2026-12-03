@@ -10,11 +10,11 @@ import type {
     SecurityConfig,
     SsrfGuardResult,
     SsrfGuardValidateOptions
-} from '../types';
-import { SecurityError } from '../types';
-import { DnsValidator } from './dns.validator';
-import { IpValidator } from './ip.validator';
-import { UrlValidator } from './url.validator';
+} from '../types/index.js';
+import { SecurityError } from '../types/index.js';
+import { DnsValidator } from './dns.validator.js';
+import { IpValidator } from './ip.validator.js';
+import { UrlValidator } from './url.validator.js';
 
 /**
  * SSRF 防护类
