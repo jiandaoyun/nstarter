@@ -4,7 +4,7 @@
  * @date 2022/10/15
  */
 
-import type { IKeyedResource, IResource } from './types';
+import type { IKeyedResource, IResource } from './types.js';
 
 export class LockManager implements IResource {
     readonly #resources: IKeyedResource[];
