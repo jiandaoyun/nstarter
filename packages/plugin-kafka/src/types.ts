@@ -115,7 +115,14 @@ export type TProducerClientConfig = Omit<RdKafka.ProducerGlobalConfig, 'transact
     RdKafka.ProducerTopicConfig;
 
 /** connector 中内部 producer 的生命周期状态 */
-export type TProducerStatus = 'idle' | 'connecting' | 'connected' | 'closing';
+export const ProducerStatus = {
+    idle: 'idle',
+    connecting: 'connecting',
+    connected: 'connected',
+    closing: 'closing'
+} as const;
+
+export type TProducerStatus = (typeof ProducerStatus)[keyof typeof ProducerStatus];
 
 /**
  * ============== Consumer ==============
@@ -190,6 +197,14 @@ export type TConsumerClient =
     { readonly mode: ConsumerMode.pull, readonly client: TPullConsumer };
 
 /** 消费客户端的生命周期，invalid 表示主动拉取需要关闭并重新连接 */
-export type TConsumerStatus = 'idle' | 'connecting' | 'connected' | 'invalid' | 'closing';
+export const ConsumerStatus = {
+    idle: 'idle',
+    connecting: 'connecting',
+    connected: 'connected',
+    invalid: 'invalid',
+    closing: 'closing'
+} as const;
+
+export type TConsumerStatus = (typeof ConsumerStatus)[keyof typeof ConsumerStatus];
 
 export type TConsumerErrorPhase = 'process' | 'republish' | 'commit';

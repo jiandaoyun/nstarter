@@ -22,7 +22,7 @@ import {
     REVOKE_PARTITIONS_CODE,
     RetryMethod
 } from '../constants';
-import { ConsumerMode, parseHeader } from '../types';
+import { ConsumerMode, ConsumerStatus, parseHeader } from '../types';
 import type {
     ICallbackConsumerConfig,
     IConsumerConfig,
@@ -56,7 +56,7 @@ export declare interface KafkaConsumer {
 export class KafkaConsumer extends EventEmitter {
     private readonly _connector: KafkaConnector;
     private readonly _options: TConsumerOptions;
-    private _status: TConsumerStatus = 'idle';
+    private _status: TConsumerStatus = ConsumerStatus.idle;
     private _client: TConsumerClient | null = null;
     private _clientTask: Promise<void> = Promise.resolve();
     private _consumeTask: Promise<IKafkaMessage[]> | null = null;
@@ -107,11 +107,11 @@ export class KafkaConsumer extends EventEmitter {
      * 连接并订阅 topic，回调模式同时启动 eachMessage
      */
     public async start(): Promise<void> {
-        while (this._status === 'closing') {
+        while (this._status === ConsumerStatus.closing) {
             await this._clientTask;
         }
-        if (this._status === 'idle') {
-            this._status = 'connecting';
+        if (this._status === ConsumerStatus.idle) {
+            this._status = ConsumerStatus.connecting;
             this._clientTask = this._connect();
         }
         await this._clientTask;
@@ -122,12 +122,12 @@ export class KafkaConsumer extends EventEmitter {
      * 等待当前消费操作完成并断开连接
      */
     public async stop(): Promise<void> {
-        if (this._status === 'idle') {
+        if (this._status === ConsumerStatus.idle) {
             return;
         }
-        if (this._status !== 'closing') {
+        if (this._status !== ConsumerStatus.closing) {
             const connection = this._clientTask;
-            this._status = 'closing';
+            this._status = ConsumerStatus.closing;
             this._clientTask = this._disconnect(connection);
         }
         await this._clientTask;
@@ -142,11 +142,11 @@ export class KafkaConsumer extends EventEmitter {
             this._client = options.mode === ConsumerMode.callback
                 ? { mode: ConsumerMode.callback, client: await this._connectCallback(options) }
                 : { mode: ConsumerMode.pull, client: await this._connectPull(options) };
-            if (this._status === 'connecting') {
-                this._status = 'connected';
+            if (this._status === ConsumerStatus.connecting) {
+                this._status = ConsumerStatus.connected;
             }
         } catch (err) {
-            if (this._status === 'connecting') {
+            if (this._status === ConsumerStatus.connecting) {
                 this._resetClient();
             }
             throw err;
@@ -182,7 +182,7 @@ export class KafkaConsumer extends EventEmitter {
      */
     private _resetClient(): void {
         this._client = null;
-        this._status = 'idle';
+        this._status = ConsumerStatus.idle;
         this._clientTask = Promise.resolve();
     }
 
@@ -255,11 +255,11 @@ export class KafkaConsumer extends EventEmitter {
         if (this._options.mode !== ConsumerMode.pull) {
             throw new Error('Kafka consumer requires pull mode.');
         }
-        if (this._status === 'invalid') {
+        if (this._status === ConsumerStatus.invalid) {
             throw new Error('Stop and restart the Kafka consumer before consuming messages again.');
         }
         const client = this._client;
-        if (this._status !== 'connected' || client?.mode !== ConsumerMode.pull) {
+        if (this._status !== ConsumerStatus.connected || client?.mode !== ConsumerMode.pull) {
             throw new Error('Start the Kafka pull consumer before consuming messages.');
         }
         return client.client;
@@ -477,8 +477,8 @@ export class KafkaConsumer extends EventEmitter {
             }
         } catch (err) {
             // 批次中途失败后，需要重新连接才能从最后提交的位置继续
-            if (this._status === 'connected') {
-                this._status = 'invalid';
+            if (this._status === ConsumerStatus.connected) {
+                this._status = ConsumerStatus.invalid;
             }
             throw err;
         }
