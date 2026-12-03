@@ -2,63 +2,280 @@
 title: "变更记录"
 ---
 
-## 未发布
+## 2026-12 变更记录
+
+- ![nstarter-core](https://img.shields.io/badge/nstarter--core-v1%2E4%2E0-orange?logo=npm&style=flat)
+- ![nstarter](https://img.shields.io/badge/nstarter-v2%2E0%2E0-orange?logo=npm&style=flat)
+- ![nstarter-tsconfig](https://img.shields.io/badge/nstarter--tsconfig-v0%2E6%2E0-orange?logo=npm&style=flat)
+- ![nstarter-circular](https://img.shields.io/badge/nstarter--circular-v0%2E5%2E0-orange?logo=npm&style=flat)
+- ![nstarter-mongodb](https://img.shields.io/badge/nstarter--mongodb-v0%2E8%2E0-orange?logo=npm&style=flat)
+- ![nstarter-grpc](https://img.shields.io/badge/nstarter--grpc-v0%2E7%2E0-orange?logo=npm&style=flat)
+- ![nstarter-rabbitmq](https://img.shields.io/badge/nstarter--rabbitmq-v0%2E11%2E0-orange?logo=npm&style=flat)
+- ![nstarter-redis](https://img.shields.io/badge/nstarter--redis-v0%2E5%2E0-orange?logo=npm&style=flat)
+- ![nstarter-lock](https://img.shields.io/badge/nstarter--lock-v0%2E5%2E0-orange?logo=npm&style=flat)
+- ![nstarter-http-request](https://img.shields.io/badge/nstarter--http--request-v0%2E2%2E0-orange?logo=npm&style=flat)
+- ![nstarter-config](https://img.shields.io/badge/nstarter--config-v0%2E5%2E0-orange?logo=npm&style=flat)
+- ![nstarter-cache](https://img.shields.io/badge/nstarter--cache-v0%2E4%2E0-orange?logo=npm&style=flat)
+- ![nstarter-entity](https://img.shields.io/badge/nstarter--entity-v0%2E5%2E0-orange?logo=npm&style=flat)
+- ![nstarter-metrics](https://img.shields.io/badge/nstarter--metrics-v0%2E5%2E0-orange?logo=npm&style=flat)
+- ![nstarter-otel-trace](https://img.shields.io/badge/nstarter--otel--trace-v0%2E2%2E0-orange?logo=npm&style=flat)
+- ![nstarter-utils](https://img.shields.io/badge/nstarter--utils-v0%2E5%2E0-orange?logo=npm&style=flat)
+
+### 核心变更
+
+* 基础框架组件升级
+    - Node.js >= 24.22.3
+    - npm >= 11.19.1
+* 构建工具升级
+    - TypeScript -> 7.0.2
+    - Nx -> 24.1.0
+* 单元测试与覆盖率
+    - 测试框架由 Mocha、Japa 统一迁移至 Node.js 内置的 `node:test`，断言由 Chai 迁移至 `node:assert/strict`
+    - 覆盖率工具由 nyc 统一为 `c8`，按包生成 LCOV 和 HTML 报告，覆盖率位置映射到 TypeScript 源文件
 
 > [!NOTE]
-> 为后续兼容原生 ESM，各包升级时逐步为源码中的相对导入和再导出补全 `.js` 后缀。
+> - Node.js 原生 ESM 要求相对模块路径写明文件扩展名。源码中的相对导入和再导出补全 `.js` 后，编译产物可直接按文件名解析，为后续迁移原生 ESM 做准备。
+> - Core 及依赖它的扩展包继续让 `import` 和 `require` 共用 CommonJS 入口，使两种加载方式在同一进程中共享依赖注入容器和服务实例。
 
-### CI 构建环境
+**Breaking changes**
 
-* CI 切换至 Dockerfile 1.20 稳定语法，移除 `-labs`。使用内置 BuildKit 时，建议 Docker Engine 29.1+。
-* 文档站运行镜像升级至 `nginx:1.30.8-alpine`。
+* 运行与构建环境
+    - 升级前需将开发、CI 和部署环境对齐到上述 Node.js 和 npm 最低版本
+* 扩展包兼容范围
+    - 升级 MongoDB、gRPC、RabbitMQ、HTTP Request、Cache 或 OTel Trace 时，需同步安装 `nstarter-core >=1.4.0 <2.0.0`
 
-### 工程启动器
+#### nstarter-core v1.4.0
 
-#### 新特性
+* 组件更新
+    - `inversify` -> 8.3.0
+    - `winston` -> 3.19.0
+* 实现调整
+    - `requestId` 和 `traceId` 改用 Node.js 内置的 `crypto.randomUUID()` 生成
 
-* 部署支持预填工程参数、选装模块和安装策略。模板详情支持查询默认模块和模块依赖，并校验选装组合。
-* 提供中英文离线使用指南，部署和模板查询支持 JSON 结果。
-* 工程升级支持预览依赖变更，提供简短终端摘要及可保存的文本或 JSON 报告，附上游模板引用。
-* `add module` 支持向已有工程追加模块独立文件，预检目录及文件冲突，并报告共享代码、配置和依赖声明的位置。
+**Breaking changes**
 
-#### 命令变更
+* 直接调用 Inversify 7 容器 API 的项目，需按 v8 接口调整自定义容器代码。[Inversify 8 迁移说明](https://inversify.io/zh/docs/guides/migrating-from-v7/)
 
-* 列出缓存模板时，将 `list` 或 `ls` 替换为 `get templates`。
-* 自动化部署脚本中，将 `-y` 或 `--yes` 替换为 `--non-interactive`，并显式传入 `--install` 或 `--no-install`。
+### 开发工具升级
+
+#### nstarter v2.0.0（CLI）
+
+* 组件更新
+    - `nstarter-core` -> 1.4.0
+    - `glob` -> 15.0.0
+    - `inquirer` -> 14.3.1
+    - `js-yaml` -> 5.5.0
+    - `simple-git` -> 4.1.0
+* 新特性
+    - 工程部署
+        - `deploy` 支持预填工程参数、选装模块和安装策略，交互向导仅补问缺项
+    - 模板查询与模块追加
+        - `get template <name>` 支持查询默认模块、模块依赖，并校验选装组合
+        - `add module --dry-run` 可预览待追加文件、路径冲突和需要手动接入的代码位置
+    - 工程升级
+        - `upgrade --dry-run` 可预览依赖变更，默认保留工程已有的版本前缀
+        - `--strict` 按模板声明对齐版本
+        - `--format json` 和 `--output <path>` 可导出完整升级报告，包含上游模板引用
+    - 离线指南与输出
+        - `guide` 提供中英文离线指南
+        - 部署与模板查询支持 JSON 输出
+* 缺陷修复
+    - 修复交互式部署覆盖工程名称和目标目录的问题
+
+**Breaking changes**
+
+* 模板查询命令
+    - 使用 `list` 或 `ls` 列出缓存模板的脚本，改用 `get templates`
+* 非交互部署
+    - 自动化脚本将 `-y` 或 `--yes` 替换为 `--non-interactive`
+    - 显式传入 `--install` 或 `--no-install` 指定安装策略
+
+#### nstarter-tsconfig v0.6.0
+
+* 组件更新
+    - 基础和 CJS 模板改用 `module: node20`
+* 新特性
+    - 新增 `nstarter-tsconfig/npm`，用于生成 CJS 产物、类型声明和声明映射
+
+**Breaking changes**
+
+* 模板兼容性
+    - 基础、CJS 和 npm 模板要求 TypeScript >= 5.9
+    - 原先继承 CJS 模板并发布 `dist/types` 的包，改为继承 `nstarter-tsconfig/npm`
+
+#### nstarter-circular v0.5.0
+
+* 组件更新
+    - 工具以 ESM JavaScript 发布
+    - `chalk` -> 6.0.1
+    - `commander` -> 15.1.0
+    - `lodash` -> 4.18.1
+    - `ora` -> 10.0.0
+    - Madge 8 使用 TypeScript 5.9.3 解析被检查的项目
+* 缺陷修复
+    - 传入多个源路径时，逐一检查所有路径
+    - 修复多个依赖环共用模块时的绘图异常
+    - `--json` 可正常输出检测结果
+    - `--no-spinner` 可正常显示循环依赖路径
+    - 检测错误写入标准错误流
 
 ### 扩展包升级
 
-#### nstarter-lock v0.5.0
+#### nstarter-mongodb v0.8.0
 
-* 升级 `redis-semaphore` 至 6.0.0，使用方需将 `ioredis` 升至 6.1.0 或更高的 6.x 版本，Redis 服务端需达到 6.2。
-* 基础环境要求为 Node.js >= 24.22.3、npm >= 11.19.1。
+* 组件更新
+    - `mongoose` -> 9.13.1
+    - MongoDB Node.js 驱动 -> 7.9.1
+    - 移除旧版 Mongoose 回调使用的 `@mongoosejs/async-hooks` 补丁
+* 新特性
+    - 新增首次连接宽限期 `startupGraceMs`，启动网络故障持续至期限时记录一次错误日志
+    - 支持监听启动重试、恢复和运行期断连事件
+* 服务端兼容性验证
+    - MongoDB 8.3 已验证聚合表达式 `$map` 的 `arrayIndexAs` 参数
+    - MongoDB 9.0 已验证时序集合重命名
+* 弃用选项
+    - `findOneAndUpdate()` 和 `findOneAndReplace()` 的 `new`、`returnOriginal` 已弃用，改用 `returnDocument: 'before' | 'after'`
 
-#### nstarter-kafka v0.1.0-alpha.1
+**Breaking changes**
 
-* 首次预发布 Kafka 插件，基于 `@confluentinc/kafka-javascript` 1.11.0，支持 SASL 认证、按 topic 发送消息，以及创建回调消费和主动拉取消费客户端。
-
-#### nstarter-rabbitmq v0.11.0
-
-* 移除 `async-retry` 依赖，消费者本地重试的 `retry` 事件现在传递上一次处理失败的异常。
-* 升级 `amqp-connection-manager` 至 5.0.1、`amqplib` 至 2.4.3，采用 `amqplib` 自带的类型声明。
-* `heartbeatInterval: 0` 现在会关闭心跳。此前依赖服务端建议值的项目需显式配置正数秒数。
-* 基础环境要求为 Node.js >= 24.22.3、npm >= 11.19.1，使用方需将 `nstarter-core` 升至 1.4.0 或更高的 1.x 版本。
-
-#### nstarter-http-request v0.2.0
-
-* 组件依赖升级
-    - `axios` -> `1.21.1`
-    - `undici` -> `8.14.0`
-    - `https-proxy-agent` -> `9.1.0`（HTTPS 正向代理）
-    - `lru-cache` -> `11.5.4`（DNS 缓存）
-    - `escape-string-regexp` -> `5.0.0`（域名匹配）
-* Undici 在等待连接时也会按整次请求的超时设置取消请求。依赖 `cause.code` 判断超时的调用方，请改查外层 `error.code`：整次请求超时为 `ECONNABORTED`，连接器先报告建连超时为 `UND_ERR_CONNECT_TIMEOUT`。
-* 基础环境要求为 Node.js >= 24.22.3、npm >= 11.19.1，使用方需将 `nstarter-core` 升至 1.4.0 或更高的 1.x 版本。
+* 服务端版本
+    - 驱动要求 MongoDB >= 4.4，使用 4.2 的项目需先升级服务端
+* Mongoose 9 接口
+    - `updateOne()`、`updateMany()` 和 `findOneAndUpdate()` 使用数组更新管道时，需显式启用 `updatePipeline: true`
+    - 索引定义需移除 `Schema.index()` 的 `background` 选项
+    - [Mongoose 9 迁移说明](https://mongoosejs.com/docs/migrating_to_9.html)
 
 #### nstarter-grpc v0.7.0
 
-* 升级 `@grpc/grpc-js` 至 1.14.7、`@grpc/proto-loader` 至 0.8.1。
-* 基础环境要求为 Node.js >= 24.22.3、npm >= 11.19.1，使用方需将 `nstarter-core` 升至 1.4.0 或更高的 1.x 版本。
+* 组件更新
+    - `@grpc/grpc-js` -> 1.14.7
+    - `@grpc/proto-loader` -> 0.8.1
+
+#### nstarter-rabbitmq v0.11.0
+
+* 组件更新
+    - `amqp-connection-manager` -> 5.0.1
+    - `amqplib` -> 2.4.3，采用包自带的类型声明
+    - 移除消费者本地重试依赖 `async-retry`
+
+**Breaking changes**
+
+* 心跳配置
+    - `heartbeatInterval: 0` 现在会关闭心跳
+    - 此前依赖服务端建议值的项目需显式配置正数秒数
+* 消费者重试
+    - 本地重试的 `retry` 事件现在传递上一次处理失败的异常
+
+#### nstarter-redis v0.5.0
+
+* 组件更新
+    - `ioredis` -> 6.1.0
+* 新特性
+    - 默认使用 RESP2，通过 `protocol: 3` 启用 RESP3
+    - 经代理连接时，启用 RESP3 需要代理支持 `HELLO 3`
+    - RESP3 沿用兼容返回类型，例如 `ZSCORE` 仍返回字符串
+* 缺陷修复
+    - 修复集群模式下 `lazyConnect` 配置未生效的问题
+
+**Breaking changes**
+
+* Redis 服务端最低版本由 2.6.12 提高至 6.2。使用更早版本的项目需先升级服务端，RESP2 和 RESP3 均适用
+
+#### nstarter-lock v0.5.0
+
+* 组件更新
+    - `redis-semaphore` -> 6.0.0
+* 测试覆盖
+    - 真实 Redis 集成测试覆盖互斥锁竞争、续期、释放和信号量并发限制
+
+**Breaking changes**
+
+* 客户端依赖范围调整为 `ioredis ^6.1.0`，使用 5.x 的项目需同步升级客户端
+* Redis 服务端最低支持版本提高至 6.2
+
+#### nstarter-http-request v0.2.0
+
+* 组件更新
+    - `axios` -> 1.21.1
+    - `undici` -> 8.14.0
+    - `https-proxy-agent` -> 9.1.0（HTTPS 正向代理）
+    - `lru-cache` -> 11.5.4（DNS 缓存）
+    - `escape-string-regexp` -> 5.0.0（域名匹配）
+* 行为变更
+    - Undici 等待建立连接期间，整次请求超时会立即取消请求
+
+**Breaking changes**
+
+* Undici 超时错误判断
+    - 原先检查 `cause.code` 的调用方需改查外层 `error.code`
+        - 整次请求先超时，错误码为 `ECONNABORTED`
+        - 连接器先超时，错误码为 `UND_ERR_CONNECT_TIMEOUT`
+
+#### nstarter-config v0.5.0
+
+* 组件更新
+    - `chokidar` -> 6.0.0
+    - `js-yaml` -> 5.5.0
+* 缺陷修复
+    - `ConfigLoader` 移除对工程全局 `Constructor` 的依赖
+
+**Breaking changes**
+
+* YAML 配置迁移到 1.2 Core Schema
+    - 未加引号的日期按字符串读取
+    - 带下划线的数字（如 `1_000`）按字符串读取
+    - `<<` 按普通键读取，依赖合并键的配置需展开
+
+#### nstarter-cache v0.4.0
+
+* 组件更新
+    - 显式声明装饰器所需的 `reflect-metadata`，随组件一并安装
+
+#### nstarter-entity v0.5.0
+
+* 组件更新
+    - `ajv` -> 8.20.0
+    - `typescript-json-schema` -> 0.68.0
+* 缺陷修复
+    - `entityAttr` 移除对工程全局 `Constructor` 的依赖
+
+#### nstarter-metrics v0.5.0
+
+* 组件更新
+    - `prom-client` 迁移至 `@prometheus-io/client` 0.16.1
+
+**Breaking changes**
+
+* 带标签的指标类型
+    - 显式声明带标签的指标类型时需指定标签名，如 `Counter<'route'>`
+    - 使用 `labelNames` 声明标签时，可由 TypeScript 推断标签名
+
+#### nstarter-otel-trace v0.2.0
+
+* 组件更新
+    - NodeSDK 和 instrumentation -> 0.301.2
+    - 跟踪组件迁移至 `@opentelemetry/sdk-trace` 3.1
+* 缺陷修复
+    - 修复 `@span` 装饰方法的实例绑定
+    - 将延迟回调抛出的错误记录到 span
+
+**Breaking changes**
+
+* 下游自行创建 `SimpleSpanProcessor` 时，需改用 `{ exporter }` 形式的构造参数
+
+#### nstarter-utils v0.5.0
+
+* 模块入口调整
+    - `import` 使用原生 ESM 入口
+    - `require` 使用 CommonJS 入口
+
+### CI 构建环境
+
+* CI 镜像构建
+    - Dockerfile 切换至 1.20 稳定语法，移除 `-labs`
+    - 使用内置 BuildKit 时，建议 Docker Engine 29.1+
+* 文档站运行镜像
+    - nginx -> `1.30.8-alpine`
 
 ## 2026-04 变更记录
 
