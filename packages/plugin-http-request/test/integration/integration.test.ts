@@ -3,7 +3,8 @@
  * 注意：axios 使用 nock，undici 使用 MockAgent 进行 HTTP mock
  */
 
-import { expect } from 'chai';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 import nock from 'nock';
 import {
     MockAgent,
@@ -11,14 +12,15 @@ import {
     getGlobalDispatcher
 } from 'undici';
 import {
+    EClientAdapter,
     HttpError,
-    NsHttpClient
-} from '../../src';
-import { SecurityError } from '../../src';
-import { EClientAdapter } from '../../src';
+    NsHttpClient,
+    SecurityError
+} from 'nstarter-http-request';
 
-describe('NsHttpClient Integration Tests', function () {
-    this.timeout(10000);
+describe('NsHttpClient Integration Tests', {
+    timeout: 10000
+}, () => {
     let mockAgent: MockAgent;
     let originalDispatcher: any;
 
@@ -62,8 +64,8 @@ describe('NsHttpClient Integration Tests', function () {
             });
 
             const response = await client.get('https://httpbin.nstarter/get');
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
         });
 
         it('应该使用 undici 成功发送 GET 请求', async () => {
@@ -86,8 +88,8 @@ describe('NsHttpClient Integration Tests', function () {
             });
 
             const response = await client.get('https://httpbin.nstarter/get');
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
         });
 
         it('应该成功发送 POST 请求', async () => {
@@ -110,8 +112,8 @@ describe('NsHttpClient Integration Tests', function () {
             const response = await client.post('https://httpbin.nstarter/post', {
                 test: 'data'
             });
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
         });
     });
 
@@ -127,12 +129,7 @@ describe('NsHttpClient Integration Tests', function () {
                 logging: { enabled: false }
             });
 
-            try {
-                await client.get('http://127.0.0.1:8080');
-                expect.fail('Should have thrown SecurityError');
-            } catch (error) {
-                expect(error).to.be.instanceOf(SecurityError);
-            }
+            await assert.rejects(client.get('http://127.0.0.1:8080'), SecurityError);
         });
 
         it('应该阻止对私有 IP 地址的请求', async () => {
@@ -146,15 +143,10 @@ describe('NsHttpClient Integration Tests', function () {
                 logging: { enabled: false }
             });
 
-            try {
-                await client.get('http://192.168.1.1');
-                expect.fail('Should have thrown SecurityError');
-            } catch (error) {
-                expect(error).to.be.instanceOf(SecurityError);
-            }
+            await assert.rejects(client.get('http://192.168.1.1'), SecurityError);
         });
 
-        it('应该在启用时允许对私有 IP 的请求', async () => {
+        it('security: allow private addresses when configured', async () => {
             const client = new NsHttpClient({
                 adapter: EClientAdapter.axios,
                 security: {
@@ -165,14 +157,12 @@ describe('NsHttpClient Integration Tests', function () {
                 logging: { enabled: false }
             });
 
-            // 这个测试只是确保不会抛出 SecurityError
-            // 实际的连接可能失败（ECONNREFUSED），这是正常的
-            try {
-                await client.get('http://192.168.1.1:8080', { timeout: 1000 });
-            } catch (error: any) {
-                // 确保不是 SecurityError
-                expect(error).to.not.be.instanceOf(SecurityError);
-            }
+            const endpoint = nock('http://192.168.1.1:8080')
+                .get('/')
+                .reply(200);
+            const response = await client.get('http://192.168.1.1:8080');
+            assert.equal(response.status, 200);
+            endpoint.done();
         });
 
         it('应该强制执行白名单', async () => {
@@ -185,12 +175,7 @@ describe('NsHttpClient Integration Tests', function () {
                 logging: { enabled: false }
             });
 
-            try {
-                await client.get('https://google.com');
-                expect.fail('Should have thrown SecurityError');
-            } catch (error) {
-                expect(error).to.be.instanceOf(SecurityError);
-            }
+            await assert.rejects(client.get('https://google.com'), SecurityError);
         });
 
         it('应该强制执行黑名单', async () => {
@@ -203,12 +188,7 @@ describe('NsHttpClient Integration Tests', function () {
                 logging: { enabled: false }
             });
 
-            try {
-                await client.get('https://bad.example.com');
-                expect.fail('Should have thrown SecurityError');
-            } catch (error) {
-                expect(error).to.be.instanceOf(SecurityError);
-            }
+            await assert.rejects(client.get('https://bad.example.com'), SecurityError);
         });
     });
 
@@ -216,7 +196,7 @@ describe('NsHttpClient Integration Tests', function () {
         it('应该处理超时错误', async () => {
             nock('https://httpbin.nstarter')
                 .get('/delay/5')
-                .delayConnection(5000)
+                .delayConnection(300)
                 .reply(200);
 
             const client = new NsHttpClient({
@@ -228,12 +208,10 @@ describe('NsHttpClient Integration Tests', function () {
                 logging: { enabled: false }
             });
 
-            try {
-                await client.get('https://httpbin.nstarter/delay/5');
-                expect.fail('Should have thrown timeout error');
-            } catch (error: any) {
-                expect(error.message).to.match(/timeout|aborted/i);
-            }
+            await assert.rejects(client.get('https://httpbin.nstarter/delay/5'), (error: any) => {
+                assert.match(error.message, /timeout|aborted/i);
+                return true;
+            });
         });
 
         it('应该处理 404 错误', async () => {
@@ -249,14 +227,12 @@ describe('NsHttpClient Integration Tests', function () {
                 logging: { enabled: false }
             });
 
-            try {
-                await client.get('https://httpbin.nstarter/status/404');
-                expect.fail('Should have thrown 404 error');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.status).to.equal(404);
-                expect(error.response?.status).to.equal(404);
-            }
+            await assert.rejects(client.get('https://httpbin.nstarter/status/404'), (error: any) => {
+                assert.ok(error instanceof HttpError);
+                assert.equal(error.status, 404);
+                assert.equal(error.response?.status, 404);
+                return true;
+            });
         });
 
         it('应该处理网络错误', async () => {
@@ -273,12 +249,10 @@ describe('NsHttpClient Integration Tests', function () {
                 logging: { enabled: false }
             });
 
-            try {
-                await client.get('http://nonexistent-domain-12345.com');
-                expect.fail('Should have thrown network error');
-            } catch (error: any) {
-                expect(error.code).to.exist;
-            }
+            await assert.rejects(client.get('http://nonexistent-domain-12345.com'), (error: any) => {
+                assert.ok(error.code != null);
+                return true;
+            });
         });
     });
 
@@ -302,15 +276,13 @@ describe('NsHttpClient Integration Tests', function () {
                 logging: { enabled: false }
             });
 
-            try {
-                await client.get('https://httpbin.nstarter/status/503');
-                expect.fail('Should have thrown 503 error');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.status).to.equal(503);
-                expect(error.response?.status).to.equal(503);
-                expect(scope.isDone()).to.be.true;
-            }
+            await assert.rejects(client.get('https://httpbin.nstarter/status/503'), (error: any) => {
+                assert.ok(error instanceof HttpError);
+                assert.equal(error.status, 503);
+                assert.equal(error.response?.status, 503);
+                assert.equal(scope.isDone(), true);
+                return true;
+            });
         });
     });
 
@@ -329,8 +301,8 @@ describe('NsHttpClient Integration Tests', function () {
             });
 
             const response = await client.get('https://httpbin.nstarter/get');
-            expect(response.status).to.equal(200);
-            expect(response.data).to.have.property('adapter', 'axios');
+            assert.equal(response.status, 200);
+            assert.equal(response.data.adapter, 'axios');
         });
 
         it('应该与 undici 适配器一起工作', async () => {
@@ -349,8 +321,8 @@ describe('NsHttpClient Integration Tests', function () {
             });
 
             const response = await client.get('https://httpbin.nstarter/get');
-            expect(response.status).to.equal(200);
-            expect(response.data).to.have.property('adapter', 'undici');
+            assert.equal(response.status, 200);
+            assert.equal(response.data.adapter, 'undici');
         });
     });
 });

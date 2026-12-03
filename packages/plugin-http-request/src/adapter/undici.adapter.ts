@@ -5,21 +5,21 @@
 import type {
     HttpRequestOptions,
     HttpResponse
-} from '../types';
+} from '../types/index.js';
 import {
     HttpError,
     RequestTimeoutError,
     ResponseTooLargeError
-} from '../types';
-import { BaseHttpAdapter } from './base';
+} from '../types/index.js';
+import { BaseHttpAdapter } from './base.js';
 import undici, {
     Agent,
     ProxyAgent,
     type Dispatcher
 } from 'undici';
 import { STATUS_CODES } from 'http';
-import { EClientAdapter } from '../const';
-import { RedirectUtils } from '../utils';
+import { EClientAdapter } from '../const/index.js';
+import { RedirectUtils } from '../utils/index.js';
 
 interface RequestTimeoutState {
     signal?: AbortSignal;
@@ -237,7 +237,12 @@ export class UndiciAdapter extends BaseHttpAdapter {
     }
 
     /**
-     * 构建 Undici 请求选项
+     * 构建单次请求选项，由客户端逐跳处理重定向
+     * @param options - 本次请求的配置
+     * @param headers - 已标准化的请求头
+     * @param body - 已转换的请求体，未指定时不发送请求体
+     * @param dispatcher - 请求专用的调度器，未指定时使用全局调度器
+     * @param timeoutState - 整次请求的超时状态，未指定时不传入中断信号
      */
     private buildUndiciOptions(
         options: HttpRequestOptions,
@@ -245,7 +250,7 @@ export class UndiciAdapter extends BaseHttpAdapter {
         body: Dispatcher.DispatchOptions['body'],
         dispatcher?: Dispatcher,
         timeoutState?: RequestTimeoutState
-    ): Parameters<typeof undici.request>[1] {
+    ): Parameters<typeof undici.request<null>>[1] {
         const timeout = this.resolveUndiciTimeout(options);
         return {
             method: options.method as Dispatcher.HttpMethod,
@@ -253,7 +258,6 @@ export class UndiciAdapter extends BaseHttpAdapter {
             body,
             bodyTimeout: timeout,
             headersTimeout: timeout,
-            maxRedirections: this.requestConfig.maxRedirects,
             ...(timeoutState?.signal && { signal: timeoutState.signal }),
             ...(dispatcher && { dispatcher }),
         };

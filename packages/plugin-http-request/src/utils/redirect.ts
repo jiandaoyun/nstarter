@@ -1,10 +1,10 @@
 import type {
     HttpRequestOptions,
     HttpResponse
-} from '../types';
-import { HttpError } from '../types';
+} from '../types/index.js';
+import { HttpError } from '../types/index.js';
 import { Readable } from 'node:stream';
-import { EClientAdapter } from '../const';
+import { EClientAdapter } from '../const/index.js';
 
 /**
  * 交给调用方跟跳的状态码，与 undici 的 redirectableStatusCodes 一致。

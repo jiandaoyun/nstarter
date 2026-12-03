@@ -1,7 +1,8 @@
-import { expect } from 'chai';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { EClientAdapter, NsHttpClient } from '../src';
+import { EClientAdapter, NsHttpClient } from 'nstarter-http-request';
 
 describe('NsHttpClient 不限大小配置', () => {
     const responseSize = 50 * 1024 * 1024 + 1;
@@ -53,9 +54,9 @@ describe('NsHttpClient 不限大小配置', () => {
 
                 const response = await client.get<Buffer>(`${ url }/download`, { responseType: 'arraybuffer' });
 
-                expect(response.data.length).to.equal(responseSize);
-                expect(response.data[0]).to.equal(1);
-                expect(response.data[responseSize - 1]).to.equal(1);
+                assert.equal(response.data.length, responseSize);
+                assert.equal(response.data[0], 1);
+                assert.equal(response.data[responseSize - 1], 1);
             });
 
             it('请求体限制为 -1 时应完整上传超过默认 10 MiB 的内容', async () => {
@@ -69,7 +70,7 @@ describe('NsHttpClient 不限大小配置', () => {
                     `${ url }/upload`, Buffer.alloc(requestSize, 1)
                 );
 
-                expect(response.data.receivedBytes).to.equal(requestSize);
+                assert.equal(response.data.receivedBytes, requestSize);
             });
 
         });

@@ -2,19 +2,20 @@
  * Axios 适配器测试
  */
 
-import { expect } from 'chai';
+import { afterEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 import nock from 'nock';
-import { AxiosAdapter } from '../../src';
 import {
-    MAX_RESPONSE_SIZE_TOLERANCE_RATIO,
+    AxiosAdapter,
     HttpError,
+    MAX_RESPONSE_SIZE_TOLERANCE_RATIO,
     ResponseTooLargeError
-} from '../../src';
+} from 'nstarter-http-request';
 import type {
     RequestConfig,
     SecurityConfig,
     HttpRequestOptions
-} from '../../src';
+} from 'nstarter-http-request';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import {
     createServer,
@@ -54,13 +55,13 @@ describe('AxiosAdapter', () => {
     describe('构造函数和基础功能', () => {
         it('应该正确创建实例', () => {
             const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
-            expect(adapter).to.be.instanceOf(AxiosAdapter);
-            expect(adapter.name).to.equal('axios');
+            assert.ok(adapter instanceof AxiosAdapter);
+            assert.equal(adapter.name, 'axios');
         });
 
         it('应该检查 Axios 可用性', () => {
             const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
-            expect(adapter.isAvailable()).to.be.true;
+            assert.equal(adapter.isAvailable(), true);
         });
     });
 
@@ -80,10 +81,10 @@ describe('AxiosAdapter', () => {
                 url: 'https://httpbin.nstarter/get'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
-            expect(response.headers).to.be.an('object');
-            expect(response.statusText).to.be.a('string');
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
+            assert.ok(response.headers !== null && typeof response.headers === 'object' && !Array.isArray(response.headers));
+            assert.equal(typeof response.statusText, 'string');
         });
 
         it('应该正确处理查询参数', async () => {
@@ -106,12 +107,12 @@ describe('AxiosAdapter', () => {
                 }
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
             const data = response.data as any;
-            expect(data.args).to.exist;
-            expect(data.args.foo).to.equal('bar');
-            expect(data.args.num).to.equal('123');
-            expect(data.args.bool).to.equal('true');
+            assert.ok(data.args != null);
+            assert.equal(data.args.foo, 'bar');
+            assert.equal(data.args.num, '123');
+            assert.equal(data.args.bool, 'true');
         });
 
         it('应该正确处理自定义请求头', async () => {
@@ -139,10 +140,10 @@ describe('AxiosAdapter', () => {
                 }
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
             const data = response.data as any;
-            expect(data.headers).to.exist;
-            expect(data.headers['X-Custom-Header']).to.equal('test-value');
+            assert.ok(data.headers != null);
+            assert.equal(data.headers['X-Custom-Header'], 'test-value');
         });
     });
 
@@ -170,11 +171,11 @@ describe('AxiosAdapter', () => {
                 }
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
             const data = response.data as any;
-            expect(data.json).to.exist;
-            expect(data.json.test).to.equal('data');
-            expect(data.json.number).to.equal(42);
+            assert.ok(data.json != null);
+            assert.equal(data.json.test, 'data');
+            assert.equal(data.json.number, 42);
         });
 
         it('应该正确处理 JSON 请求体', async () => {
@@ -199,9 +200,9 @@ describe('AxiosAdapter', () => {
                 body: testData
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
             const data = response.data as any;
-            expect(data.json).to.deep.equal(testData);
+            assert.deepEqual(data.json, testData);
         });
 
         it('应该正确处理字符串请求体', async () => {
@@ -221,9 +222,9 @@ describe('AxiosAdapter', () => {
                 }
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
             const data = response.data as any;
-            expect(data.data).to.equal('plain text data');
+            assert.equal(data.data, 'plain text data');
         });
     });
 
@@ -242,7 +243,7 @@ describe('AxiosAdapter', () => {
                 body: { update: 'data' }
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
         });
 
         it('应该支持 DELETE 请求', async () => {
@@ -258,7 +259,7 @@ describe('AxiosAdapter', () => {
                 url: 'https://httpbin.nstarter/delete'
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
         });
 
         it('应该支持 PATCH 请求', async () => {
@@ -275,7 +276,7 @@ describe('AxiosAdapter', () => {
                 body: { patch: 'data' }
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
         });
     });
 
@@ -297,8 +298,8 @@ describe('AxiosAdapter', () => {
                 responseType: 'json'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.be.an('object');
+            assert.equal(response.status, 200);
+            assert.ok(response.data !== null && typeof response.data === 'object' && !Array.isArray(response.data));
         });
 
         it('应该正确处理文本响应', async () => {
@@ -313,9 +314,9 @@ describe('AxiosAdapter', () => {
                 responseType: 'text'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.be.a('string');
-            expect(response.data).to.include('html');
+            assert.equal(response.status, 200);
+            assert.equal(typeof response.data, 'string');
+            assert.ok(response.data.includes('html'));
         });
     });
 
@@ -331,7 +332,7 @@ describe('AxiosAdapter', () => {
                 url: 'https://httpbin.nstarter/status/200'
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
         });
 
         it('应该正确处理 404 Not Found', async () => {
@@ -341,17 +342,15 @@ describe('AxiosAdapter', () => {
 
             const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'https://httpbin.nstarter/status/404'
-                });
-                expect.fail('应该抛出 404 错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.status).to.equal(404);
-                expect(error.response?.status).to.equal(404);
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'https://httpbin.nstarter/status/404'
+            }), (error: any) => {
+                assert.ok(error instanceof HttpError);
+                assert.equal(error.status, 404);
+                assert.equal(error.response?.status, 404);
+                return true;
+            });
         });
 
         it('应该正确处理 500 Internal Server Error', async () => {
@@ -361,17 +360,15 @@ describe('AxiosAdapter', () => {
 
             const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'https://httpbin.nstarter/status/500'
-                });
-                expect.fail('应该抛出 500 错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.status).to.equal(500);
-                expect(error.response?.status).to.equal(500);
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'https://httpbin.nstarter/status/500'
+            }), (error: any) => {
+                assert.ok(error instanceof HttpError);
+                assert.equal(error.status, 500);
+                assert.equal(error.response?.status, 500);
+                return true;
+            });
         });
     });
 
@@ -379,22 +376,20 @@ describe('AxiosAdapter', () => {
         it('应该在超时时抛出错误', async () => {
             nock('https://httpbin.nstarter')
                 .get('/delay/10')
-                .delayConnection(5000) // 延迟5秒
+                .delayConnection(300)
                 .reply(200);
 
             const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'https://httpbin.nstarter/delay/10',
-                    timeout: 1000 // 1秒超时
-                });
-                expect.fail('应该抛出超时错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.message).to.match(/timeout|aborted/i);
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'https://httpbin.nstarter/delay/10',
+                timeout: 50
+            }), (error: any) => {
+                assert.ok(error instanceof HttpError);
+                assert.match(error.message, /timeout|aborted/i);
+                return true;
+            });
         });
 
         it('持续上传时应该按总时间超时', async () => {
@@ -427,17 +422,17 @@ describe('AxiosAdapter', () => {
             const started = Date.now();
 
             try {
-                await adapter.request({
+                await assert.rejects(adapter.request({
                     method: 'PUT',
                     url: `http://127.0.0.1:${ port }/upload`,
                     body,
                     timeout: 250
+                }), (error: any) => {
+                    assert.ok(error instanceof HttpError);
+                    assert.equal(error.code, 'ECONNABORTED');
+                    assert.ok(Date.now() - started < 500);
+                    return true;
                 });
-                expect.fail('应该在总超时时中止持续上传');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.code).to.equal('ECONNABORTED');
-                expect(Date.now() - started).to.be.lessThan(500);
             } finally {
                 clearInterval(feed);
                 body.destroy();
@@ -465,17 +460,15 @@ describe('AxiosAdapter', () => {
             };
             const adapter = new AxiosAdapter(config, defaultSecurityConfig);
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'https://httpbin.nstarter/status/503'
-                });
-                expect.fail('应该抛出 503 错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.status).to.equal(503);
-                expect(error.response?.status).to.equal(503);
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'https://httpbin.nstarter/status/503'
+            }), (error: any) => {
+                assert.ok(error instanceof HttpError);
+                assert.equal(error.status, 503);
+                assert.equal(error.response?.status, 503);
+                return true;
+            });
         });
     });
 
@@ -512,16 +505,14 @@ describe('AxiosAdapter', () => {
                 maxResponseBodySize: 10
             }, defaultSecurityConfig);
 
-            try {
-                await adapter.request({ method: 'GET', url, responseType: 'text' });
-                expect.fail('应该抛出响应体超限错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(ResponseTooLargeError);
-                expect(error.code).to.equal('ERR_BAD_RESPONSE');
-                expect(error.message).to.equal('maxContentLength size of 10 exceeded');
-                expect(error.retriable).to.equal(false);
-                expect(error.response).to.equal(undefined);
-            }
+            await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'text' }), (error: any) => {
+                assert.ok(error instanceof ResponseTooLargeError);
+                assert.equal(error.code, 'ERR_BAD_RESPONSE');
+                assert.equal(error.message, 'maxContentLength size of 10 exceeded');
+                assert.equal(error.retriable, false);
+                assert.equal(error.response, undefined);
+                return true;
+            });
         });
 
         it('响应体超限时不应触发重试', async () => {
@@ -539,14 +530,12 @@ describe('AxiosAdapter', () => {
                 retryDelay: 10
             }, defaultSecurityConfig);
 
-            try {
-                await adapter.request({ method: 'GET', url, responseType: 'text' });
-                expect.fail('应该抛出响应体超限错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(ResponseTooLargeError);
-                expect(error.retriable).to.equal(false);
-            }
-            expect(requestCount).to.equal(1);
+            await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'text' }), (error: any) => {
+                assert.ok(error instanceof ResponseTooLargeError);
+                assert.equal(error.retriable, false);
+                return true;
+            });
+            assert.equal(requestCount, 1);
         });
 
         it('Content-Length 声明超限时应在首个分块到达后立即中止，而不是等到下载超过上限', async () => {
@@ -562,17 +551,15 @@ describe('AxiosAdapter', () => {
             }, defaultSecurityConfig);
             const started = Date.now();
 
-            try {
-                await adapter.request({ method: 'GET', url, responseType: 'arraybuffer' });
-                expect.fail('应该抛出响应体超限错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(ResponseTooLargeError);
-                expect(error.code).to.equal('ERR_BAD_RESPONSE');
-                expect(error.message).to.equal(`maxContentLength size of ${ 10 * 1024 * 1024 } exceeded`);
-                expect(error.retriable).to.equal(false);
-                expect(error.response).to.equal(undefined);
-            }
-            expect(Date.now() - started).to.be.lessThan(1000);
+            await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'arraybuffer' }), (error: any) => {
+                assert.ok(error instanceof ResponseTooLargeError);
+                assert.equal(error.code, 'ERR_BAD_RESPONSE');
+                assert.equal(error.message, `maxContentLength size of ${ 10 * 1024 * 1024 } exceeded`);
+                assert.equal(error.retriable, false);
+                assert.equal(error.response, undefined);
+                return true;
+            });
+            assert.ok(Date.now() - started < 1000);
         });
 
         it('Content-Length 预检超限时不应触发重试', async () => {
@@ -589,13 +576,11 @@ describe('AxiosAdapter', () => {
                 retryDelay: 10
             }, defaultSecurityConfig);
 
-            try {
-                await adapter.request({ method: 'GET', url, responseType: 'text' });
-                expect.fail('应该抛出响应体超限错误');
-            } catch (error: any) {
-                expect(error.retriable).to.equal(false);
-            }
-            expect(requestCount).to.equal(1);
+            await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'text' }), (error: any) => {
+                assert.equal(error.retriable, false);
+                return true;
+            });
+            assert.equal(requestCount, 1);
         });
 
         it('HEAD 响应的 Content-Length 不应触发超限', async () => {
@@ -609,7 +594,7 @@ describe('AxiosAdapter', () => {
             }, defaultSecurityConfig);
 
             const response = await adapter.request({ method: 'HEAD', url });
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
         });
 
         it('stream 响应在未超限时不受 Content-Length 预检影响', async () => {
@@ -627,7 +612,7 @@ describe('AxiosAdapter', () => {
             for await (const chunk of response.data) {
                 total += (chunk as Buffer).length;
             }
-            expect(total).to.equal(2048);
+            assert.equal(total, 2048);
         });
 
         it('Content-Length 等于上限时应放行', async () => {
@@ -641,7 +626,7 @@ describe('AxiosAdapter', () => {
             }, defaultSecurityConfig);
 
             const response = await adapter.request<string>({ method: 'GET', url, responseType: 'text' });
-            expect(response.data).to.have.length(100);
+            assert.equal(response.data.length, 100);
         });
 
         it('gzip 响应解压后未超限、Content-Length 略大于上限时不应被预检误拒', async () => {
@@ -649,8 +634,8 @@ describe('AxiosAdapter', () => {
             const max = 64 * 1024;
             const raw = randomBytes(max);
             const compressed = gzipSync(raw);
-            expect(compressed.length).to.be.greaterThan(max);
-            expect(compressed.length - max).to.be.lessThan(Math.ceil(max * MAX_RESPONSE_SIZE_TOLERANCE_RATIO));
+            assert.ok(compressed.length > max);
+            assert.ok(compressed.length - max < Math.ceil(max * MAX_RESPONSE_SIZE_TOLERANCE_RATIO));
 
             const url = await startServer((_req, res) => {
                 res.writeHead(200, {
@@ -666,7 +651,7 @@ describe('AxiosAdapter', () => {
             }, defaultSecurityConfig);
 
             const response = await adapter.request<Buffer>({ method: 'GET', url, responseType: 'arraybuffer' });
-            expect(response.data.byteLength).to.equal(max);
+            assert.equal(response.data.byteLength, max);
         });
 
         it('Content-Length 超过上限加容差时应仍由预检提前中止', async () => {
@@ -686,14 +671,12 @@ describe('AxiosAdapter', () => {
             }, defaultSecurityConfig);
             const started = Date.now();
 
-            try {
-                await adapter.request({ method: 'GET', url, responseType: 'arraybuffer' });
-                expect.fail('应该抛出响应体超限错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(ResponseTooLargeError);
-                expect(error.retriable).to.equal(false);
-            }
-            expect(Date.now() - started).to.be.lessThan(1000);
+            await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'arraybuffer' }), (error: any) => {
+                assert.ok(error instanceof ResponseTooLargeError);
+                assert.equal(error.retriable, false);
+                return true;
+            });
+            assert.ok(Date.now() - started < 1000);
         });
 
         it('整次请求超时与预检同时启用时仍应报超时', async () => {
@@ -708,12 +691,10 @@ describe('AxiosAdapter', () => {
                 timeout: 100
             }, defaultSecurityConfig);
 
-            try {
-                await adapter.request({ method: 'GET', url, responseType: 'text' });
-                expect.fail('应该抛出超时错误');
-            } catch (error: any) {
-                expect(error.code).to.equal('ECONNABORTED');
-            }
+            await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'text' }), (error: any) => {
+                assert.equal(error.code, 'ECONNABORTED');
+                return true;
+            });
         });
 
         it('5xx 响应仍应按 retries 重试，不被误判为超限', async () => {
@@ -729,15 +710,13 @@ describe('AxiosAdapter', () => {
                 retryDelay: 10
             }, defaultSecurityConfig);
 
-            try {
-                await adapter.request({ method: 'GET', url });
-                expect.fail('应该抛出 503 错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.retriable).to.equal(true);
-                expect(error.status).to.equal(503);
-            }
-            expect(requestCount).to.equal(3);
+            await assert.rejects(adapter.request({ method: 'GET', url }), (error: any) => {
+                assert.ok(error instanceof HttpError);
+                assert.equal(error.retriable, true);
+                assert.equal(error.status, 503);
+                return true;
+            });
+            assert.equal(requestCount, 3);
         });
     });
 
@@ -749,31 +728,27 @@ describe('AxiosAdapter', () => {
 
             const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'http://this-domain-absolutely-does-not-exist-12345.com',
-                    timeout: 3000
-                });
-                expect.fail('应该抛出网络错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.code).to.exist;
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'http://this-domain-absolutely-does-not-exist-12345.com',
+                timeout: 3000
+            }), (error: any) => {
+                assert.ok(error instanceof HttpError);
+                assert.ok(error.code != null);
+                return true;
+            });
         });
 
         it('应该正确处理无效的 URL', async () => {
             const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'not-a-valid-url'
-                });
-                expect.fail('应该抛出错误');
-            } catch (error: any) {
-                expect(error).to.exist;
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'not-a-valid-url'
+            }), (error: any) => {
+                assert.ok(error != null);
+                return true;
+            });
         });
     });
 
@@ -784,7 +759,7 @@ describe('AxiosAdapter', () => {
             adapter.updateConfig({ timeout: 3000 });
 
             // 配置更新后应该生效（通过实际请求验证）
-            expect(adapter).to.exist;
+            assert.ok(adapter != null);
         });
 
         it('应该支持设置日志记录器', () => {
@@ -802,7 +777,7 @@ describe('AxiosAdapter', () => {
             };
 
             adapter.setLogger(mockLogger);
-            expect(adapter).to.exist;
+            assert.ok(adapter != null);
         });
     });
 
@@ -825,8 +800,8 @@ describe('AxiosAdapter', () => {
                 }
             });
 
-            expect(response.headers).to.be.an('object');
-            expect(response.headers['content-type']).to.exist;
+            assert.ok(response.headers !== null && typeof response.headers === 'object' && !Array.isArray(response.headers));
+            assert.ok(response.headers['content-type'] != null);
         });
     });
 
@@ -847,8 +822,8 @@ describe('AxiosAdapter', () => {
                 url: 'https://httpbin.nstarter/redirect/1'
             });
 
-            expect(response.status).to.equal(302);
-            expect(response.headers.location).to.equal('https://httpbin.nstarter/get');
+            assert.equal(response.status, 302);
+            assert.equal(response.headers.location, 'https://httpbin.nstarter/get');
         });
 
         it('应该把 304 交回调用方', async () => {
@@ -862,7 +837,7 @@ describe('AxiosAdapter', () => {
                 url: 'https://httpbin.nstarter/cached'
             });
 
-            expect(response.status).to.equal(304);
+            assert.equal(response.status, 304);
         });
     });
 
@@ -882,11 +857,11 @@ describe('AxiosAdapter', () => {
                 responseType: 'stream'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
             // 检查返回的是流对象
-            expect(response.data).to.have.property('on');
-            expect(response.data).to.have.property('read');
+            assert.ok('on' in response.data);
+            assert.ok('read' in response.data);
 
             // 读取流数据
             const chunks: Buffer[] = [];
@@ -896,7 +871,7 @@ describe('AxiosAdapter', () => {
                 });
                 response.data.on('end', () => {
                     const data = Buffer.concat(chunks).toString();
-                    expect(data).to.equal(testData);
+                    assert.equal(data, testData);
                     resolve();
                 });
                 response.data.on('error', reject);
@@ -919,8 +894,8 @@ describe('AxiosAdapter', () => {
                 responseType: 'stream'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
 
             // 读取流数据并验证大小
             let totalBytes = 0;
@@ -929,7 +904,7 @@ describe('AxiosAdapter', () => {
                     totalBytes += chunk.length;
                 });
                 response.data.on('end', () => {
-                    expect(totalBytes).to.equal(largeData.length);
+                    assert.equal(totalBytes, largeData.length);
                     resolve();
                 });
                 response.data.on('error', reject);
@@ -950,13 +925,13 @@ describe('AxiosAdapter', () => {
                 responseType: 'stream'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
 
             // 模拟流错误
             return new Promise<void>((resolve) => {
                 response.data.on('error', (error: Error) => {
-                    expect(error).to.exist;
+                    assert.ok(error != null);
                     resolve();
                 });
                 // 手动触发错误
@@ -986,9 +961,9 @@ describe('AxiosAdapter', () => {
                 }
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.headers['content-type']).to.include('text/event-stream');
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.headers['content-type'].includes('text/event-stream'));
+            assert.ok(response.data != null);
 
             // 读取 SSE 数据
             const chunks: Buffer[] = [];
@@ -998,9 +973,9 @@ describe('AxiosAdapter', () => {
                 });
                 response.data.on('end', () => {
                     const data = Buffer.concat(chunks).toString();
-                    expect(data).to.include('data: event 1');
-                    expect(data).to.include('data: event 2');
-                    expect(data).to.include('data: event 3');
+                    assert.ok(data.includes('data: event 1'));
+                    assert.ok(data.includes('data: event 2'));
+                    assert.ok(data.includes('data: event 3'));
                     resolve();
                 });
                 response.data.on('error', reject);
@@ -1022,8 +997,8 @@ describe('AxiosAdapter', () => {
                 responseType: 'stream'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
 
             // 解析 SSE 事件
             const events: string[] = [];
@@ -1037,12 +1012,12 @@ describe('AxiosAdapter', () => {
                     events.push(...parts.filter(p => p.trim()));
                 });
                 response.data.on('end', () => {
-                    expect(events.length).to.be.greaterThan(0);
+                    assert.ok(events.length > 0);
                     // 验证事件格式
                     const firstEvent = events[0];
-                    expect(firstEvent).to.include('id: 1');
-                    expect(firstEvent).to.include('event: message');
-                    expect(firstEvent).to.include('data: {"type":"test"}');
+                    assert.ok(firstEvent.includes('id: 1'));
+                    assert.ok(firstEvent.includes('event: message'));
+                    assert.ok(firstEvent.includes('data: {"type":"test"}'));
                     resolve();
                 });
                 response.data.on('error', reject);
@@ -1070,8 +1045,8 @@ describe('AxiosAdapter', () => {
                 responseType: 'stream'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
 
             // 统计接收的事件数量
             let eventCount = 0;
@@ -1086,7 +1061,7 @@ describe('AxiosAdapter', () => {
                     }
                 });
                 response.data.on('end', () => {
-                    expect(eventCount).to.equal(10);
+                    assert.equal(eventCount, 10);
                     resolve();
                 });
                 response.data.on('error', reject);
@@ -1111,15 +1086,15 @@ describe('AxiosAdapter', () => {
 
             const adapter = new AxiosAdapter(config, defaultSecurityConfig);
             // 只验证配置是否正确创建，不实际发送请求
-            expect(adapter).to.exist;
-            expect(adapter.isAvailable()).to.be.true;
+            assert.ok(adapter != null);
+            assert.equal(adapter.isAvailable(), true);
         });
 
         it('应该支持正向代理配置（验证配置应用）', () => {
             const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
             // 验证适配器可以接受正向代理元数据
-            expect(adapter).to.exist;
-            expect(adapter.isAvailable()).to.be.true;
+            assert.ok(adapter != null);
+            assert.equal(adapter.isAvailable(), true);
         });
     });
 
@@ -1144,10 +1119,10 @@ describe('AxiosAdapter', () => {
                 url: 'https://example.com'
             } satisfies HttpRequestOptions);
 
-            expect(httpError).to.be.instanceOf(HttpError);
-            expect(httpError.code).to.equal('ECONNRESET');
-            expect(httpError.response?.status).to.equal(500);
-            expect(httpError.response?.headers?.['x-test']).to.equal('1');
+            assert.ok(httpError instanceof HttpError);
+            assert.equal(httpError.code, 'ECONNRESET');
+            assert.equal(httpError.response?.status, 500);
+            assert.equal(httpError.response?.headers?.['x-test'], '1');
         });
 
         it('handleAxiosError 非 axios 错误应返回 UNKNOWN_ERROR', () => {
@@ -1161,8 +1136,8 @@ describe('AxiosAdapter', () => {
                 url: 'https://example.com'
             } satisfies HttpRequestOptions);
 
-            expect(httpError.code).to.equal('UNKNOWN_ERROR');
-            expect(httpError.message).to.equal('oops');
+            assert.equal(httpError.code, 'UNKNOWN_ERROR');
+            assert.equal(httpError.message, 'oops');
         });
 
         it('configureAxiosProxy 无全局代理时应禁用默认代理', () => {
@@ -1174,7 +1149,7 @@ describe('AxiosAdapter', () => {
                 url: 'https://example.com'
             } satisfies HttpRequestOptions);
 
-            expect(axiosConfig.proxy).to.be.false;
+            assert.equal(axiosConfig.proxy, false);
         });
 
         it('applyForwardProxy 应处理 HTTPS 正向代理', () => {
@@ -1185,8 +1160,8 @@ describe('AxiosAdapter', () => {
                 isHttps: true
             });
 
-            expect(axiosConfig.httpsAgent).to.be.instanceOf(HttpsProxyAgent);
-            expect(axiosConfig.proxy).to.be.false;
+            assert.ok(axiosConfig.httpsAgent instanceof HttpsProxyAgent);
+            assert.equal(axiosConfig.proxy, false);
         });
 
         it('applyForwardProxy 应处理 HTTP 正向代理并解析认证', () => {
@@ -1197,13 +1172,13 @@ describe('AxiosAdapter', () => {
                 isHttps: false
             });
 
-            expect(axiosConfig.proxy).to.deep.include({
+            assert.partialDeepStrictEqual(axiosConfig.proxy, {
                 host: 'proxy.example.com',
                 port: 8080,
                 protocol: 'http'
             });
-            expect(axiosConfig.proxy.auth?.username).to.equal('user');
-            expect(axiosConfig.proxy.auth?.password).to.equal('pa$s');
+            assert.equal(axiosConfig.proxy.auth?.username, 'user');
+            assert.equal(axiosConfig.proxy.auth?.password, 'pa$s');
         });
 
         it('buildProxyConfig 应生成带认证的配置', () => {
@@ -1218,7 +1193,7 @@ describe('AxiosAdapter', () => {
                 }
             });
 
-            expect(proxyConfig).to.deep.equal({
+            assert.deepEqual(proxyConfig, {
                 host: 'proxy.local',
                 port: 3128,
                 protocol: 'http',
@@ -1237,7 +1212,7 @@ describe('AxiosAdapter', () => {
                 });
                 throw new Error('should throw');
             } catch (error) {
-                expect((error as Error).message).to.include('Axios is not available');
+                assert.ok((error as Error).message.includes('Axios is not available'));
             }
         });
 
@@ -1258,7 +1233,7 @@ describe('AxiosAdapter', () => {
                 url: 'https://example.com'
             } satisfies HttpRequestOptions);
 
-            expect(axiosConfig.proxy).to.deep.include({
+            assert.partialDeepStrictEqual(axiosConfig.proxy, {
                 host: 'proxy.example.com',
                 port: 8080,
                 protocol: 'http'
@@ -1280,8 +1255,8 @@ describe('AxiosAdapter', () => {
                 }
             } satisfies HttpRequestOptions);
 
-            expect(axiosConfig.httpsAgent).to.exist;
-            expect(axiosConfig.proxy).to.equal(false);
+            assert.ok(axiosConfig.httpsAgent != null);
+            assert.equal(axiosConfig.proxy, false);
         });
 
         it('buildAxiosConfig 应应用默认超时和响应类型为空路径', () => {
@@ -1291,8 +1266,8 @@ describe('AxiosAdapter', () => {
                 url: 'https://example.com'
             } satisfies HttpRequestOptions, 'https://example.com');
 
-            expect(config.timeout).to.equal(defaultRequestConfig.timeout);
-            expect(config.responseType).to.be.undefined;
+            assert.equal(config.timeout, defaultRequestConfig.timeout);
+            assert.equal(config.responseType, undefined);
         });
 
         it('buildAxiosConfig 未配置 timeout 时不应传递超时配置', () => {
@@ -1304,7 +1279,7 @@ describe('AxiosAdapter', () => {
                 url: 'https://example.com'
             } satisfies HttpRequestOptions, 'https://example.com');
 
-            expect(config).not.to.have.property('timeout');
+            assert.ok(!('timeout' in config));
         });
 
         it('handleAxiosError 非 axios 错误应返回 UNKNOWN_ERROR（无 message）', () => {
@@ -1316,8 +1291,8 @@ describe('AxiosAdapter', () => {
                 url: 'https://example.com'
             } satisfies HttpRequestOptions);
 
-            expect(httpError.code).to.equal('UNKNOWN_ERROR');
-            expect(httpError.message).to.equal('Unknown error');
+            assert.equal(httpError.code, 'UNKNOWN_ERROR');
+            assert.equal(httpError.message, 'Unknown error');
         });
 
         it('handleAxiosError isAxiosError 但无 code 时应回落 AXIOS_ERROR', () => {
@@ -1338,8 +1313,8 @@ describe('AxiosAdapter', () => {
                 url: 'https://example.com'
             } satisfies HttpRequestOptions);
 
-            expect(httpError.code).to.equal('AXIOS_ERROR');
-            expect(httpError.response?.status).to.equal(400);
+            assert.equal(httpError.code, 'AXIOS_ERROR');
+            assert.equal(httpError.response?.status, 400);
         });
     });
 });

@@ -1,11 +1,11 @@
 import {
     compileIpv4Ranges,
     compileIpv6Ranges,
-} from '../utils/ip.range';
+} from '../utils/ip.range.js';
 import type {
     CompiledIpv4Range,
     CompiledIpv6Range
-} from '../types';
+} from '../types/index.js';
 
 /**
  * 私有 IP 地址范围（RFC 1918）

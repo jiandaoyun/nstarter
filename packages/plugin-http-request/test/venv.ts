@@ -6,7 +6,7 @@
 import {
     BaseLogger,
     ELogLevel
-} from '../src';
+} from 'nstarter-http-request';
 
 // 测试logger
 export class TestLogger extends BaseLogger {

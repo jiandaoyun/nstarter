@@ -4,16 +4,16 @@
 
 import { promises as dns } from 'node:dns';
 import { LRUCache } from 'lru-cache';
-import { CommonUtils } from '../utils';
+import { CommonUtils } from '../utils/index.js';
 import {
     DEFAULT_DNS_CACHE_TTL,
     DEFAULT_DNS_RESOLVE_TIMEOUT,
     DEFAULT_DNS_CACHE_MAX_SIZE
-} from '../const';
+} from '../const/index.js';
 import type {
     DnsResult
-} from '../types';
-import { IpValidator } from './ip.validator';
+} from '../types/index.js';
+import { IpValidator } from './ip.validator.js';
 
 
 /**

@@ -2,7 +2,7 @@
  * 错误类型定义
  */
 
-import type { HttpRequestOptions, HttpResponse } from './request_response';
+import type { HttpRequestOptions, HttpResponse } from './request_response.js';
 
 /**
  * HTTP 错误
@@ -64,16 +64,16 @@ export class ResponseTooLargeError extends HttpError {
  */
 export class RequestTimeoutError extends HttpError {
     /**
-     * @param timeout 整次请求的超时时间（毫秒）
-     * @param request 请求选项
-     * @param cause 底层错误
+     * 创建整次请求超时错误
+     * @param timeout - 整次请求的超时时间（毫秒），未配置时为 undefined
+     * @param request - 触发超时的请求选项
+     * @param cause - 请求中断时收到的底层错误，未提供时为 undefined
      */
     constructor(
         public readonly timeout: number | undefined,
         request: HttpRequestOptions,
         public readonly cause?: unknown
     ) {
-        // cause 保留底层错误，调用方可以据此判断超时发生在哪个阶段, 比如TCP 建连阶段超时为 UND_ERR_CONNECT_TIMEOUT
         super(
             `timeout of ${ timeout }ms exceeded`,
             'ECONNABORTED',

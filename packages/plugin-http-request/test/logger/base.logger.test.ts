@@ -2,23 +2,24 @@
  * 基础日志记录器测试
  */
 
-import { expect } from 'chai';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 import {
     ELogLevel,
     NullLogger
-} from '../../src';
-import { TestLogger } from '../venv';
+} from 'nstarter-http-request';
+import { TestLogger } from '../venv.js';
 
 describe('BaseLogger', () => {
     describe('构造函数', () => {
         it('应该使用默认日志级别 INFO', () => {
             const logger = new TestLogger();
-            expect(logger.getMinLevel()).to.equal(ELogLevel.INFO);
+            assert.equal(logger.getMinLevel(), ELogLevel.INFO);
         });
 
         it('应该使用指定的日志级别', () => {
             const logger = new TestLogger(ELogLevel.DEBUG);
-            expect(logger.getMinLevel()).to.equal(ELogLevel.DEBUG);
+            assert.equal(logger.getMinLevel(), ELogLevel.DEBUG);
         });
 
         it('应该支持所有日志级别', () => {
@@ -26,7 +27,7 @@ describe('BaseLogger', () => {
 
             for (const level of levels) {
                 const logger = new TestLogger(level);
-                expect(logger.getMinLevel()).to.equal(level);
+                assert.equal(logger.getMinLevel(), level);
             }
         });
     });
@@ -34,13 +35,13 @@ describe('BaseLogger', () => {
     describe('setMinLevel', () => {
         it('应该能够更改日志级别', () => {
             const logger = new TestLogger(ELogLevel.INFO);
-            expect(logger.getMinLevel()).to.equal(ELogLevel.INFO);
+            assert.equal(logger.getMinLevel(), ELogLevel.INFO);
 
             logger.setMinLevel(ELogLevel.DEBUG);
-            expect(logger.getMinLevel()).to.equal(ELogLevel.DEBUG);
+            assert.equal(logger.getMinLevel(), ELogLevel.DEBUG);
 
             logger.setMinLevel(ELogLevel.ERROR);
-            expect(logger.getMinLevel()).to.equal(ELogLevel.ERROR);
+            assert.equal(logger.getMinLevel(), ELogLevel.ERROR);
         });
 
         it('应该立即影响日志过滤行为', () => {
@@ -48,28 +49,28 @@ describe('BaseLogger', () => {
 
             // 初始状态，不应记录 INFO
             logger.info('Info message 1');
-            expect(logger.logs).to.have.lengthOf(0);
+            assert.equal(logger.logs.length, 0);
 
             // 更改为 INFO 级别
             logger.setMinLevel(ELogLevel.INFO);
             logger.info('Info message 2');
-            expect(logger.logs).to.have.lengthOf(1);
-            expect(logger.logs[0].message).to.equal('Info message 2');
+            assert.equal(logger.logs.length, 1);
+            assert.equal(logger.logs[0].message, 'Info message 2');
         });
     });
 
     describe('getMinLevel', () => {
         it('应该返回当前的最小日志级别', () => {
             const logger = new TestLogger(ELogLevel.WARN);
-            expect(logger.getMinLevel()).to.equal(ELogLevel.WARN);
+            assert.equal(logger.getMinLevel(), ELogLevel.WARN);
         });
 
         it('应该反映通过 setMinLevel 的更改', () => {
             const logger = new TestLogger(ELogLevel.INFO);
-            expect(logger.getMinLevel()).to.equal(ELogLevel.INFO);
+            assert.equal(logger.getMinLevel(), ELogLevel.INFO);
 
             logger.setMinLevel(ELogLevel.DEBUG);
-            expect(logger.getMinLevel()).to.equal(ELogLevel.DEBUG);
+            assert.equal(logger.getMinLevel(), ELogLevel.DEBUG);
         });
     });
 
@@ -82,7 +83,7 @@ describe('BaseLogger', () => {
             logger.warn('Warn');
             logger.error('Error');
 
-            expect(logger.logs).to.have.lengthOf(4);
+            assert.equal(logger.logs.length, 4);
         });
 
         it('INFO 级别应该记录 INFO、WARN、ERROR', () => {
@@ -93,10 +94,10 @@ describe('BaseLogger', () => {
             logger.warn('Warn');
             logger.error('Error');
 
-            expect(logger.logs).to.have.lengthOf(3);
-            expect(logger.logs[0].level).to.equal(ELogLevel.INFO);
-            expect(logger.logs[1].level).to.equal(ELogLevel.WARN);
-            expect(logger.logs[2].level).to.equal(ELogLevel.ERROR);
+            assert.equal(logger.logs.length, 3);
+            assert.equal(logger.logs[0].level, ELogLevel.INFO);
+            assert.equal(logger.logs[1].level, ELogLevel.WARN);
+            assert.equal(logger.logs[2].level, ELogLevel.ERROR);
         });
 
         it('WARN 级别应该记录 WARN、ERROR', () => {
@@ -107,9 +108,9 @@ describe('BaseLogger', () => {
             logger.warn('Warn');
             logger.error('Error');
 
-            expect(logger.logs).to.have.lengthOf(2);
-            expect(logger.logs[0].level).to.equal(ELogLevel.WARN);
-            expect(logger.logs[1].level).to.equal(ELogLevel.ERROR);
+            assert.equal(logger.logs.length, 2);
+            assert.equal(logger.logs[0].level, ELogLevel.WARN);
+            assert.equal(logger.logs[1].level, ELogLevel.ERROR);
         });
 
         it('ERROR 级别应该只记录 ERROR', () => {
@@ -120,8 +121,8 @@ describe('BaseLogger', () => {
             logger.warn('Warn');
             logger.error('Error');
 
-            expect(logger.logs).to.have.lengthOf(1);
-            expect(logger.logs[0].level).to.equal(ELogLevel.ERROR);
+            assert.equal(logger.logs.length, 1);
+            assert.equal(logger.logs[0].level, ELogLevel.ERROR);
         });
     });
 
@@ -139,7 +140,7 @@ describe('BaseLogger', () => {
                 logger.error('Error');
 
                 // 应该记录从当前级别到 ERROR 的所有日志
-                expect(logger.logs).to.have.lengthOf(4 - i);
+                assert.equal(logger.logs.length, 4 - i);
             }
         });
     });
@@ -151,8 +152,8 @@ describe('BaseLogger', () => {
 
             logger.info('Test message', meta);
 
-            expect(logger.logs).to.have.lengthOf(1);
-            expect(logger.logs[0].meta).to.deep.equal(meta);
+            assert.equal(logger.logs.length, 1);
+            assert.deepEqual(logger.logs[0].meta, meta);
         });
 
         it('应该处理 undefined 元数据', () => {
@@ -160,8 +161,8 @@ describe('BaseLogger', () => {
 
             logger.info('Test message');
 
-            expect(logger.logs).to.have.lengthOf(1);
-            expect(logger.logs[0].meta).to.be.undefined;
+            assert.equal(logger.logs.length, 1);
+            assert.equal(logger.logs[0].meta, undefined);
         });
 
         it('应该处理空对象元数据', () => {
@@ -169,8 +170,8 @@ describe('BaseLogger', () => {
 
             logger.info('Test message', {});
 
-            expect(logger.logs).to.have.lengthOf(1);
-            expect(logger.logs[0].meta).to.deep.equal({});
+            assert.equal(logger.logs.length, 1);
+            assert.deepEqual(logger.logs[0].meta, {});
         });
     });
 });
@@ -180,65 +181,65 @@ describe('NullLogger', () => {
         const logger = new NullLogger();
         // 不应该抛出错误，也不应该有任何副作用
         // @ts-ignore
-        expect(() => logger.debug('Debug message')).to.not.throw();
+        assert.doesNotThrow(() => logger.debug('Debug message'));
     });
 
     it('应该不记录任何 info 日志', () => {
         const logger = new NullLogger();
         // @ts-ignore
-        expect(() => logger.info('Info message')).to.not.throw();
+        assert.doesNotThrow(() => logger.info('Info message'));
     });
 
     it('应该不记录任何 warn 日志', () => {
         const logger = new NullLogger();
         // @ts-ignore
-        expect(() => logger.warn('Warn message')).to.not.throw();
+        assert.doesNotThrow(() => logger.warn('Warn message'));
     });
 
     it('应该不记录任何 error 日志', () => {
         const logger = new NullLogger();
         // @ts-ignore
-        expect(() => logger.error('Error message')).to.not.throw();
+        assert.doesNotThrow(() => logger.error('Error message'));
     });
 
     it('应该接受但忽略元数据', () => {
         const logger = new NullLogger();
         const meta = { key: 'value' };
         // @ts-ignore
-        expect(() => logger.debug('Message', meta)).to.not.throw();
+        assert.doesNotThrow(() => logger.debug('Message', meta));
         // @ts-ignore
-        expect(() => logger.info('Message', meta)).to.not.throw();
+        assert.doesNotThrow(() => logger.info('Message', meta));
         // @ts-ignore
-        expect(() => logger.warn('Message', meta)).to.not.throw();
+        assert.doesNotThrow(() => logger.warn('Message', meta));
         // @ts-ignore
-        expect(() => logger.error('Message', meta)).to.not.throw();
+        assert.doesNotThrow(() => logger.error('Message', meta));
     });
 
     it('应该能被用作 ILogger 接口的实现', () => {
         const logger: any = new NullLogger();
 
         // 验证实现了所有必需的方法
-        expect(logger.debug).to.be.a('function');
-        expect(logger.info).to.be.a('function');
-        expect(logger.warn).to.be.a('function');
-        expect(logger.error).to.be.a('function');
+        assert.equal(typeof logger.debug, 'function');
+        assert.equal(typeof logger.info, 'function');
+        assert.equal(typeof logger.warn, 'function');
+        assert.equal(typeof logger.error, 'function');
     });
 });
 
 describe('ELogLevel 枚举', () => {
     it('应该包含所有日志级别', () => {
-        expect(ELogLevel.DEBUG).to.equal('debug');
-        expect(ELogLevel.INFO).to.equal('info');
-        expect(ELogLevel.WARN).to.equal('warn');
-        expect(ELogLevel.ERROR).to.equal('error');
+        assert.equal(ELogLevel.DEBUG, 'debug');
+        assert.equal(ELogLevel.INFO, 'info');
+        assert.equal(ELogLevel.WARN, 'warn');
+        assert.equal(ELogLevel.ERROR, 'error');
     });
 
     it('应该有正确的字符串值', () => {
         const levels = Object.values(ELogLevel);
-        expect(levels).to.include('debug');
-        expect(levels).to.include('info');
-        expect(levels).to.include('warn');
-        expect(levels).to.include('error');
+        assert.ok(levels.includes(ELogLevel.DEBUG));
+        assert.ok(levels.includes(ELogLevel.INFO));
+        assert.ok(levels.includes(ELogLevel.WARN));
+        assert.ok(levels.includes(ELogLevel.ERROR));
     });
 });
 

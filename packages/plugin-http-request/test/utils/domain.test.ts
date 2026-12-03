@@ -2,8 +2,9 @@
  * 域名匹配工具函数测试
  */
 
-import { expect } from 'chai';
-import { DomainUtils } from '../../src';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { DomainUtils } from 'nstarter-http-request';
 
 describe('createDomainMatchers (通配符模式)', () => {
     describe('精确匹配模式', () => {
@@ -11,25 +12,25 @@ describe('createDomainMatchers (通配符模式)', () => {
             const domains = ['www.example.com', 'api.github.com'];
             const regexps = DomainUtils.createDomainMatchers(domains);
 
-            expect(regexps).to.have.lengthOf(2);
-            expect(regexps[0].test('www.example.com')).to.be.true;
-            expect(regexps[0].test('api.example.com')).to.be.false;
-            expect(regexps[0].test('www.example.com.cn')).to.be.false;
-            expect(regexps[0].test('subdomain.www.example.com')).to.be.false;
+            assert.equal(regexps.length, 2);
+            assert.equal(regexps[0].test('www.example.com'), true);
+            assert.equal(regexps[0].test('api.example.com'), false);
+            assert.equal(regexps[0].test('www.example.com.cn'), false);
+            assert.equal(regexps[0].test('subdomain.www.example.com'), false);
 
-            expect(regexps[1].test('api.github.com')).to.be.true;
-            expect(regexps[1].test('www.github.com')).to.be.false;
+            assert.equal(regexps[1].test('api.github.com'), true);
+            assert.equal(regexps[1].test('www.github.com'), false);
         });
 
         it('应该处理大小写不敏感的域名', () => {
             const domains = ['Example.COM', 'API.GitHub.COM'];
             const regexps = DomainUtils.createDomainMatchers(domains);
 
-            expect(regexps[0].test('example.com')).to.be.true;
-            expect(regexps[0].test('Example.COM')).to.be.true;
-            expect(regexps[0].test('EXAMPLE.COM')).to.be.true;
-            expect(regexps[1].test('api.github.com')).to.be.true;
-            expect(regexps[1].test('API.GitHub.COM')).to.be.true;
+            assert.equal(regexps[0].test('example.com'), true);
+            assert.equal(regexps[0].test('Example.COM'), true);
+            assert.equal(regexps[0].test('EXAMPLE.COM'), true);
+            assert.equal(regexps[1].test('api.github.com'), true);
+            assert.equal(regexps[1].test('API.GitHub.COM'), true);
         });
     });
 
@@ -38,38 +39,38 @@ describe('createDomainMatchers (通配符模式)', () => {
             const domains = ['*.example.com', '*.github.io'];
             const regexps = DomainUtils.createDomainMatchers(domains);
 
-            expect(regexps).to.have.lengthOf(2);
+            assert.equal(regexps.length, 2);
 
             // 应该只匹配一级子域名，不包括根域名和多级子域名
-            expect(regexps[0].test('www.example.com')).to.be.true; // ✅ 一级子域名
-            expect(regexps[0].test('api.example.com')).to.be.true; // ✅ 一级子域名
-            expect(regexps[0].test('sub.example.com')).to.be.true; // ✅ 一级子域名
-            expect(regexps[0].test('api.sub.example.com')).to.be.false; // ❌ 多级子域名
-            expect(regexps[0].test('deep.api.sub.example.com')).to.be.false; // ❌ 多级子域名
-            expect(regexps[0].test('example.com')).to.be.false; // ❌ 不匹配根域名
-            expect(regexps[0].test('notexample.com')).to.be.false;
+            assert.equal(regexps[0].test('www.example.com'), true); // ✅ 一级子域名
+            assert.equal(regexps[0].test('api.example.com'), true); // ✅ 一级子域名
+            assert.equal(regexps[0].test('sub.example.com'), true); // ✅ 一级子域名
+            assert.equal(regexps[0].test('api.sub.example.com'), false); // ❌ 多级子域名
+            assert.equal(regexps[0].test('deep.api.sub.example.com'), false); // ❌ 多级子域名
+            assert.equal(regexps[0].test('example.com'), false); // ❌ 不匹配根域名
+            assert.equal(regexps[0].test('notexample.com'), false);
 
-            expect(regexps[1].test('user.github.io')).to.be.true; // ✅ 一级子域名
-            expect(regexps[1].test('docs.user.github.io')).to.be.false; // ❌ 多级子域名
-            expect(regexps[1].test('github.io')).to.be.false; // ❌ 不匹配根域名
+            assert.equal(regexps[1].test('user.github.io'), true); // ✅ 一级子域名
+            assert.equal(regexps[1].test('docs.user.github.io'), false); // ❌ 多级子域名
+            assert.equal(regexps[1].test('github.io'), false); // ❌ 不匹配根域名
         });
 
         it('应该正确转义特殊字符', () => {
             const domains = ['*.example-test.com'];
             const regexps = DomainUtils.createDomainMatchers(domains);
 
-            expect(regexps[0].test('api.example-test.com')).to.be.true;
-            expect(regexps[0].test('api.exampleXtest.com')).to.be.false; // - 不应被当作通配符
+            assert.equal(regexps[0].test('api.example-test.com'), true);
+            assert.equal(regexps[0].test('api.exampleXtest.com'), false); // - 不应被当作通配符
         });
 
         it('应该处理大小写（通配符模式）', () => {
             const domains = ['*.Example.COM'];
             const regexps = DomainUtils.createDomainMatchers(domains);
 
-            expect(regexps[0].test('api.example.com')).to.be.true;
-            expect(regexps[0].test('api.Example.COM')).to.be.true;
-            expect(regexps[0].test('API.EXAMPLE.COM')).to.be.true;
-            expect(regexps[0].test('example.com')).to.be.false;
+            assert.equal(regexps[0].test('api.example.com'), true);
+            assert.equal(regexps[0].test('api.Example.COM'), true);
+            assert.equal(regexps[0].test('API.EXAMPLE.COM'), true);
+            assert.equal(regexps[0].test('example.com'), false);
         });
     });
 
@@ -82,20 +83,20 @@ describe('createDomainMatchers (通配符模式)', () => {
             ];
             const regexps = DomainUtils.createDomainMatchers(domains);
 
-            expect(regexps).to.have.lengthOf(3);
+            assert.equal(regexps.length, 3);
 
             // 精确匹配
-            expect(regexps[0].test('exact.example.com')).to.be.true;
-            expect(regexps[0].test('other.example.com')).to.be.false;
+            assert.equal(regexps[0].test('exact.example.com'), true);
+            assert.equal(regexps[0].test('other.example.com'), false);
 
             // 通配符匹配（只匹配一级子域名）
-            expect(regexps[1].test('www.suffix.com')).to.be.true; // ✅ 一级子域名
-            expect(regexps[1].test('api.www.suffix.com')).to.be.false; // ❌ 多级子域名
-            expect(regexps[1].test('suffix.com')).to.be.false; // ❌ 不匹配根域名
+            assert.equal(regexps[1].test('www.suffix.com'), true); // ✅ 一级子域名
+            assert.equal(regexps[1].test('api.www.suffix.com'), false); // ❌ 多级子域名
+            assert.equal(regexps[1].test('suffix.com'), false); // ❌ 不匹配根域名
 
             // 精确匹配
-            expect(regexps[2].test('api.test.com')).to.be.true;
-            expect(regexps[2].test('www.test.com')).to.be.false;
+            assert.equal(regexps[2].test('api.test.com'), true);
+            assert.equal(regexps[2].test('www.test.com'), false);
         });
     });
 
@@ -109,22 +110,22 @@ describe('createDomainMatchers (通配符模式)', () => {
             ];
             const regexps = DomainUtils.createDomainMatchers(domains);
 
-            expect(regexps[0].test('test[bracket].com')).to.be.true;
-            expect(regexps[1].test('test(paren).com')).to.be.true;
-            expect(regexps[2].test('test+plus.com')).to.be.true;
-            expect(regexps[3].test('test?question.com')).to.be.true;
+            assert.equal(regexps[0].test('test[bracket].com'), true);
+            assert.equal(regexps[1].test('test(paren).com'), true);
+            assert.equal(regexps[2].test('test+plus.com'), true);
+            assert.equal(regexps[3].test('test?question.com'), true);
 
             // 特殊字符不应作为正则通配符
-            expect(regexps[0].test('testXbracketY.com')).to.be.false;
+            assert.equal(regexps[0].test('testXbracketY.com'), false);
         });
 
         it('应该正确转义通配符模式中的特殊字符', () => {
             const domains = ['*.test-site.com', '*.test_site.com'];
             const regexps = DomainUtils.createDomainMatchers(domains);
 
-            expect(regexps[0].test('api.test-site.com')).to.be.true;
-            expect(regexps[0].test('api.testXsite.com')).to.be.false;
-            expect(regexps[1].test('api.test_site.com')).to.be.true;
+            assert.equal(regexps[0].test('api.test-site.com'), true);
+            assert.equal(regexps[0].test('api.testXsite.com'), false);
+            assert.equal(regexps[1].test('api.test_site.com'), true);
         });
     });
 
@@ -133,24 +134,25 @@ describe('createDomainMatchers (通配符模式)', () => {
             const domains: string[] = [];
             const regexps = DomainUtils.createDomainMatchers(domains);
 
-            expect(regexps).to.be.an('array').that.is.empty;
+            assert.ok(Array.isArray(regexps));
+            assert.equal(regexps.length, 0);
         });
 
         it('应该处理单个域名', () => {
             const domains = ['single.com'];
             const regexps = DomainUtils.createDomainMatchers(domains);
 
-            expect(regexps).to.have.lengthOf(1);
-            expect(regexps[0].test('single.com')).to.be.true;
-            expect(regexps[0].test('api.single.com')).to.be.false;
+            assert.equal(regexps.length, 1);
+            assert.equal(regexps[0].test('single.com'), true);
+            assert.equal(regexps[0].test('api.single.com'), false);
         });
 
         it('应该处理带空格的域名（自动 trim）', () => {
             const domains = [' example.com ', ' *.test.com '];
             const regexps = DomainUtils.createDomainMatchers(domains);
 
-            expect(regexps[0].test('example.com')).to.be.true;
-            expect(regexps[1].test('api.test.com')).to.be.true;
+            assert.equal(regexps[0].test('example.com'), true);
+            assert.equal(regexps[1].test('api.test.com'), true);
         });
 
         it('应该正确区分精确匹配和通配符匹配', () => {
@@ -158,14 +160,14 @@ describe('createDomainMatchers (通配符模式)', () => {
             const regexps = DomainUtils.createDomainMatchers(domains);
 
             // 精确匹配：只匹配 example.com
-            expect(regexps[0].test('example.com')).to.be.true;
-            expect(regexps[0].test('api.example.com')).to.be.false;
+            assert.equal(regexps[0].test('example.com'), true);
+            assert.equal(regexps[0].test('api.example.com'), false);
 
             // 通配符匹配：只匹配一级子域名，不匹配根域名和多级子域名
-            expect(regexps[1].test('api.example.com')).to.be.true; // ✅ 一级子域名
-            expect(regexps[1].test('www.example.com')).to.be.true; // ✅ 一级子域名
-            expect(regexps[1].test('test.api.example.com')).to.be.false; // ❌ 多级子域名
-            expect(regexps[1].test('example.com')).to.be.false; // ❌ 根域名
+            assert.equal(regexps[1].test('api.example.com'), true); // ✅ 一级子域名
+            assert.equal(regexps[1].test('www.example.com'), true); // ✅ 一级子域名
+            assert.equal(regexps[1].test('test.api.example.com'), false); // ❌ 多级子域名
+            assert.equal(regexps[1].test('example.com'), false); // ❌ 根域名
         });
     });
 });
@@ -176,25 +178,25 @@ describe('createLegacyDomainMatchers (传统模式，用于正向代理)', () =>
             const domains = ['www.example.com', 'api.github.com'];
             const regexps = DomainUtils.createLegacyDomainMatchers(domains);
 
-            expect(regexps).to.have.lengthOf(2);
-            expect(regexps[0].test('www.example.com')).to.be.true;
-            expect(regexps[0].test('api.example.com')).to.be.false;
-            expect(regexps[0].test('www.example.com.cn')).to.be.false;
-            expect(regexps[0].test('subdomain.www.example.com')).to.be.false;
+            assert.equal(regexps.length, 2);
+            assert.equal(regexps[0].test('www.example.com'), true);
+            assert.equal(regexps[0].test('api.example.com'), false);
+            assert.equal(regexps[0].test('www.example.com.cn'), false);
+            assert.equal(regexps[0].test('subdomain.www.example.com'), false);
 
-            expect(regexps[1].test('api.github.com')).to.be.true;
-            expect(regexps[1].test('www.github.com')).to.be.false;
+            assert.equal(regexps[1].test('api.github.com'), true);
+            assert.equal(regexps[1].test('www.github.com'), false);
         });
 
         it('应该处理大小写不敏感的域名', () => {
             const domains = ['Example.COM', 'API.GitHub.COM'];
             const regexps = DomainUtils.createLegacyDomainMatchers(domains);
 
-            expect(regexps[0].test('example.com')).to.be.true;
-            expect(regexps[0].test('Example.COM')).to.be.true;
-            expect(regexps[0].test('EXAMPLE.COM')).to.be.true;
-            expect(regexps[1].test('api.github.com')).to.be.true;
-            expect(regexps[1].test('API.GitHub.COM')).to.be.true;
+            assert.equal(regexps[0].test('example.com'), true);
+            assert.equal(regexps[0].test('Example.COM'), true);
+            assert.equal(regexps[0].test('EXAMPLE.COM'), true);
+            assert.equal(regexps[1].test('api.github.com'), true);
+            assert.equal(regexps[1].test('API.GitHub.COM'), true);
         });
     });
 
@@ -203,29 +205,29 @@ describe('createLegacyDomainMatchers (传统模式，用于正向代理)', () =>
             const domains = ['.example.com', '.github.io'];
             const regexps = DomainUtils.createLegacyDomainMatchers(domains);
 
-            expect(regexps).to.have.lengthOf(2);
+            assert.equal(regexps.length, 2);
 
             // 应该匹配以该后缀结尾的域名
-            expect(regexps[0].test('www.example.com')).to.be.true;
-            expect(regexps[0].test('.example.com')).to.be.true;
-            expect(regexps[0].test('sub.example.com')).to.be.true;
-            expect(regexps[0].test('api.sub.example.com')).to.be.true;
-            expect(regexps[0].test('deep.api.sub.example.com')).to.be.true;
-            expect(regexps[0].test('example.com')).to.be.false; // 不匹配根域名
-            expect(regexps[0].test('notexample.com')).to.be.false;
+            assert.equal(regexps[0].test('www.example.com'), true);
+            assert.equal(regexps[0].test('.example.com'), true);
+            assert.equal(regexps[0].test('sub.example.com'), true);
+            assert.equal(regexps[0].test('api.sub.example.com'), true);
+            assert.equal(regexps[0].test('deep.api.sub.example.com'), true);
+            assert.equal(regexps[0].test('example.com'), false); // 不匹配根域名
+            assert.equal(regexps[0].test('notexample.com'), false);
 
-            expect(regexps[1].test('.github.io')).to.be.true;
-            expect(regexps[1].test('user.github.io')).to.be.true;
-            expect(regexps[1].test('docs.user.github.io')).to.be.true;
-            expect(regexps[1].test('github.io')).to.be.false;
+            assert.equal(regexps[1].test('.github.io'), true);
+            assert.equal(regexps[1].test('user.github.io'), true);
+            assert.equal(regexps[1].test('docs.user.github.io'), true);
+            assert.equal(regexps[1].test('github.io'), false);
         });
 
         it('应该正确转义特殊字符', () => {
             const domains = ['.example-test.com'];
             const regexps = DomainUtils.createLegacyDomainMatchers(domains);
 
-            expect(regexps[0].test('.example-test.com')).to.be.true;
-            expect(regexps[0].test('.exampleXtest.com')).to.be.false;
+            assert.equal(regexps[0].test('.example-test.com'), true);
+            assert.equal(regexps[0].test('.exampleXtest.com'), false);
         });
     });
 
@@ -234,17 +236,17 @@ describe('createLegacyDomainMatchers (传统模式，用于正向代理)', () =>
             const domains = ['192.168.0.', '172.16.'];
             const regexps = DomainUtils.createLegacyDomainMatchers(domains);
 
-            expect(regexps).to.have.lengthOf(2);
+            assert.equal(regexps.length, 2);
 
-            expect(regexps[0].test('192.168.0.')).to.be.true;
-            expect(regexps[0].test('192.168.0.1')).to.be.true;
-            expect(regexps[0].test('192.168.0.255')).to.be.true;
-            expect(regexps[0].test('192.168.1.1')).to.be.false;
-            expect(regexps[0].test('10.0.0.1')).to.be.false;
+            assert.equal(regexps[0].test('192.168.0.'), true);
+            assert.equal(regexps[0].test('192.168.0.1'), true);
+            assert.equal(regexps[0].test('192.168.0.255'), true);
+            assert.equal(regexps[0].test('192.168.1.1'), false);
+            assert.equal(regexps[0].test('10.0.0.1'), false);
 
-            expect(regexps[1].test('172.16.')).to.be.true;
-            expect(regexps[1].test('172.16.0.1')).to.be.true;
-            expect(regexps[1].test('172.17.0.1')).to.be.false;
+            assert.equal(regexps[1].test('172.16.'), true);
+            assert.equal(regexps[1].test('172.16.0.1'), true);
+            assert.equal(regexps[1].test('172.17.0.1'), false);
         });
     });
 
@@ -257,20 +259,20 @@ describe('createLegacyDomainMatchers (传统模式，用于正向代理)', () =>
             ];
             const regexps = DomainUtils.createLegacyDomainMatchers(domains);
 
-            expect(regexps).to.have.lengthOf(3);
+            assert.equal(regexps.length, 3);
 
             // 精确匹配
-            expect(regexps[0].test('exact.example.com')).to.be.true;
-            expect(regexps[0].test('other.example.com')).to.be.false;
+            assert.equal(regexps[0].test('exact.example.com'), true);
+            assert.equal(regexps[0].test('other.example.com'), false);
 
             // 后缀匹配
-            expect(regexps[1].test('.suffix.com')).to.be.true;
-            expect(regexps[1].test('www.suffix.com')).to.be.true;
-            expect(regexps[1].test('suffix.com')).to.be.false;
+            assert.equal(regexps[1].test('.suffix.com'), true);
+            assert.equal(regexps[1].test('www.suffix.com'), true);
+            assert.equal(regexps[1].test('suffix.com'), false);
 
             // 前缀匹配
-            expect(regexps[2].test('192.168.1.1')).to.be.true;
-            expect(regexps[2].test('10.0.0.1')).to.be.false;
+            assert.equal(regexps[2].test('192.168.1.1'), true);
+            assert.equal(regexps[2].test('10.0.0.1'), false);
         });
     });
 });

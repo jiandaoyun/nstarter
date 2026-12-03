@@ -102,7 +102,7 @@ const client = new NsHttpClient({
 - `retries`: 请求失败时的重试次数
 - `retryDelay`: 重试延迟时间（毫秒）
 - `maxRedirects`: 最大重定向次数
-- `maxRequestBodySize`: 最大请求体大小限制（字节），`-1` 表示不限制，其他值必须为正数
+- `maxRequestBodySize` 指定 Axios 上传请求体的字节数上限，`-1` 表示不限制。Undici 适配器目前不执行此上限。
 - `maxResponseBodySize`: 最大响应体大小限制（字节），`-1` 表示不限制，其他值必须为正数
 - `proxy`: HTTP 代理配置（注意：这与正向代理不同，详见 [正向代理配置](../proxy)）
 
@@ -150,6 +150,6 @@ const client = new NsHttpClient({
 | `retries` | `0` | 默认不重试 |
 | `retryDelay` | `1000` | 重试延迟时间，默认 1 秒（1000 毫秒） |
 | `maxRedirects` | `5` | 最大重定向次数，默认 5 次 |
-| `maxRequestBodySize` | `10485760` | 最大请求体大小，默认 10MB（10 * 1024 * 1024 字节）；`-1` 表示不限制 |
+| `maxRequestBodySize` | `10485760` | Axios 上传上限，默认 10 MiB，`-1` 表示不限制 |
 | `maxResponseBodySize` | `52428800` | 最大响应体大小，默认 50MB（50 * 1024 * 1024 字节）；`-1` 表示不限制 |
 | `proxy` | `undefined` | 默认不使用 HTTP 代理 |

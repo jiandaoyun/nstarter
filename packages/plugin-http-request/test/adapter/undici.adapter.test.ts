@@ -3,7 +3,8 @@
  * 使用 undici 官方的 MockAgent 进行 HTTP mock
  */
 
-import { expect } from 'chai';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 import {
     MockAgent,
     setGlobalDispatcher,
@@ -19,16 +20,16 @@ import {
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
-import { UndiciAdapter } from '../../src';
 import {
     HttpError,
     RequestTimeoutError,
-    ResponseTooLargeError
-} from '../../src';
+    ResponseTooLargeError,
+    UndiciAdapter
+} from 'nstarter-http-request';
 import type {
     RequestConfig,
     SecurityConfig
-} from '../../src';
+} from 'nstarter-http-request';
 
 const startChunkedServer = async (
     intervalMs: number,
@@ -142,13 +143,13 @@ describe('UndiciAdapter', () => {
     describe('构造函数和基础功能', () => {
         it('应该正确创建实例', () => {
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            expect(adapter).to.be.instanceOf(UndiciAdapter);
-            expect(adapter.name).to.equal('undici');
+            assert.ok(adapter instanceof UndiciAdapter);
+            assert.equal(adapter.name, 'undici');
         });
 
         it('应该检查 Undici 可用性', () => {
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            expect(adapter.isAvailable()).to.be.true;
+            assert.equal(adapter.isAvailable(), true);
         });
     });
 
@@ -170,10 +171,10 @@ describe('UndiciAdapter', () => {
                 url: 'https://httpbin.nstarter/get'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
-            expect(response.headers).to.be.an('object');
-            expect(response.statusText).to.be.a('string');
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
+            assert.ok(response.headers !== null && typeof response.headers === 'object' && !Array.isArray(response.headers));
+            assert.equal(typeof response.statusText, 'string');
         });
 
         it('应该正确处理查询参数', async () => {
@@ -197,12 +198,12 @@ describe('UndiciAdapter', () => {
                 }
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
             const data = response.data as any;
-            expect(data.args).to.exist;
-            expect(data.args.foo).to.equal('bar');
-            expect(data.args.num).to.equal('123');
-            expect(data.args.bool).to.equal('true');
+            assert.ok(data.args != null);
+            assert.equal(data.args.foo, 'bar');
+            assert.equal(data.args.num, '123');
+            assert.equal(data.args.bool, 'true');
         });
 
         it('应该正确处理自定义请求头', async () => {
@@ -231,10 +232,10 @@ describe('UndiciAdapter', () => {
                 }
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
             const data = response.data as any;
-            expect(data.headers).to.exist;
-            expect(data.headers['X-Custom-Header']).to.equal('test-value');
+            assert.ok(data.headers != null);
+            assert.equal(data.headers['X-Custom-Header'], 'test-value');
         });
     });
 
@@ -259,11 +260,11 @@ describe('UndiciAdapter', () => {
                 }
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
             const data = response.data as any;
-            expect(data.json).to.exist;
-            expect(data.json.test).to.equal('data');
-            expect(data.json.number).to.equal(42);
+            assert.ok(data.json != null);
+            assert.equal(data.json.test, 'data');
+            assert.equal(data.json.number, 42);
         });
 
         it('应该自动设置 Content-Type 为 JSON', async () => {
@@ -283,9 +284,9 @@ describe('UndiciAdapter', () => {
                 body: { test: 'data' }
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
             const data = response.data as any;
-            expect(data.headers['Content-Type']).to.include('application/json');
+            assert.ok(data.headers['Content-Type'].includes('application/json'));
         });
 
         it('应该正确处理字符串请求体', async () => {
@@ -308,9 +309,9 @@ describe('UndiciAdapter', () => {
                 }
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
             const data = response.data as any;
-            expect(data.data).to.equal('plain text data');
+            assert.equal(data.data, 'plain text data');
         });
 
         it('应该正确处理数组请求体', async () => {
@@ -330,9 +331,9 @@ describe('UndiciAdapter', () => {
                 body: [{ test: 'data' }]
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
             const data = response.data as any;
-            expect(data.json[0].test).to.equal('data');
+            assert.equal(data.json[0].test, 'data');
         });
 
         it('应该保留 URLSearchParams 请求体', async () => {
@@ -344,8 +345,8 @@ describe('UndiciAdapter', () => {
             const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
             const preparedBody = (adapter as any).prepareBody(body, headers);
 
-            expect(preparedBody).to.equal(body);
-            expect(headers['Content-Type']).to.equal('application/x-www-form-urlencoded');
+            assert.equal(preparedBody, body);
+            assert.equal(headers['Content-Type'], 'application/x-www-form-urlencoded');
         });
 
         it('应该保留 Buffer 请求体', () => {
@@ -353,7 +354,7 @@ describe('UndiciAdapter', () => {
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
             const preparedBody = (adapter as any).prepareBody(body, {});
 
-            expect(preparedBody).to.equal(body);
+            assert.equal(preparedBody, body);
         });
 
         it('应该保留流式请求体', () => {
@@ -361,7 +362,7 @@ describe('UndiciAdapter', () => {
             const body = Readable.from(['stream data']);
             const preparedBody = (adapter as any).prepareBody(body, {});
 
-            expect(preparedBody).to.equal(body);
+            assert.equal(preparedBody, body);
         });
 
         it('应该保留类实例请求体', () => {
@@ -373,7 +374,7 @@ describe('UndiciAdapter', () => {
             const body = new CustomBody();
             const preparedBody = (adapter as any).prepareBody(body, {});
 
-            expect(preparedBody).to.equal(body);
+            assert.equal(preparedBody, body);
         });
     });
 
@@ -395,7 +396,7 @@ describe('UndiciAdapter', () => {
                 body: { update: 'data' }
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
         });
 
         it('应该支持 DELETE 请求', async () => {
@@ -413,7 +414,7 @@ describe('UndiciAdapter', () => {
                 url: 'https://httpbin.nstarter/delete'
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
         });
 
         it('应该支持 PATCH 请求', async () => {
@@ -433,7 +434,7 @@ describe('UndiciAdapter', () => {
                 body: { patch: 'data' }
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
         });
     });
 
@@ -459,8 +460,8 @@ describe('UndiciAdapter', () => {
                 responseType: 'json'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.be.an('object');
+            assert.equal(response.status, 200);
+            assert.ok(response.data !== null && typeof response.data === 'object' && !Array.isArray(response.data));
         });
 
         it('responseType 为 json 时应该兼容 200 空响应体', async () => {
@@ -477,8 +478,8 @@ describe('UndiciAdapter', () => {
                 responseType: 'json'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.equal('');
+            assert.equal(response.status, 200);
+            assert.equal(response.data, '');
         });
 
         it('responseType 为 json 时应该兼容非 JSON 文本响应', async () => {
@@ -497,8 +498,8 @@ describe('UndiciAdapter', () => {
                 responseType: 'json'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.equal('not json');
+            assert.equal(response.status, 200);
+            assert.equal(response.data, 'not json');
         });
 
         it('应该正确处理文本响应', async () => {
@@ -517,9 +518,9 @@ describe('UndiciAdapter', () => {
                 responseType: 'text'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.be.a('string');
-            expect(response.data).to.include('html');
+            assert.equal(response.status, 200);
+            assert.equal(typeof response.data, 'string');
+            assert.ok(response.data.includes('html'));
         });
 
         it('响应体超过 maxResponseBodySize 时应该抛出 HttpError', async () => {
@@ -536,19 +537,17 @@ describe('UndiciAdapter', () => {
                 maxResponseBodySize: 10
             }, defaultSecurityConfig);
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'https://httpbin.nstarter/large-text',
-                    responseType: 'text'
-                });
-                expect.fail('应该抛出响应体超限错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.code).to.equal('ERR_BAD_RESPONSE');
-                expect(error.message).to.equal('maxContentLength size of 10 exceeded');
-                expect(error.status).to.equal(200);
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'https://httpbin.nstarter/large-text',
+                responseType: 'text'
+            }), (error: any) => {
+                assert.ok(error instanceof HttpError);
+                assert.equal(error.code, 'ERR_BAD_RESPONSE');
+                assert.equal(error.message, 'maxContentLength size of 10 exceeded');
+                assert.equal(error.status, 200);
+                return true;
+            });
         });
 
         it('maxResponseBodySize 为 null 时不应误判响应体超限', async () => {
@@ -571,8 +570,8 @@ describe('UndiciAdapter', () => {
                 responseType: 'text'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.equal('ok');
+            assert.equal(response.status, 200);
+            assert.equal(response.data, 'ok');
         });
 
         it('应该正确处理非 JSON 文本为文本', async () => {
@@ -590,9 +589,9 @@ describe('UndiciAdapter', () => {
                 url: 'https://httpbin.nstarter/html'
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
             // 默认应该尝试解析为 JSON，失败后返回文本
-            expect(response.data).to.exist;
+            assert.ok(response.data != null);
         });
     });
 
@@ -631,11 +630,11 @@ describe('UndiciAdapter', () => {
             try {
                 await task;
             } catch (error: any) {
-                expect(error).to.be.instanceOf(ResponseTooLargeError);
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.retriable).to.equal(false);
-                expect(error.code).to.equal('ERR_BAD_RESPONSE');
-                expect(error.message).to.equal(`maxContentLength size of ${ max } exceeded`);
+                assert.ok(error instanceof ResponseTooLargeError);
+                assert.ok(error instanceof HttpError);
+                assert.equal(error.retriable, false);
+                assert.equal(error.code, 'ERR_BAD_RESPONSE');
+                assert.equal(error.message, `maxContentLength size of ${ max } exceeded`);
                 return error;
             }
             throw new Error('应该抛出响应体超限错误');
@@ -664,7 +663,7 @@ describe('UndiciAdapter', () => {
                 responseType: 'text'
             }), 1024);
 
-            expect(Date.now() - started).to.be.lessThan(1000);
+            assert.ok(Date.now() - started < 1000);
         });
 
         it('无 Content-Length 的无限响应应在超限后中断下载', async () => {
@@ -693,8 +692,8 @@ describe('UndiciAdapter', () => {
                 responseType: 'arraybuffer'
             }), 256 * 1024);
 
-            expect(Date.now() - started).to.be.lessThan(2000);
-            expect(await waitFor(() => closed), '服务端应感知到客户端已断开连接').to.equal(true);
+            assert.ok(Date.now() - started < 2000);
+            assert.equal(await waitFor(() => closed), true, '服务端应感知到客户端已断开连接');
         });
 
         it('响应体大小恰好等于上限时放行，超过 1 字节时拒绝', async () => {
@@ -708,7 +707,7 @@ describe('UndiciAdapter', () => {
             const adapter = createAdapter(100);
 
             const ok = await adapter.request<string>({ method: 'GET', url: `${ url }?size=100`, responseType: 'text' });
-            expect(ok.data).to.have.length(100);
+            assert.equal(ok.data.length, 100);
 
             await expectTooLarge(adapter.request({
                 method: 'GET',
@@ -724,7 +723,7 @@ describe('UndiciAdapter', () => {
             });
 
             const response = await createAdapter(100).request<string>({ method: 'GET', url, responseType: 'text' });
-            expect(response.data).to.have.length(100);
+            assert.equal(response.data.length, 100);
         });
 
         it('HEAD 响应的 Content-Length 不应触发超限', async () => {
@@ -735,8 +734,8 @@ describe('UndiciAdapter', () => {
             });
 
             const head = await createAdapter(10).request({ method: 'HEAD', url });
-            expect(head.status).to.equal(200);
-            expect(head.headers['content-length']).to.equal('999999');
+            assert.equal(head.status, 200);
+            assert.equal(head.headers['content-length'], '999999');
         });
 
         for (const responseType of ['arraybuffer', 'text', 'json', 'blob', 'formdata', undefined] as const) {
@@ -764,9 +763,9 @@ describe('UndiciAdapter', () => {
                 responseType: 'text'
             }), 10);
 
-            expect(error.status).to.equal(200);
-            expect(error.response).to.equal(undefined);
-            expect(error.request?.url).to.equal(url);
+            assert.equal(error.status, 200);
+            assert.equal(error.response, undefined);
+            assert.equal(error.request?.url, url);
         });
 
         it('超限错误不应触发重试', async () => {
@@ -784,7 +783,7 @@ describe('UndiciAdapter', () => {
                 responseType: 'text'
             }), 10);
 
-            expect(requestCount).to.equal(1);
+            assert.equal(requestCount, 1);
         });
 
         it('非超限的失败仍应按 retries 重试', async () => {
@@ -794,17 +793,15 @@ describe('UndiciAdapter', () => {
                 res.destroy();
             });
 
-            try {
-                await createAdapter(10, { retries: 2, retryDelay: 10 }).request({
-                    method: 'GET',
-                    url,
-                    responseType: 'text'
-                });
-                expect.fail('应该抛出错误');
-            } catch (error: any) {
-                expect(error.retriable).to.equal(true);
-            }
-            expect(requestCount).to.equal(3);
+            await assert.rejects(createAdapter(10, { retries: 2, retryDelay: 10 }).request({
+                method: 'GET',
+                url,
+                responseType: 'text'
+            }), (error: any) => {
+                assert.equal(error.retriable, true);
+                return true;
+            });
+            assert.equal(requestCount, 3);
         });
 
         it('非 2xx 响应体超限时同样应中断', async () => {
@@ -819,7 +816,7 @@ describe('UndiciAdapter', () => {
                 url,
                 responseType: 'text'
             }), 10);
-            expect(error.status).to.equal(500);
+            assert.equal(error.status, 500);
         });
 
         it('text 应去掉 BOM，并正确解码被拆在不同分块中的多字节字符', async () => {
@@ -832,7 +829,7 @@ describe('UndiciAdapter', () => {
             });
 
             const response = await createAdapter(1024).request<string>({ method: 'GET', url, responseType: 'text' });
-            expect(response.data).to.equal('你好');
+            assert.equal(response.data, '你好');
         });
 
         it('json 应去掉 BOM 后解析', async () => {
@@ -842,7 +839,7 @@ describe('UndiciAdapter', () => {
             });
 
             const response = await createAdapter(1024).request<any>({ method: 'GET', url, responseType: 'json' });
-            expect(response.data).to.deep.equal({ name: '你好' });
+            assert.deepEqual(response.data, { name: '你好' });
         });
 
         it('未超限时 blob 应保留内容与 content-type', async () => {
@@ -852,9 +849,9 @@ describe('UndiciAdapter', () => {
             });
 
             const response = await createAdapter(1024).request<Blob>({ method: 'GET', url, responseType: 'blob' });
-            expect(response.data.size).to.equal(5);
-            expect(response.data.type).to.equal('text/plain');
-            expect(await response.data.text()).to.equal('hello');
+            assert.equal(response.data.size, 5);
+            assert.equal(response.data.type, 'text/plain');
+            assert.equal(await response.data.text(), 'hello');
         });
 
         it('未超限时 formdata 应能解析 multipart 响应', async () => {
@@ -873,7 +870,7 @@ describe('UndiciAdapter', () => {
                 url,
                 responseType: 'formdata'
             });
-            expect(response.data.get('name')).to.equal('nstarter');
+            assert.equal(response.data.get('name'), 'nstarter');
         });
 
         it('stream 响应不受 maxResponseBodySize 限制', async () => {
@@ -887,7 +884,7 @@ describe('UndiciAdapter', () => {
             for await (const chunk of response.data) {
                 total += (chunk as Buffer).length;
             }
-            expect(total).to.equal(2048);
+            assert.equal(total, 2048);
         });
 
         // 小于与大于 undici body.dump() 默认上限（128KB）各一例：dump() 对小于上限的情况仍会挂住
@@ -906,9 +903,9 @@ describe('UndiciAdapter', () => {
                     timeout: 3000
                 });
 
-                expect(response.status).to.equal(304);
-                expect(response.data).to.equal('');
-                expect(Date.now() - startedAt).to.be.lessThan(1000);
+                assert.equal(response.status, 304);
+                assert.equal(response.data, '');
+                assert.ok(Date.now() - startedAt < 1000);
             });
         });
 
@@ -924,7 +921,7 @@ describe('UndiciAdapter', () => {
                     url,
                     responseType: 'text'
                 });
-                expect(response.data).to.have.length(2048);
+                assert.equal(response.data.length, 2048);
             }
         });
     });
@@ -986,18 +983,13 @@ describe('UndiciAdapter', () => {
                 responseType: 'text'
             });
 
-            expect(response.data).to.equal('ok');
-            expect(closeCalls).to.equal(1);
+            assert.equal(response.data, 'ok');
+            assert.equal(closeCalls, 1);
         });
 
         it('请求失败时同样应关闭独立 Agent', async () => {
-            try {
-                await insecureAdapter().request({ method: 'GET', url: 'http://127.0.0.1:1/', responseType: 'text' });
-                expect.fail('应该抛出连接错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-            }
-            expect(closeCalls).to.equal(1);
+            await assert.rejects(insecureAdapter().request({ method: 'GET', url: 'http://127.0.0.1:1/', responseType: 'text' }), HttpError);
+            assert.equal(closeCalls, 1);
         });
 
         it('stream 响应在 Agent 关闭后仍应能读完', async () => {
@@ -1008,12 +1000,12 @@ describe('UndiciAdapter', () => {
             });
 
             // sendRequest 已返回并触发了 close()，流仍应完整可读
-            expect(closeCalls).to.equal(1);
+            assert.equal(closeCalls, 1);
             let total = 0;
             for await (const chunk of response.data) {
                 total += (chunk as Buffer).length;
             }
-            expect(total).to.equal(5000);
+            assert.equal(total, 5000);
         });
 
         it('使用全局 dispatcher 的请求不应关闭任何 Agent', async () => {
@@ -1023,8 +1015,8 @@ describe('UndiciAdapter', () => {
                 responseType: 'text'
             });
 
-            expect(response.data).to.equal('ok');
-            expect(closeCalls).to.equal(0);
+            assert.equal(response.data, 'ok');
+            assert.equal(closeCalls, 0);
         });
     });
 
@@ -1042,8 +1034,8 @@ describe('UndiciAdapter', () => {
                 url: 'https://httpbin.nstarter/status/200'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.statusText).to.equal('OK');
+            assert.equal(response.status, 200);
+            assert.equal(response.statusText, 'OK');
         });
 
         it('应该正确处理 404 Not Found', async () => {
@@ -1055,17 +1047,15 @@ describe('UndiciAdapter', () => {
 
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'https://httpbin.nstarter/status/404'
-                });
-                expect.fail('应该抛出 404 错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.status).to.equal(404);
-                expect(error.response?.status).to.equal(404);
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'https://httpbin.nstarter/status/404'
+            }), (error: any) => {
+                assert.ok(error instanceof HttpError);
+                assert.equal(error.status, 404);
+                assert.equal(error.response?.status, 404);
+                return true;
+            });
         });
 
         it('应该正确处理 500 Internal Server Error', async () => {
@@ -1077,18 +1067,16 @@ describe('UndiciAdapter', () => {
 
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'https://httpbin.nstarter/status/500'
-                });
-                expect.fail('应该抛出 500 错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.status).to.equal(500);
-                expect(error.response?.status).to.equal(500);
-                expect(error.code).to.equal('ERR_BAD_RESPONSE');
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'https://httpbin.nstarter/status/500'
+            }), (error: any) => {
+                assert.ok(error instanceof HttpError);
+                assert.equal(error.status, 500);
+                assert.equal(error.response?.status, 500);
+                assert.equal(error.code, 'ERR_BAD_RESPONSE');
+                return true;
+            });
         });
     });
 
@@ -1113,8 +1101,8 @@ describe('UndiciAdapter', () => {
                 url: 'https://httpbin.nstarter/redirect/1'
             });
 
-            expect(response.status).to.equal(302);
-            expect(response.headers.location).to.equal('https://httpbin.nstarter/get');
+            assert.equal(response.status, 302);
+            assert.equal(response.headers.location, 'https://httpbin.nstarter/get');
         });
 
         it('应该把 304 交回调用方', async () => {
@@ -1130,7 +1118,7 @@ describe('UndiciAdapter', () => {
                 url: 'https://httpbin.nstarter/cached'
             });
 
-            expect(response.status).to.equal(304);
+            assert.equal(response.status, 304);
         });
     });
 
@@ -1148,17 +1136,15 @@ describe('UndiciAdapter', () => {
 
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'https://httpbin.nstarter/delay/10',
-                    timeout: 1000 // 1秒超时
-                });
-                expect.fail('应该抛出超时错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.message).to.match(/timeout|Timeout/i);
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'https://httpbin.nstarter/delay/10',
+                timeout: 50
+            }), (error: any) => {
+                assert.ok(error instanceof HttpError);
+                assert.match(error.message, /timeout|Timeout/i);
+                return true;
+            });
         });
 
         it('非流式响应应该按 timeout 限制整次请求总耗时', async () => {
@@ -1171,17 +1157,17 @@ describe('UndiciAdapter', () => {
             const started = Date.now();
 
             try {
-                await adapter.request({
+                await assert.rejects(adapter.request({
                     method: 'GET',
                     url,
                     responseType: 'text'
+                }), (error: any) => {
+                    assert.ok(Date.now() - started < 1000);
+                    assert.ok(error instanceof HttpError);
+                    assert.equal(error.code, 'ECONNABORTED');
+                    assert.equal(error.message, 'timeout of 90ms exceeded');
+                    return true;
                 });
-                expect.fail('应该抛出整次请求超时错误');
-            } catch (error: any) {
-                expect(Date.now() - started).to.be.lessThan(1000);
-                expect(error).to.be.instanceOf(HttpError);
-                expect(error.code).to.equal('ECONNABORTED');
-                expect(error.message).to.equal('timeout of 90ms exceeded');
             } finally {
                 await stopServer(server);
             }
@@ -1201,50 +1187,75 @@ describe('UndiciAdapter', () => {
             }, defaultSecurityConfig);
 
             try {
-                await adapter.request({
+                await assert.rejects(adapter.request({
                     method: 'POST',
                     url: `http://127.0.0.1:${ port }/`,
                     body: { a: 1 }
+                }), (error: any) => {
+                    assert.ok(error instanceof RequestTimeoutError);
+                    assert.equal(error.code, 'ECONNABORTED');
+                    assert.equal(error.message, 'timeout of 90ms exceeded');
+                    assert.ok(error.cause instanceof Error);
+                    assert.equal(error.cause.name, 'AbortError');
+                    return true;
                 });
-                expect.fail('应该抛出整次请求超时错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(RequestTimeoutError);
-                expect(error.code).to.equal('ECONNABORTED');
-                expect(error.message).to.equal('timeout of 90ms exceeded');
-                expect(error.cause?.name).to.equal('AbortError');
             } finally {
                 await stopServer(server);
             }
         });
 
-        it('TCP 建连阶段超时时，整次请求超时应保留底层的建连超时错误', async () => {
-            // 握手一直完成不了，150 毫秒后以建连超时失败
-            const hangingAgent = new Agent({
+        it('undici: abort a pending connection when the request deadline expires', async (t) => {
+            let finishConnect: (() => void) | undefined;
+            const agent = new Agent({
                 connect: (_options, callback) => {
-                    setTimeout(() => callback(new errors.ConnectTimeoutError(), null), 150);
+                    // 保持建连未完成，直到用例结束才释放回调
+                    finishConnect = () => callback(new errors.ConnectTimeoutError(), null);
                 }
             });
-            setGlobalDispatcher(hangingAgent);
+            setGlobalDispatcher(agent);
+            t.after(async () => {
+                finishConnect?.();
+                await agent.close();
+            });
             const adapter = new UndiciAdapter({
                 ...defaultRequestConfig,
                 timeout: 90
             }, defaultSecurityConfig);
 
-            try {
-                await adapter.request({
-                    method: 'POST',
-                    url: 'http://127.0.0.1:9/',
-                    body: { a: 1 }
-                });
-                expect.fail('应该抛出整次请求超时错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(RequestTimeoutError);
-                expect(error.code).to.equal('ECONNABORTED');
-                expect(error.message).to.equal('timeout of 90ms exceeded');
-                expect(error.cause?.code).to.equal('UND_ERR_CONNECT_TIMEOUT');
-            } finally {
-                await hangingAgent.close();
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'http://127.0.0.1:9/'
+            }), (error: unknown) => {
+                assert.ok(error instanceof RequestTimeoutError);
+                assert.equal(error.code, 'ECONNABORTED');
+                assert.equal(error.message, 'timeout of 90ms exceeded');
+                assert.ok(error.cause instanceof Error);
+                assert.equal(error.cause.name, 'AbortError');
+                return true;
+            });
+            assert.ok(finishConnect);
+        });
+
+        it('undici: preserve the connector timeout code when it occurs first', async (t) => {
+            const connectError = new errors.ConnectTimeoutError();
+            const agent = new Agent({
+                connect: (_options, callback) => {
+                    queueMicrotask(() => callback(connectError, null));
+                }
+            });
+            setGlobalDispatcher(agent);
+            t.after(() => agent.close());
+
+            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'http://127.0.0.1:9/'
+            }), (error: unknown) => {
+                assert.ok(error instanceof HttpError);
+                assert.equal(error.code, 'UND_ERR_CONNECT_TIMEOUT');
+                assert.equal(error.message, connectError.message);
+                return true;
+            });
         });
     });
 
@@ -1258,16 +1269,11 @@ describe('UndiciAdapter', () => {
 
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'http://this-domain-absolutely-does-not-exist-12345.com',
-                    timeout: 3000
-                });
-                expect.fail('应该抛出网络错误');
-            } catch (error: any) {
-                expect(error).to.be.instanceOf(HttpError);
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'http://this-domain-absolutely-does-not-exist-12345.com',
+                timeout: 3000
+            }), HttpError);
         });
     });
 
@@ -1276,7 +1282,7 @@ describe('UndiciAdapter', () => {
         it('应该支持更新配置', () => {
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
             adapter.updateConfig({ timeout: 3000 });
-            expect(adapter).to.exist;
+            assert.ok(adapter != null);
         });
 
         it('应该支持设置日志记录器', () => {
@@ -1292,7 +1298,7 @@ describe('UndiciAdapter', () => {
                 }
             };
             adapter.setLogger(mockLogger);
-            expect(adapter).to.exist;
+            assert.ok(adapter != null);
         });
     });
 
@@ -1314,11 +1320,11 @@ describe('UndiciAdapter', () => {
                 responseType: 'stream'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
             // 检查返回的是流对象
-            expect(response.data).to.have.property('on');
-            expect(response.data).to.have.property('read');
+            assert.ok('on' in response.data);
+            assert.ok('read' in response.data);
 
             // 读取流数据
             const chunks: Buffer[] = [];
@@ -1328,7 +1334,7 @@ describe('UndiciAdapter', () => {
                 });
                 response.data.on('end', () => {
                     const data = Buffer.concat(chunks).toString();
-                    expect(data).to.equal(testData);
+                    assert.equal(data, testData);
                     resolve();
                 });
                 response.data.on('error', reject);
@@ -1358,7 +1364,7 @@ describe('UndiciAdapter', () => {
                     response.data.on('error', reject);
                 });
 
-                expect(body).to.equal(chunks.join(''));
+                assert.equal(body, chunks.join(''));
             } finally {
                 await stopServer(server);
             }
@@ -1382,8 +1388,8 @@ describe('UndiciAdapter', () => {
                 responseType: 'stream'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
 
             // 读取流数据并验证大小
             let totalBytes = 0;
@@ -1392,7 +1398,7 @@ describe('UndiciAdapter', () => {
                     totalBytes += chunk.length;
                 });
                 response.data.on('end', () => {
-                    expect(totalBytes).to.equal(largeData.length);
+                    assert.equal(totalBytes, largeData.length);
                     resolve();
                 });
                 response.data.on('error', reject);
@@ -1415,13 +1421,13 @@ describe('UndiciAdapter', () => {
                 responseType: 'stream'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
 
             // 模拟流错误
             return new Promise<void>((resolve) => {
                 response.data.on('error', (error: Error) => {
-                    expect(error).to.exist;
+                    assert.ok(error != null);
                     resolve();
                 });
                 // 手动触发错误
@@ -1455,9 +1461,9 @@ describe('UndiciAdapter', () => {
                 }
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.headers['content-type']).to.include('text/event-stream');
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.headers['content-type'].includes('text/event-stream'));
+            assert.ok(response.data != null);
 
             // 读取 SSE 数据
             const chunks: Buffer[] = [];
@@ -1467,9 +1473,9 @@ describe('UndiciAdapter', () => {
                 });
                 response.data.on('end', () => {
                     const data = Buffer.concat(chunks).toString();
-                    expect(data).to.include('data: event 1');
-                    expect(data).to.include('data: event 2');
-                    expect(data).to.include('data: event 3');
+                    assert.ok(data.includes('data: event 1'));
+                    assert.ok(data.includes('data: event 2'));
+                    assert.ok(data.includes('data: event 3'));
                     resolve();
                 });
                 response.data.on('error', reject);
@@ -1493,8 +1499,8 @@ describe('UndiciAdapter', () => {
                 responseType: 'stream'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
 
             // 解析 SSE 事件
             const events: string[] = [];
@@ -1508,12 +1514,12 @@ describe('UndiciAdapter', () => {
                     events.push(...parts.filter(p => p.trim()));
                 });
                 response.data.on('end', () => {
-                    expect(events.length).to.be.greaterThan(0);
+                    assert.ok(events.length > 0);
                     // 验证事件格式
                     const firstEvent = events[0];
-                    expect(firstEvent).to.include('id: 1');
-                    expect(firstEvent).to.include('event: message');
-                    expect(firstEvent).to.include('data: {"type":"test"}');
+                    assert.ok(firstEvent.includes('id: 1'));
+                    assert.ok(firstEvent.includes('event: message'));
+                    assert.ok(firstEvent.includes('data: {"type":"test"}'));
                     resolve();
                 });
                 response.data.on('error', reject);
@@ -1543,8 +1549,8 @@ describe('UndiciAdapter', () => {
                 responseType: 'stream'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
 
             // 统计接收的事件数量
             let eventCount = 0;
@@ -1559,7 +1565,7 @@ describe('UndiciAdapter', () => {
                     }
                 });
                 response.data.on('end', () => {
-                    expect(eventCount).to.equal(10);
+                    assert.equal(eventCount, 10);
                     resolve();
                 });
                 response.data.on('error', reject);
@@ -1585,9 +1591,9 @@ describe('UndiciAdapter', () => {
                 responseType: 'arraybuffer'
             });
 
-            expect(response.status).to.equal(200);
-            expect(Buffer.isBuffer(response.data)).to.be.true;
-            expect([...response.data]).to.deep.equal([...testData]);
+            assert.equal(response.status, 200);
+            assert.equal(Buffer.isBuffer(response.data), true);
+            assert.deepEqual([...response.data], [...testData]);
         });
 
         it('应该正确处理 blob 响应', async () => {
@@ -1606,8 +1612,8 @@ describe('UndiciAdapter', () => {
                 responseType: 'blob'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
         });
 
         it('应该正确处理 application/x-www-form-urlencoded 响应（使用 text 类型）', async () => {
@@ -1628,9 +1634,9 @@ describe('UndiciAdapter', () => {
                 url: 'https://httpbin.nstarter/formdata',
                 responseType: 'text'
             });
-            expect(response.status).to.equal(200);
-            expect(response.data).to.be.a('string');
-            expect(response.data).to.equal('key=value&foo=bar');
+            assert.equal(response.status, 200);
+            assert.equal(typeof response.data, 'string');
+            assert.equal(response.data, 'key=value&foo=bar');
         });
 
         it('应该正确处理默认响应类型（自动解析JSON）', async () => {
@@ -1648,9 +1654,9 @@ describe('UndiciAdapter', () => {
                 url: 'https://httpbin.nstarter/json'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.be.an('object');
-            expect((response.data as any).test).to.equal('data');
+            assert.equal(response.status, 200);
+            assert.ok(response.data !== null && typeof response.data === 'object' && !Array.isArray(response.data));
+            assert.equal((response.data as any).test, 'data');
         });
 
         it('应该正确处理默认响应类型（非JSON文本）', async () => {
@@ -1668,8 +1674,8 @@ describe('UndiciAdapter', () => {
                 url: 'https://httpbin.nstarter/text'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.equal('plain text');
+            assert.equal(response.status, 200);
+            assert.equal(response.data, 'plain text');
         });
     });
 
@@ -1686,8 +1692,8 @@ describe('UndiciAdapter', () => {
 
             const adapter = new UndiciAdapter(config, defaultSecurityConfig);
             // 只验证配置是否正确创建，不实际发送请求（因为代理地址不存在）
-            expect(adapter).to.exist;
-            expect(adapter.isAvailable()).to.be.true;
+            assert.ok(adapter != null);
+            assert.equal(adapter.isAvailable(), true);
         });
 
         it('应该支持带认证的全局代理配置（验证配置应用）', () => {
@@ -1706,15 +1712,15 @@ describe('UndiciAdapter', () => {
 
             const adapter = new UndiciAdapter(config, defaultSecurityConfig);
             // 只验证配置是否正确创建
-            expect(adapter).to.exist;
-            expect(adapter.isAvailable()).to.be.true;
+            assert.ok(adapter != null);
+            assert.equal(adapter.isAvailable(), true);
         });
 
         it('应该支持正向代理配置（验证配置应用）', () => {
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
             // 验证适配器可以接受正向代理元数据
-            expect(adapter).to.exist;
-            expect(adapter.isAvailable()).to.be.true;
+            assert.ok(adapter != null);
+            assert.equal(adapter.isAvailable(), true);
         });
 
         it('应该支持 rejectUnauthorized 为 false 的配置（验证配置应用）', () => {
@@ -1725,8 +1731,8 @@ describe('UndiciAdapter', () => {
 
             const adapter = new UndiciAdapter(defaultRequestConfig, securityConfig);
             // 只验证配置是否正确创建
-            expect(adapter).to.exist;
-            expect(adapter.isAvailable()).to.be.true;
+            assert.ok(adapter != null);
+            assert.equal(adapter.isAvailable(), true);
         });
     });
 
@@ -1738,9 +1744,9 @@ describe('UndiciAdapter', () => {
                 { method: 'GET', url: 'https://example.com' }
             );
 
-            expect(httpError).to.be.instanceOf(HttpError);
-            expect(httpError.code).to.equal('UND_ERR');
-            expect(httpError.message).to.equal('boom');
+            assert.ok(httpError instanceof HttpError);
+            assert.equal(httpError.code, 'UND_ERR');
+            assert.equal(httpError.message, 'boom');
         });
 
         it('rejectUnauthorized=false 时应创建 Agent', () => {
@@ -1751,7 +1757,7 @@ describe('UndiciAdapter', () => {
             const adapter = new UndiciAdapter(defaultRequestConfig, securityConfig);
             const dispatcher = (adapter as any).buildDispatcher({ method: 'GET', url: 'https://httpbin.nstarter' });
 
-            expect(dispatcher).to.be.instanceOf(Agent);
+            assert.ok(dispatcher instanceof Agent);
         });
 
         it('未配置 timeout 且 rejectUnauthorized=false 时应禁用 Agent 建连超时', () => {
@@ -1764,8 +1770,8 @@ describe('UndiciAdapter', () => {
             const adapter = new UndiciAdapter(config, securityConfig);
             const dispatcher = (adapter as any).buildDispatcher({ method: 'GET', url: 'https://httpbin.nstarter' });
 
-            expect(dispatcher).to.be.instanceOf(Agent);
-            expect(getDispatcherOptions(dispatcher).connectTimeout).to.equal(0);
+            assert.ok(dispatcher instanceof Agent);
+            assert.equal(getDispatcherOptions(dispatcher).connectTimeout, 0);
         });
 
         it('全局代理配置时应创建 ProxyAgent', () => {
@@ -1780,7 +1786,7 @@ describe('UndiciAdapter', () => {
             const adapter = new UndiciAdapter(config, defaultSecurityConfig);
             const dispatcher = (adapter as any).buildDispatcher({ method: 'GET', url: 'https://httpbin.nstarter' });
 
-            expect(dispatcher).to.be.instanceOf(ProxyAgent);
+            assert.ok(dispatcher instanceof ProxyAgent);
         });
 
         it('未配置 timeout 且使用全局代理时应禁用 ProxyAgent 建连超时', () => {
@@ -1796,8 +1802,8 @@ describe('UndiciAdapter', () => {
             const adapter = new UndiciAdapter(config, defaultSecurityConfig);
             const dispatcher = (adapter as any).buildDispatcher({ method: 'GET', url: 'https://httpbin.nstarter' });
 
-            expect(dispatcher).to.be.instanceOf(ProxyAgent);
-            expect(getProxyDispatcherOptions(dispatcher).connectTimeout).to.equal(0);
+            assert.ok(dispatcher instanceof ProxyAgent);
+            assert.equal(getProxyDispatcherOptions(dispatcher).connectTimeout, 0);
         });
 
         it('正向代理元数据应覆盖全局代理配置', () => {
@@ -1820,7 +1826,7 @@ describe('UndiciAdapter', () => {
                 }
             });
 
-            expect(dispatcher).to.be.instanceOf(ProxyAgent);
+            assert.ok(dispatcher instanceof ProxyAgent);
         });
 
         it('isAvailable 为 false 时应直接抛出提示错误', async () => {
@@ -1834,7 +1840,7 @@ describe('UndiciAdapter', () => {
                 });
                 throw new Error('should throw');
             } catch (error) {
-                expect((error as Error).message).to.include('Undici is not available');
+                assert.ok((error as Error).message.includes('Undici is not available'));
             }
         });
 
@@ -1850,8 +1856,8 @@ describe('UndiciAdapter', () => {
                 });
                 throw new Error('should throw');
             } catch (error) {
-                expect((error as Error).message).to.include('Failed to read response body');
-                expect((error as Error).message).to.include('no formdata');
+                assert.ok((error as Error).message.includes('Failed to read response body'));
+                assert.ok((error as Error).message.includes('no formdata'));
             }
         });
 
@@ -1871,13 +1877,13 @@ describe('UndiciAdapter', () => {
             const adapter = new UndiciAdapter(config, defaultSecurityConfig);
             const dispatcher = (adapter as any).buildDispatcher({ method: 'GET', url: 'https://httpbin.nstarter' });
 
-            expect(dispatcher).to.be.instanceOf(ProxyAgent);
+            assert.ok(dispatcher instanceof ProxyAgent);
         });
 
         it('prepareHeaders 应将数字转为字符串', () => {
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
             const headers = (adapter as any).prepareHeaders({ num: 1 });
-            expect(headers.num).to.equal('1');
+            assert.equal(headers.num, '1');
         });
 
         it('buildUndiciOptions 应包含 dispatcher', () => {
@@ -1889,7 +1895,7 @@ describe('UndiciAdapter', () => {
                 undefined,
                 dispatcher
             );
-            expect((options as any).dispatcher).to.equal(dispatcher);
+            assert.equal((options as any).dispatcher, dispatcher);
         });
 
         it('buildUndiciOptions 未配置 timeout 时应禁用 undici 阶段超时', () => {
@@ -1902,9 +1908,9 @@ describe('UndiciAdapter', () => {
                 undefined
             );
 
-            expect((options as any).headersTimeout).to.equal(0);
-            expect((options as any).bodyTimeout).to.equal(0);
-            expect((options as any).signal).to.be.undefined;
+            assert.equal((options as any).headersTimeout, 0);
+            assert.equal((options as any).bodyTimeout, 0);
+            assert.equal((options as any).signal, undefined);
         });
 
         it('handleUndiciError 无 code 时应使用 UNDICI_ERROR', () => {
@@ -1913,13 +1919,13 @@ describe('UndiciAdapter', () => {
                 method: 'GET',
                 url: 'https://api.test'
             });
-            expect(err.code).to.equal('UNDICI_ERROR');
+            assert.equal(err.code, 'UNDICI_ERROR');
         });
 
         it('getStatusText 未知状态码应返回 Unknown', () => {
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
             const text = (adapter as any).getStatusText(777);
-            expect(text).to.equal('Unknown');
+            assert.equal(text, 'Unknown');
         });
 
         it('handleUndiciError 非 Error 对象应返回默认消息', () => {
@@ -1928,8 +1934,8 @@ describe('UndiciAdapter', () => {
                 method: 'GET',
                 url: 'https://api.test'
             });
-            expect(err.message).to.equal('Undici request failed');
-            expect(err.code).to.equal('UNDICI_ERROR');
+            assert.equal(err.message, 'Undici request failed');
+            assert.equal(err.code, 'UNDICI_ERROR');
         });
 
         it('readResponseBody default 分支抛错时应包装错误', async () => {
@@ -1943,8 +1949,8 @@ describe('UndiciAdapter', () => {
                 });
                 throw new Error('should throw');
             } catch (error) {
-                expect((error as Error).message).to.include('Failed to read response body');
-                expect((error as Error).message).to.include('text fail');
+                assert.ok((error as Error).message.includes('Failed to read response body'));
+                assert.ok((error as Error).message.includes('text fail'));
             }
         });
 
@@ -1960,8 +1966,8 @@ describe('UndiciAdapter', () => {
                 });
                 throw new Error('should throw');
             } catch (error) {
-                expect((error as Error).message).to.include('Failed to read response body');
-                expect((error as Error).message).to.include('text error');
+                assert.ok((error as Error).message.includes('Failed to read response body'));
+                assert.ok((error as Error).message.includes('text error'));
             }
         });
 
@@ -1977,8 +1983,8 @@ describe('UndiciAdapter', () => {
                 });
                 throw new Error('should throw');
             } catch (error) {
-                expect((error as Error).message).to.include('Failed to read response body');
-                expect((error as Error).message).to.include('blob error');
+                assert.ok((error as Error).message.includes('Failed to read response body'));
+                assert.ok((error as Error).message.includes('blob error'));
             }
         });
     });

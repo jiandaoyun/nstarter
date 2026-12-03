@@ -1,2 +1,2 @@
-export { MetricsTransform } from './metrics.transform';
+export { MetricsTransform } from './metrics.transform.js';
 
