@@ -1,0 +1,9 @@
+/**
+ * Copyright (c) 2015-2026, FineX, All Rights Reserved.
+ * 配置 nstarter-kafka 的 CommonJS 构建和类型声明输出。
+ * @author Tang.Tangerine
+ * @date 2026/11/27
+ */
+{
+  "extends": "nstarter-tsconfig/npm"
+}

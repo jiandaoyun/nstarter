@@ -1,0 +1,111 @@
+/**
+ * Copyright (c) 2015-2026, FineX, All Rights Reserved.
+ * @author Tang.Tangerine
+ * @date 2026/11/27
+ */
+
+import type { KafkaJS } from '@confluentinc/kafka-javascript';
+import { EventEmitter } from 'node:events';
+import { isNil, isString } from 'nstarter-utils';
+
+import { ProducerEvents } from '../constants';
+import type { IProduceOptions, IProducerConfig, KafkaTopic, TKafkaContent } from '../types';
+import type { KafkaConnector } from './connector';
+
+/** 生产事件 */
+export declare interface KafkaProducer {
+    on: (event: ProducerEvents.publish, listener: (content: TKafkaContent, options: IProduceOptions) => void) => this;
+}
+
+/**
+ * Kafka 生产者
+ * 绑定单个 topic
+ */
+export class KafkaProducer extends EventEmitter {
+    private readonly _connector: KafkaConnector;
+    private readonly _options: IProducerConfig;
+
+    /**
+     * 保存 topic 与默认生产参数
+     */
+    constructor(connector: KafkaConnector, options: IProducerConfig) {
+        super();
+        this._connector = connector;
+        this._options = options;
+    }
+
+    /**
+     * 获取生产者关联的 topic
+     */
+    public get topic(): KafkaTopic {
+        return this._options.topic;
+    }
+
+    /**
+     * 建立生产连接
+     */
+    public async setup(): Promise<void> {
+        await this._connector.connectProducer();
+    }
+
+    /**
+     * 合并单条发送参数，发出发布事件并等待客户端返回发送结果
+     */
+    public async publish(content: TKafkaContent, produceOptions: IProduceOptions = {}): Promise<KafkaJS.RecordMetadata[]> {
+        if (isNil(content)) {
+            throw new TypeError('Kafka message content must not be null or undefined.');
+        }
+        const options = this._getProduceOptions(produceOptions);
+        const value = this._encode(content);
+        return await this._connector.publish(
+            {
+                topic: this._options.topic.name,
+                messages: [{ ...options, value }]
+            },
+            (): void => {
+                this.emit(ProducerEvents.publish, content, options);
+            }
+        );
+    }
+
+    /**
+     * 组装投递前的配置
+     */
+    private _getProduceOptions(options: IProduceOptions): IProduceOptions {
+        const partition = options.partition ?? this._options.partition;
+        if (!isNil(partition) && (!Number.isSafeInteger(partition) || partition < 0)) {
+            throw new RangeError('Kafka partition must be a non-negative integer.');
+        }
+        const key = options.key ?? this._options.key;
+        const headers = { ...this._options.headers, ...options.headers };
+        return {
+            key, headers,
+            ...(isNil(partition) ? {} : { partition })
+        };
+    }
+
+    /**
+     * 应用可选的自定义编码，将字符串转为 Buffer，并保留 Buffer 和 null
+     */
+    private _encode(content: TKafkaContent): Buffer | null {
+        const value = isNil(this._options.encoder) ? content : this._options.encoder(content);
+        if (value === null) {
+            return null;
+        }
+        if (Buffer.isBuffer(value)) {
+            return value;
+        }
+        if (isString(value)) {
+            return Buffer.from(value);
+        }
+        throw new TypeError('Kafka content must be a string or Buffer.');
+    }
+}
+
+/**
+ * 创建指定 topic 的生产者
+ */
+export const topicProducerFactory = (
+    connector: KafkaConnector,
+    options: IProducerConfig
+): KafkaProducer => new KafkaProducer(connector, options);
