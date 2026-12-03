@@ -18,6 +18,7 @@ import {
     DEFAULT_PRODUCER_TIMEOUT_MS,
     DEFAULT_SASL_MECHANISM
 } from '../constants.js';
+import { ProducerStatus } from '../types.js';
 import type {
     ICallbackConsumerConfig,
     IPullConsumerConfig,
@@ -41,7 +42,7 @@ export class KafkaConnector {
     private readonly _producerConfig: TProducerClientConfig;
     // connector 内部生产者客户端
     private _producer: KafkaJS.Producer;
-    private _producerStatus: TProducerStatus = 'idle';
+    private _producerStatus: TProducerStatus = ProducerStatus.idle;
     // 内部生产者的进行中的操作
     private _producerTask: Promise<void> = Promise.resolve();
 
@@ -86,11 +87,11 @@ export class KafkaConnector {
      * 建立内部 producer 连接，等待已发起的连接操作
      */
     public async connectProducer(): Promise<void> {
-        if (this._producerStatus === 'closing') {
+        if (this._producerStatus === ProducerStatus.closing) {
             throw new Error('Kafka producer client is closing.');
         }
-        if (this._producerStatus === 'idle') {
-            this._producerStatus = 'connecting';
+        if (this._producerStatus === ProducerStatus.idle) {
+            this._producerStatus = ProducerStatus.connecting;
             this._producerTask = this._connectProducer();
         }
         await this._producerTask;
@@ -100,12 +101,12 @@ export class KafkaConnector {
      * 关闭内部 producer，并等待已发起的关闭操作
      */
     public async disconnectProducer(): Promise<void> {
-        if (this._producerStatus === 'idle') {
+        if (this._producerStatus === ProducerStatus.idle) {
             return;
         }
-        if (this._producerStatus !== 'closing') {
+        if (this._producerStatus !== ProducerStatus.closing) {
             const connection = this._producerTask;
-            this._producerStatus = 'closing';
+            this._producerStatus = ProducerStatus.closing;
             this._producerTask = this._disconnectProducer(connection);
         }
         await this._producerTask;
@@ -119,7 +120,7 @@ export class KafkaConnector {
      */
     public async publish(record: KafkaJS.ProducerRecord, beforeSend?: () => void): Promise<KafkaJS.RecordMetadata[]> {
         await this.connectProducer();
-        if (this._producerStatus !== 'connected') {
+        if (this._producerStatus !== ProducerStatus.connected) {
             throw new Error('Kafka producer client is not connected.');
         }
         beforeSend?.();
@@ -132,11 +133,11 @@ export class KafkaConnector {
     private async _connectProducer(): Promise<void> {
         try {
             await this._producer.connect();
-            if (this._producerStatus === 'connecting') {
-                this._producerStatus = 'connected';
+            if (this._producerStatus === ProducerStatus.connecting) {
+                this._producerStatus = ProducerStatus.connected;
             }
         } catch (err) {
-            if (this._producerStatus === 'connecting') {
+            if (this._producerStatus === ProducerStatus.connecting) {
                 this._resetProducer();
             }
             throw err;
@@ -161,7 +162,7 @@ export class KafkaConnector {
      */
     private _resetProducer(): void {
         this._producer = this._createProducer();
-        this._producerStatus = 'idle';
+        this._producerStatus = ProducerStatus.idle;
         this._producerTask = Promise.resolve();
     }
 

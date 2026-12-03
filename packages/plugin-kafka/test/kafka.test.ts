@@ -15,6 +15,7 @@ const brokers = [{
     host: 'localhost'
 }];
 
+// 验证 import 和 require 共享同一个 CommonJS 入口
 it('entry: share constructors between import and require', () => {
     const require = createRequire(import.meta.url);
     const commonJs = require('nstarter-kafka');
@@ -22,12 +23,14 @@ it('entry: share constructors between import and require', () => {
     assert.equal(commonJs.KafkaProducer, KafkaProducer);
 });
 
+// 验证连接器拒绝空 broker 列表
 it('connector: reject an empty broker list', () => {
     assert.throws(() => kafkaConnectorFactory({
         brokers: []
     }), /At least one Kafka broker/);
 });
 
+// 验证生产者复用连接，并发送编码后的消息和投递时间
 it('producer: reuse the connection and send the encoded record', async (t) => {
     const kafka = new ConfluentKafka.KafkaJS.Kafka({});
     const client = kafka.producer();
@@ -51,6 +54,9 @@ it('producer: reuse the connection and send the encoded record', async (t) => {
     second.on(ProducerEvents.publish, published);
     try {
         await Promise.all([first.setup(), second.setup()]);
+        // 固定投递时间，校验发送到 Kafka 的重投计时 header
+        const publishTime = 1_800_000_000_000;
+        t.mock.method(Date, 'now', () => publishTime);
         await second.publish('hello', {
             partition: 0
         });
@@ -60,7 +66,9 @@ it('producer: reuse the connection and send the encoded record', async (t) => {
             topic: 'events',
             messages: [{
                 key: 'default',
-                headers: {},
+                headers: {
+                    'x-publish-time': publishTime.toString()
+                },
                 partition: 0,
                 value: Buffer.from('hello')
             }]
@@ -71,6 +79,7 @@ it('producer: reuse the connection and send the encoded record', async (t) => {
     assert.equal(disconnect.mock.callCount(), 1);
 });
 
+// 验证分区参数在建立连接前检查
 it('producer: reject an invalid partition before connecting', async (t) => {
     const connector = kafkaConnectorFactory({
         brokers
