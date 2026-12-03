@@ -3,11 +3,10 @@ import type { BaseContext} from 'nstarter-core';
 import { ContextProvider } from 'nstarter-core';
 import type { Channel, Options } from 'amqp-connection-manager';
 
-import retry from 'async-retry';
 import { ConsumerEvents, CustomProps, DefaultConfig, defaultStopTimeout, RetryMethod } from '../constants.js';
 import type { IConsumerConfig, IQueueContext, IQueueMessage, IQueuePayload } from '../types.js';
 import type { RabbitMqQueue } from './rabbitmq.queue.js';
-import { sleep } from '../utils.js';
+import { retry, sleep } from '../utils.js';
 
 
 const queueConsumerRegistry: RabbitMqConsumer<any>[] = [];
@@ -137,7 +136,7 @@ export class RabbitMqConsumer<T, C extends BaseContext = BaseContext> extends Ev
 
     /**
      * 关闭队列连接
-     * @param timeoutMs
+     * @param timeoutMs - 关闭前等待待发送消息排空的最长毫秒数，默认 10000，设为 0 时立即关闭
      */
     public async close(timeoutMs = defaultStopTimeout): Promise<void> {
         const waitStart = Date.now();
@@ -145,12 +144,12 @@ export class RabbitMqConsumer<T, C extends BaseContext = BaseContext> extends Ev
         while (this._queue.length() > 0 && Date.now() - waitStart < timeoutMs) {
             await sleep(1000);
         }
-        return this._queue.close();
+        return await this._queue.close();
     }
 
     /**
      * 本地重试执行
-     * @param {IQueueMessage} message
+     * @param message - 当前投递的队列消息
      */
     protected async _handleWithRetry(
         message: IQueueMessage<T>
@@ -158,17 +157,13 @@ export class RabbitMqConsumer<T, C extends BaseContext = BaseContext> extends Ev
         const o = this._options;
         // 不重试状态重试次数为 0
         const retryTimes = o.retryMethod === RetryMethod.none ? 0 : o.retryTimes;
-        return retry(async (err, attempt) => {
+        await retry(async (attempt, previousError) => {
             // 首次触发 attempt 为 1
             if (attempt > 1) {
-                this.emit(ConsumerEvents.retry, err, message, attempt);
+                this.emit(ConsumerEvents.retry, previousError, message, attempt);
             }
             await this._run(message);
-        }, {
-            retries: retryTimes,
-            minTimeout: o.retryDelay,
-            randomize: false
-        });
+        }, retryTimes, o.retryDelay);
     }
 
     /**

@@ -133,6 +133,8 @@ export class RabbitMqQueue<T, C extends BaseContext = BaseContext> {
 
     /**
      * 订阅队列消息, PUSH 模式
+     * @param messageHandler - 收到消息后调用的处理函数
+     * @param options - 传给 AMQP 通道的消费选项
      */
     public async subscribe(
         messageHandler: IMessageHandler<T>,
@@ -179,14 +181,14 @@ export class RabbitMqQueue<T, C extends BaseContext = BaseContext> {
             );
             this._consumerTag = consumerTag;
         };
-        return this._channelWrapper.addSetup(this._setupFunc);
+        return await this._channelWrapper.addSetup(this._setupFunc);
     }
 
     /**
      * 取消任务订阅
      */
     public async unsubscribe(): Promise<void> {
-        return this._channelWrapper.removeSetup(this._setupFunc, async (channel: Channel) => {
+        return await this._channelWrapper.removeSetup(this._setupFunc, async (channel: Channel) => {
             await channel.cancel(this._consumerTag);
         });
     }
@@ -201,26 +203,26 @@ export class RabbitMqQueue<T, C extends BaseContext = BaseContext> {
     /**
      * 队列任务创建方法
      * @param content - 队列消息内容
-     * @param context - 队列任务上下文
+     * @param context - 队列任务上下文，传入 undefined 时只发送消息内容
      * @param options - 任务发布参数
      */
     public async publish(content: IQueuePayload<T>, context: IQueueContext<C> | undefined, options: Options.Publish) {
         const payload = this._serializePayload(content, context);
-        return this._channelWrapper.publish(this.exchange, DefaultConfig.routingKey, payload, options);
+        return await this._channelWrapper.publish(this.exchange, DefaultConfig.routingKey, payload, options);
     }
 
     /**
      * 等待队列初始化完成
      */
     public async waitForSetup(): Promise<void> {
-        return this._channelWrapper.waitForConnect();
+        return await this._channelWrapper.waitForConnect();
     }
 
     /**
      * 关闭链接
      */
     public async close(): Promise<void> {
-        return this._channelWrapper.close();
+        return await this._channelWrapper.close();
     }
 }
 

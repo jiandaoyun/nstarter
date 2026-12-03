@@ -26,14 +26,12 @@
   },
   "dependencies": {
     "amqp-connection-manager": "5.0.1",
-    "amqplib": "^2.4.3",
-    "async-retry": "^1.3.3"
+    "amqplib": "^2.4.3"
   },
   "peerDependencies": {
     "nstarter-core": ">=1.4.0 <2.0.0"
   },
   "devDependencies": {
-    "@types/async-retry": "^1.4.9",
     "nstarter-core": "*"
   }
 }

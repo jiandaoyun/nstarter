@@ -10,6 +10,7 @@
     - amqp-connection-manager -> 5.0.1
     - amqplib -> 2.4.3，使用包自带的类型声明，移除 `@types/amqplib` 依赖
 * `heartbeatInterval: 0` 现在会关闭心跳。此前依赖服务端建议值的项目需显式配置正数秒数
+* 移除 `async-retry` 依赖，消费者本地重试的 `retry` 事件现在传递上一次处理失败的异常
 
 ## 0.10.1
 

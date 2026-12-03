@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import type { ConsumeMessage } from 'amqplib';
 import { BaseContext, ContextProvider } from 'nstarter-core';
 import {
@@ -102,4 +103,58 @@ it('producer: serialize and confirm a published message', async (t) => {
     assert.equal(routingKey, '');
     assert.equal(JSON.parse(body.toString()), 'message');
     assert.ok(Number.isSafeInteger(options.headers?.['x-publish-time']));
+});
+
+it('producer: double the retry delay and report the most frequent failure', async (t) => {
+    const { connector } = createRabbitMqConnection(t);
+    const queue = queueFactory<string>(connector.connection, queueOptions);
+    const producer = queueProducerFactory(queue, {
+        pushRetryTimes: 3,
+        pushRetryDelay: 10
+    });
+    const repeated = new Error('broker busy');
+    const publish = t.mock.method(queue, 'publish', async () => {
+        throw new Error('disconnected');
+    });
+    publish.mock.mockImplementationOnce(async () => {
+        throw new Error('broker busy');
+    }, 0);
+    publish.mock.mockImplementationOnce(async () => {
+        throw repeated;
+    }, 1);
+    t.mock.timers.enable({
+        apis: ['setTimeout']
+    });
+
+    const result = assert.rejects(producer.publish('message'), (error) => error === repeated);
+    await setImmediate();
+    t.mock.timers.tick(9);
+    await setImmediate();
+    assert.equal(publish.mock.callCount(), 1);
+    t.mock.timers.tick(1);
+    await setImmediate();
+    assert.equal(publish.mock.callCount(), 2);
+    t.mock.timers.tick(19);
+    await setImmediate();
+    assert.equal(publish.mock.callCount(), 2);
+    t.mock.timers.tick(1);
+    await result;
+    assert.equal(publish.mock.callCount(), 3);
+});
+
+it('producer: stop immediately for a failure marked with bail', async (t) => {
+    const { connector } = createRabbitMqConnection(t);
+    const queue = queueFactory<string>(connector.connection, queueOptions);
+    const producer = queueProducerFactory(queue, {
+        pushRetryTimes: 3,
+        pushRetryDelay: 0
+    });
+    const error = Object.assign(new Error('invalid message'), {
+        bail: true
+    });
+    const publish = t.mock.method(queue, 'publish', async () => {
+        throw error;
+    });
+    await assert.rejects(producer.publish('message'), (reason) => reason === error);
+    assert.equal(publish.mock.callCount(), 1);
 });

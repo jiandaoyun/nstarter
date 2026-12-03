@@ -4,9 +4,10 @@ import { ConsumerEvents, RetryMethod } from 'nstarter-rabbitmq';
 import { createConsumerDelivery } from '../create-consumer-delivery.js';
 
 it('retry: acknowledge a delivery after the second attempt succeeds', async (t) => {
+    const error = new Error('temporary failure');
     const run = t.mock.fn(async () => {});
     run.mock.mockImplementationOnce(async () => {
-        throw new Error('temporary failure');
+        throw error;
     });
     const { consumer, deliver, ack } = await createConsumerDelivery(t, {
         retryTimes: 2,
@@ -14,9 +15,13 @@ it('retry: acknowledge a delivery after the second attempt succeeds', async (t) 
         run
     });
     const finish = t.mock.fn();
+    const retried = t.mock.fn();
     consumer.on(ConsumerEvents.finish, finish);
+    consumer.on(ConsumerEvents.retry, retried);
     const message = await deliver();
     assert.equal(run.mock.callCount(), 2);
+    assert.equal(retried.mock.callCount(), 1);
+    assert.deepEqual(retried.mock.calls[0].arguments, [error, message, 2]);
     assert.equal(finish.mock.calls[0].arguments[0], message);
     assert.deepEqual(ack.mock.calls[0].arguments, [message, false]);
 });
