@@ -9,7 +9,6 @@ build/
 /.build/
 
 coverage/
-.nyc_output/
 
 *.tgz
 

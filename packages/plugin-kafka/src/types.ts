@@ -21,10 +21,11 @@ export interface KafkaConfig {
     readonly sasl?: {
         readonly username: string,
         readonly password: string
-    } & (
-        { readonly mechanism: 'PLAIN' | 'SCRAM-SHA-256' | 'SCRAM-SHA-512' } |
-        { readonly mechanism?: never }
-        );
+    } & ({
+        readonly mechanism: 'PLAIN' | 'SCRAM-SHA-256' | 'SCRAM-SHA-512'
+    } | {
+        readonly mechanism?: never
+    });
     readonly reconnectInterval?: number;
     readonly client?: RdKafka.GlobalConfig;
     readonly producer?: TProducerClientConfig;

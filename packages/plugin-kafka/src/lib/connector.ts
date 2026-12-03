@@ -17,16 +17,17 @@ import {
     DEFAULT_PRODUCER_RETRIES,
     DEFAULT_PRODUCER_TIMEOUT_MS,
     DEFAULT_SASL_MECHANISM
-} from '../constants';
+} from '../constants.js';
 import type {
     ICallbackConsumerConfig,
     IPullConsumerConfig,
-    KafkaConfig, TCallbackConsumer,
+    KafkaConfig,
+    TCallbackConsumer,
     TConsumerClientConfig,
     TProducerClientConfig,
     TProducerStatus,
     TPullConsumer
-} from '../types';
+} from '../types.js';
 
 /**
  * Kafka 连接
@@ -46,18 +47,23 @@ export class KafkaConnector {
 
     /**
      * 组装连接参数并创建连接器持有的生产客户端
+     * @param config - 连接和生产配置，brokers 至少需要一个地址
+     * @throws brokers 为空时抛出错误
      */
     constructor(config: KafkaConfig) {
         if (config.brokers.length === 0) {
             throw new Error('At least one Kafka broker is required.');
         }
+        // 将主机和端口转换为 librdkafka 地址，IPv6 地址使用方括号
+        const servers = config.brokers
+            .map(({ host, port = DEFAULT_BROKER_PORT }) => {
+                const address = host.includes(':') && !host.startsWith('[') ? `[${ host }]` : host;
+                return `${ address }:${ port }`;
+            })
+            .join(',');
         this._config = {
             ...config.client,
-            'bootstrap.servers': config.brokers.map(
-                ({ host, port = DEFAULT_BROKER_PORT }): string => {
-                    const address = host.includes(':') && !host.startsWith('[') ? `[${ host }]` : host;
-                    return `${ address }:${ port }`;
-                }).join(','),
+            'bootstrap.servers': servers,
             'client.id': config.clientId ?? config.client?.['client.id'] ?? hostname()
         };
         if (!isNil(config.sasl)) {
@@ -70,7 +76,9 @@ export class KafkaConnector {
             this._config['reconnect.backoff.ms'] = config.reconnectInterval;
         }
         this._kafka = new ConfluentKafka.KafkaJS.Kafka(this._config);
-        this._producerConfig = { ...config.producer };
+        this._producerConfig = {
+            ...config.producer
+        };
         this._producer = this._createProducer();
     }
 
@@ -105,6 +113,9 @@ export class KafkaConnector {
 
     /**
      * 用内部 producer 发送消息，并在连接就绪后通知发送方
+     * @param record - 目标 topic 与待发送消息
+     * @param beforeSend - 可选的发送前回调，连接就绪后执行
+     * @returns 客户端确认的投递元数据
      */
     public async publish(record: KafkaJS.ProducerRecord, beforeSend?: () => void): Promise<KafkaJS.RecordMetadata[]> {
         await this.connectProducer();
@@ -134,6 +145,7 @@ export class KafkaConnector {
 
     /**
      * 等待当前连接操作结束再断开，并准备下次连接所需的实例
+     * @param connection - 关闭前需要等待的连接任务
      */
     private async _disconnectProducer(connection: Promise<void>): Promise<void> {
         try {
@@ -158,7 +170,8 @@ export class KafkaConnector {
      */
     private _createProducer(): KafkaJS.Producer {
         const {
-            acks,retries,
+            acks,
+            retries,
             'linger.ms': linger,
             'batch.size': batchSize,
             'enable.idempotence': enableIdempotence,
@@ -193,13 +206,16 @@ export class KafkaConnector {
 
     /**
      * 创建支持 eachMessage 的消费者客户端
+     * @param config - 消费者组及回调消费配置
      */
     public createCallbackConsumer(config: ICallbackConsumerConfig): TCallbackConsumer {
-        return this._kafka.consumer(this._getConsumerConfig(config));
+        const options = this._getConsumerConfig(config);
+        return this._kafka.consumer(options);
     }
 
     /**
      * 创建支持按批次主动拉取的消费者客户端
+     * @param config - 消费者组及拉取配置，省略 pollTimeout 时使用默认超时
      */
     public createPullConsumer(config: IPullConsumerConfig): TPullConsumer {
         const client = new ConfluentKafka.RdKafka.KafkaConsumer({
@@ -209,12 +225,14 @@ export class KafkaConnector {
             'enable.auto.offset.store': false,
             rebalance_cb: true
         }) as TPullConsumer;
-        client.setDefaultConsumeTimeout(config.pollTimeout ?? DEFAULT_POLL_TIMEOUT);
+        const pollTimeout = config.pollTimeout ?? DEFAULT_POLL_TIMEOUT;
+        client.setDefaultConsumeTimeout(pollTimeout);
         return client;
     }
 
     /**
      * 消费者组配置
+     * @param config - 消费者组和可选的心跳间隔配置
      */
     private _getConsumerConfig(config: ICallbackConsumerConfig | IPullConsumerConfig): TConsumerClientConfig {
         const options: TConsumerClientConfig = {
@@ -232,5 +250,6 @@ export class KafkaConnector {
 
 /**
  * 按连接配置创建 Kafka 连接器及其生产客户端
+ * @param config - Kafka 连接和生产配置
  */
 export const kafkaConnectorFactory = (config: KafkaConfig): KafkaConnector => new KafkaConnector(config);

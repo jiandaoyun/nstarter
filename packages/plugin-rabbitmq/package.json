@@ -1,6 +1,6 @@
 {
   "name": "nstarter-rabbitmq",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -9,10 +9,10 @@
   },
   "scripts": {
     "build": "rimraf dist && tsc --build tsconfig.json tsconfig.esm.json",
-    "test": "nyc --nycrc-path ../../.nycrc mocha --config ../../.mocharc.yml --unhandled-rejections=none",
+    "test": "tsc -p test && c8 node --stack-trace-limit=100 --test --test-timeout=5000 \"dist/.build/test/**/*.test.js\"",
     "eslint": "eslint --ext .js,.ts --config ../../.eslintrc.js ./src",
     "eslint:html": "npm run eslint -- --output-file ./lint/eslint.html --format html",
-    "clean": "rimraf dist && rimraf lint && rimraf coverage && rimraf .nyc_output",
+    "clean": "rimraf dist lint coverage",
     "upload": "npm-publish ./"
   },
   "exports": {
@@ -25,17 +25,13 @@
     }
   },
   "dependencies": {
-    "@types/amqplib": "^0.10.7",
-    "amqp-connection-manager": "4.1.14",
-    "amqplib": "^0.10.9",
-    "async-retry": "^1.3.3"
+    "amqp-connection-manager": "5.0.1",
+    "amqplib": "^2.4.3"
   },
   "peerDependencies": {
-    "nstarter-core": ">=1.2.0 <2.0.0"
+    "nstarter-core": ">=1.4.0 <2.0.0"
   },
   "devDependencies": {
-    "@types/async-retry": "^1.4.9",
-    "nstarter-core": "*",
-    "nstarter-utils": "*"
+    "nstarter-core": "*"
   }
 }

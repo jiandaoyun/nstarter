@@ -1,35 +1,35 @@
-import chai from 'chai';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { it } from 'node:test';
+import { queueFactory } from 'nstarter-rabbitmq';
+import { createRabbitMqConnection } from '../create-rabbitmq-connection.js';
 
-import { AmqpConnector, queueFactory, } from '../../src';
-import { rabbitmqConf } from '../config';
-import { sleep } from 'nstarter-utils';
-
-const expect = chai.expect;
-
-describe('test: disconnect', () => {
-    const queueOptions = {
-        name: 'test:normal',
-        prefetch: 0,
-        maxLength: 0
-    };
-
-    it('disconnect', async () => {
-        const connector = new AmqpConnector(rabbitmqConf);
-        try {
-            await connector.connect();
-        } catch (err) {
-            expect(err).to.exist;
-            await connector.connection.close();
-        }
-        queueFactory(connector.connection, queueOptions);
+it('connector: propagate broker authentication errors', async (t) => {
+    const { connector, connect } = createRabbitMqConnection(t);
+    const error = new Error('ACCESS-REFUSED');
+    connect.mock.mockImplementation(async () => {
+        throw error;
     });
+    await assert.rejects(connector.connect(), error);
+    assert.equal(connector.connection.isConnected(), false);
+});
 
-    it('disconnect unhandle', async () => {
-        const connector = new AmqpConnector(rabbitmqConf);
-        await connector.connect();
-        const { connection } = connector;
-        queueFactory(connection, queueOptions);
-        await sleep(500);
-        await connection.close();
+it('connector: restore queue bindings after reconnecting', async (t) => {
+    const { connector, connect, channel } = createRabbitMqConnection(t);
+    const manager = connector.connection;
+    const queue = queueFactory(manager, {
+        name: 'test',
+        maxLength: 0,
+        prefetch: 0
     });
+    await connector.connect();
+    await queue.waitForSetup();
+    const reconnected = once(manager, 'connect');
+    manager.reconnect();
+    await reconnected;
+    await queue.waitForSetup();
+    assert.equal(connect.mock.callCount(), 2);
+    assert.equal(channel.bindQueue.mock.callCount(), 2);
+    await manager.close();
+    assert.equal(manager.isConnected(), false);
 });

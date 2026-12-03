@@ -1,7 +1,7 @@
 import os from 'os';
 import type { AmqpConnectionManager} from 'amqp-connection-manager';
 import { AmqpConnectionManagerClass } from 'amqp-connection-manager';
-import type { RabbitMQConfig } from '../types';
+import type { RabbitMQConfig } from '../types.js';
 
 /**
  * Rabbitmq 连接管理器

@@ -9,5 +9,4 @@ test/
 build/
 lint/
 
-.nyc_output/
 coverage/
