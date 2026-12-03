@@ -225,53 +225,30 @@ describe('UndiciAdapter', () => {
     });
 
     describe('HTTP POST 请求', () => {
-        it('应该成功发送 POST 请求', async () => {
-            const mockPool = mockAgent.get('https://httpbin.nstarter');
-            mockPool.intercept({
+        it('undici: send a JSON body with the application/json content type', async () => {
+            const body = {
+                test: 'data',
+                number: 42
+            };
+            const pool = mockAgent.get('https://httpbin.nstarter');
+            pool.intercept({
                 path: '/post',
                 method: 'POST',
-                body: JSON.stringify({ test: 'data', number: 42 })
-            }).reply(200, {
-                json: { test: 'data', number: 42 }
-            });
+                headers: {
+                    'content-type': 'application/json'
+                },
+                body: JSON.stringify(body)
+            })
+                .reply(200, body);
 
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
             const response = await adapter.request({
                 method: 'POST',
                 url: 'https://httpbin.nstarter/post',
-                body: {
-                    test: 'data',
-                    number: 42
-                }
+                body
             });
-
             assert.equal(response.status, 200);
-            const data = response.data as any;
-            assert.ok(data.json != null);
-            assert.equal(data.json.test, 'data');
-            assert.equal(data.json.number, 42);
-        });
-
-        it('应该自动设置 Content-Type 为 JSON', async () => {
-            const mockPool = mockAgent.get('https://httpbin.nstarter');
-            mockPool.intercept({
-                path: '/post',
-                method: 'POST',
-                body: JSON.stringify({ test: 'data' })
-            }).reply(200, {
-                headers: { 'Content-Type': 'application/json' }
-            });
-
-            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const response = await adapter.request({
-                method: 'POST',
-                url: 'https://httpbin.nstarter/post',
-                body: { test: 'data' }
-            });
-
-            assert.equal(response.status, 200);
-            const data = response.data as any;
-            assert.ok(data.headers['Content-Type'].includes('application/json'));
+            assert.deepEqual(response.data, body);
         });
 
         it('应该正确处理字符串请求体', async () => {
@@ -1174,30 +1151,6 @@ describe('UndiciAdapter', () => {
     });
 
     // 保留其他测试（配置更新、日志等）
-    describe('配置更新', () => {
-        it('应该支持更新配置', () => {
-            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            adapter.updateConfig({ timeout: 3000 });
-            assert.ok(adapter != null);
-        });
-
-        it('应该支持设置日志记录器', () => {
-            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const mockLogger = {
-                debug: () => {
-                },
-                info: () => {
-                },
-                warn: () => {
-                },
-                error: () => {
-                }
-            };
-            adapter.setLogger(mockLogger);
-            assert.ok(adapter != null);
-        });
-    });
-
     describe('流式响应处理', () => {
         it('应该支持流式响应', async () => {
             const testData = 'This is a stream response\nLine 2\nLine 3';
@@ -1590,21 +1543,16 @@ describe('UndiciAdapter', () => {
             }
         });
 
-        it('readResponseBody 在 formdata 读取失败时应抛出包装错误', async () => {
+        it('undici: include the underlying read error when the response body fails', async () => {
             const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const fakeResponse = createFailingResponse('no formdata');
-
-            try {
-                await (adapter as any).readResponseBody(fakeResponse, {
-                    method: 'GET',
-                    url: 'https://api.test',
-                    responseType: 'formdata'
-                });
-                throw new Error('should throw');
-            } catch (error) {
-                assert.ok((error as Error).message.includes('Failed to read response body'));
-                assert.ok((error as Error).message.includes('no formdata'));
-            }
+            const response = createFailingResponse('stream interrupted');
+            await assert.rejects(adapter['readResponseBody'](response, {
+                method: 'GET',
+                url: 'https://api.test'
+            }), {
+                name: 'Error',
+                message: 'Failed to read response body: stream interrupted'
+            });
         });
 
         it('全局代理含认证时应编码账号密码', () => {
@@ -1682,56 +1630,6 @@ describe('UndiciAdapter', () => {
             });
             assert.equal(err.message, 'Undici request failed');
             assert.equal(err.code, 'UNDICI_ERROR');
-        });
-
-        it('readResponseBody default 分支抛错时应包装错误', async () => {
-            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const fakeResponse = createFailingResponse('text fail');
-
-            try {
-                await (adapter as any).readResponseBody(fakeResponse, {
-                    method: 'GET',
-                    url: 'https://api.test'
-                });
-                throw new Error('should throw');
-            } catch (error) {
-                assert.ok((error as Error).message.includes('Failed to read response body'));
-                assert.ok((error as Error).message.includes('text fail'));
-            }
-        });
-
-        it('readResponseBody text 分支抛错时应包装错误', async () => {
-            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const fakeResponse = createFailingResponse('text error');
-
-            try {
-                await (adapter as any).readResponseBody(fakeResponse, {
-                    method: 'GET',
-                    url: 'https://api.test',
-                    responseType: 'text'
-                });
-                throw new Error('should throw');
-            } catch (error) {
-                assert.ok((error as Error).message.includes('Failed to read response body'));
-                assert.ok((error as Error).message.includes('text error'));
-            }
-        });
-
-        it('readResponseBody blob 分支抛错时应包装错误', async () => {
-            const adapter = new UndiciAdapter(defaultRequestConfig, defaultSecurityConfig);
-            const fakeResponse = createFailingResponse('blob error');
-
-            try {
-                await (adapter as any).readResponseBody(fakeResponse, {
-                    method: 'GET',
-                    url: 'https://api.test',
-                    responseType: 'blob'
-                });
-                throw new Error('should throw');
-            } catch (error) {
-                assert.ok((error as Error).message.includes('Failed to read response body'));
-                assert.ok((error as Error).message.includes('blob error'));
-            }
         });
     });
 });

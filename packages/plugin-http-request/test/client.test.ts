@@ -871,51 +871,32 @@ describe('NsHttpClient', () => {
         }]);
     });
 
-    describe('DNS缓存管理', () => {
-        it('应该清空DNS缓存', () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
-
-            const spy = sandbox.spy(SsrfGuard.prototype, 'clearDnsCache');
-
-            client.clearDnsCache();
-
-            assert.equal(spy.calledOnce, true);
+    it('dns cache: populate and clear cached addresses through the client', async (t) => {
+        mockDnsResolution(t.mock);
+        const client = new NsHttpClient({
+            logging: {
+                enabled: false
+            },
+            security: {
+                enableDnsValidation: true
+            }
         });
-
-        it('应该返回DNS缓存大小', () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
-
-            const size = client.getDnsCacheSize();
-            assert.equal(typeof size, 'number');
-            assert.ok(size >= 0);
+        const url = 'https://example.com';
+        sandbox.stub(AxiosAdapter.prototype, 'request').resolves({
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            data: {},
+            config: {
+                method: 'GET',
+                url
+            }
         });
-
-        it('dns cache: clear cached addresses', async (t) => {
-            mockDnsResolution(t.mock);
-            const client = new NsHttpClient({
-                logging: { enabled: false },
-                security: {
-                    enableDnsValidation: true
-                }
-            });
-
-            sandbox.stub(AxiosAdapter.prototype, 'request').resolves({
-                status: 200,
-                statusText: 'OK',
-                headers: {},
-                data: {},
-                config: { method: 'GET', url: 'https://example.com' }
-            });
-
-            await client.get('https://google.com');
-            assert.equal(client.getDnsCacheSize(), 1);
-
-            // 清空缓存
-            client.clearDnsCache();
-
-            // 验证缓存已清空
-            assert.equal(client.getDnsCacheSize(), 0);
-        });
+        assert.equal(client.getDnsCacheSize(), 0);
+        await client.get(url);
+        assert.equal(client.getDnsCacheSize(), 1);
+        client.clearDnsCache();
+        assert.equal(client.getDnsCacheSize(), 0);
     });
 
     describe('错误处理', () => {
@@ -1034,151 +1015,51 @@ describe('NsHttpClient', () => {
         });
     });
 
-    describe('W3C Trace Context traceparent 支持', () => {
-        it('应该在请求头中添加有效的 traceparent', async () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
-            const traceparent = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
-            
-            let capturedOptions: HttpRequestOptions | undefined;
-            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
-                capturedOptions = options;
-                return {
-                    status: 200,
-                    statusText: 'OK',
-                    headers: {},
-                    data: {},
-                    config: options
-                };
-            });
+    describe('traceparent', () => {
+        const url = 'https://example.com';
+        let client: NsHttpClient;
 
-            await client.request({
-                method: 'GET',
-                url: 'https://example.com',
-                traceparent
+        beforeEach(() => {
+            client = new NsHttpClient({
+                logging: {
+                    enabled: false
+                }
             });
-
-            assert.ok(capturedOptions?.headers != null);
-            assert.equal(capturedOptions?.headers?.traceparent, traceparent);
+            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async config => ({
+                status: 200,
+                statusText: 'OK',
+                headers: {},
+                data: {},
+                config
+            }));
         });
 
-        it('应该忽略无效的 traceparent', async () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
-            const invalidTraceparent = 'invalid-traceparent';
-            
-            let capturedOptions: HttpRequestOptions | undefined;
-            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
-                capturedOptions = options;
-                return {
-                    status: 200,
-                    statusText: 'OK',
-                    headers: {},
-                    data: {},
-                    config: options
-                };
-            });
-
-            await client.request({
-                method: 'GET',
-                url: 'https://example.com',
-                traceparent: invalidTraceparent
-            });
-
-            // 无效的 traceparent 不应该被添加到请求头
-            assert.equal(capturedOptions?.headers?.traceparent, undefined);
-        });
-
-        it('应该支持在 GET 请求中使用 traceparent', async () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
+        it('trace: forward a valid traceparent alongside existing headers', async () => {
             const traceparent = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
-            
-            let capturedOptions: HttpRequestOptions | undefined;
-            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
-                capturedOptions = options;
-                return {
-                    status: 200,
-                    statusText: 'OK',
-                    headers: {},
-                    data: {},
-                    config: options
-                };
-            });
-
-            await client.get('https://example.com', { traceparent });
-
-            assert.equal(capturedOptions?.headers?.traceparent, traceparent);
-        });
-
-        it('应该支持在 POST 请求中使用 traceparent', async () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
-            const traceparent = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
-            
-            let capturedOptions: HttpRequestOptions | undefined;
-            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
-                capturedOptions = options;
-                return {
-                    status: 200,
-                    statusText: 'OK',
-                    headers: {},
-                    data: {},
-                    config: options
-                };
-            });
-
-            await client.post('https://example.com', { data: 'test' }, { traceparent });
-
-            assert.equal(capturedOptions?.headers?.traceparent, traceparent);
-        });
-
-        it('应该保留现有的 headers 并添加 traceparent', async () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
-            const traceparent = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
-            const customHeaders = {
+            const existingHeaders = {
                 'X-Custom-Header': 'custom-value',
-                'Authorization': 'Bearer token123'
+                Authorization: 'Bearer token123'
             };
-            
-            let capturedOptions: HttpRequestOptions | undefined;
-            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
-                capturedOptions = options;
-                return {
-                    status: 200,
-                    statusText: 'OK',
-                    headers: {},
-                    data: {},
-                    config: options
-                };
-            });
-
-            await client.request({
-                method: 'GET',
-                url: 'https://example.com',
-                headers: customHeaders,
-                traceparent
-            });
-
-            assert.equal(capturedOptions?.headers?.traceparent, traceparent);
-            assert.equal(capturedOptions?.headers?.['X-Custom-Header'], 'custom-value');
-            assert.equal(capturedOptions?.headers?.Authorization, 'Bearer token123');
+            for (const headers of [undefined, existingHeaders]) {
+                const response = await client.get(url, {
+                    headers,
+                    traceparent
+                });
+                assert.deepEqual(response.config.headers, {
+                    ...headers,
+                    traceparent
+                });
+            }
         });
 
-        it('应该在没有 traceparent 时正常工作', async () => {
-            const client = new NsHttpClient({ logging: { enabled: false } });
-            
-            let capturedOptions: HttpRequestOptions | undefined;
-            sandbox.stub(AxiosAdapter.prototype, 'request').callsFake(async (options: HttpRequestOptions) => {
-                capturedOptions = options;
-                return {
-                    status: 200,
-                    statusText: 'OK',
-                    headers: {},
-                    data: {},
-                    config: options
-                };
-            });
-
-            await client.get('https://example.com');
-
-            assert.equal(capturedOptions?.headers?.traceparent, undefined);
+        it('trace: omit the header for invalid or absent traceparent values', async () => {
+            for (const traceparent of ['invalid-traceparent', undefined]) {
+                const response = await client.get(url, {
+                    traceparent
+                });
+                const headers = response.config.headers ?? {};
+                assert.equal(Object.hasOwn(headers, 'traceparent'), false, String(traceparent));
+            }
         });
     });
 

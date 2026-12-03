@@ -4,10 +4,12 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { TestLogger } from '../venv.js';
 import { useFakeTimers } from 'sinon';
 import {
     BaseHttpAdapter,
     EClientAdapter,
+    ELogLevel,
     HttpError
 } from 'nstarter-http-request';
 import type {
@@ -296,64 +298,39 @@ describe('BaseHttpAdapter', () => {
     });
 
 
-    describe('updateConfig', () => {
-        it('应该更新请求配置', () => {
-            const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
-
-            adapter.updateConfig({ timeout: 3000 });
-
-            // 通过实际请求验证配置已更新
-            assert.ok(adapter != null);
+    it('adapter: apply the new timeout and retain the configured retry count', async () => {
+        const adapter = new TestAdapter({
+            ...defaultRequestConfig,
+            retries: 1
+        }, defaultSecurityConfig);
+        adapter.updateConfig({
+            timeout: 3000
         });
+        const options: HttpRequestOptions = {
+            method: 'GET',
+            url: 'https://example.com'
+        };
+        const response = await adapter.request(options);
+        assert.equal(response.config.timeout, 3000);
 
-        it('应该支持部分配置更新', () => {
-            const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
-
-            adapter.updateConfig({ retries: 5 });
-
-            assert.ok(adapter != null);
-        });
+        adapter.shouldFail = true;
+        const attemptsBeforeFailure = adapter.requestCount;
+        await assert.rejects(adapter.request(options), adapter.failureError);
+        assert.equal(adapter.requestCount - attemptsBeforeFailure, 2);
     });
 
-    describe('setLogger', () => {
-        it('应该设置日志记录器', () => {
-            const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
-
-            const mockLogger = {
-                debug: () => {
-                },
-                info: () => {
-                },
-                warn: () => {
-                },
-                error: () => {
-                }
-            };
-
-            adapter.setLogger(mockLogger);
-            assert.ok(adapter != null);
+    it('adapter: route request logs to the replacement logger', async () => {
+        const original = new TestLogger(ELogLevel.DEBUG);
+        const replacement = new TestLogger(ELogLevel.DEBUG);
+        const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig, original);
+        adapter.setLogger(replacement);
+        const url = 'https://example.com';
+        await adapter.request({
+            method: 'GET',
+            url
         });
-
-        it('应该使用新的日志记录器', async () => {
-            const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
-
-            const logs: string[] = [];
-            const mockLogger = {
-                debug: (msg: string) => logs.push(`debug: ${ msg }`),
-                info: (msg: string) => logs.push(`info: ${ msg }`),
-                warn: (msg: string) => logs.push(`warn: ${ msg }`),
-                error: (msg: string) => logs.push(`error: ${ msg }`)
-            };
-
-            adapter.setLogger(mockLogger);
-
-            await adapter.request({
-                method: 'GET',
-                url: 'https://example.com'
-            });
-
-            assert.ok(logs.length > 0);
-        });
+        assert.equal(original.logs.length, 0);
+        assert.ok(replacement.logs.some(entry => entry.meta?.url === url));
     });
 
     describe('buildQueryString', () => {

@@ -385,32 +385,11 @@ describe('AxiosAdapter', () => {
             await failure;
         });
 
-        it('响应体超限时应转换为不可重试的 ResponseTooLargeError', async () => {
-            const url = await startServer((_req, res) => {
-                res.writeHead(200, { 'content-type': 'text/plain' });
-                res.write('x'.repeat(20));
-                res.end();
-            });
-            const adapter = new AxiosAdapter({
-                ...defaultRequestConfig,
-                maxResponseBodySize: 10
-            }, defaultSecurityConfig);
-
-            await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'text' }), (error: any) => {
-                assert.ok(error instanceof ResponseTooLargeError);
-                assert.equal(error.code, 'ERR_BAD_RESPONSE');
-                assert.equal(error.message, 'maxContentLength size of 10 exceeded');
-                assert.equal(error.retriable, false);
-                assert.equal(error.response, undefined);
-                return true;
-            });
-        });
-
-        it('响应体超限时不应触发重试', async () => {
+        it('axios: reject an oversized chunked response on the first attempt', async () => {
             let requestCount = 0;
             const url = await startServer((_req, res) => {
                 requestCount += 1;
-                res.writeHead(200, { 'content-type': 'text/plain' });
+                res.setHeader('content-type', 'text/plain');
                 res.write('x'.repeat(20));
                 res.end();
             });
@@ -421,52 +400,49 @@ describe('AxiosAdapter', () => {
                 retryDelay: 0
             }, defaultSecurityConfig);
 
-            await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'text' }), (error: any) => {
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url,
+                responseType: 'text'
+            }), (error: unknown) => {
                 assert.ok(error instanceof ResponseTooLargeError);
+                assert.equal(error.code, 'ERR_BAD_RESPONSE');
+                assert.equal(error.message, 'maxContentLength size of 10 exceeded');
                 assert.equal(error.retriable, false);
+                assert.equal(error.response, undefined);
                 return true;
             });
             assert.equal(requestCount, 1);
         });
 
-        it('Content-Length 声明超限时应在首个分块到达后立即中止，而不是等到下载超过上限', async () => {
-            // 只发送少量数据后停住：如果只靠分块累计，会一直等待直到超时
-            const url = await startServer((_req, res) => {
-                res.writeHead(200, { 'content-type': 'text/plain', 'content-length': String(100 * 1024 * 1024) });
-                res.write('x'.repeat(1024));
-            });
-            const adapter = new AxiosAdapter({
-                ...defaultRequestConfig,
-                maxResponseBodySize: 10 * 1024 * 1024,
-                timeout: 5000
-            }, defaultSecurityConfig);
-
-            await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'arraybuffer' }), (error: any) => {
-                assert.ok(error instanceof ResponseTooLargeError);
-                assert.equal(error.code, 'ERR_BAD_RESPONSE');
-                assert.equal(error.message, `maxContentLength size of ${ 10 * 1024 * 1024 } exceeded`);
-                assert.equal(error.retriable, false);
-                assert.equal(error.response, undefined);
-                return true;
-            });
-        });
-
-        it('Content-Length 预检超限时不应触发重试', async () => {
+        it('axios: reject oversized Content-Length before the body finishes on the first attempt', async () => {
             let requestCount = 0;
             const url = await startServer((_req, res) => {
                 requestCount += 1;
-                res.writeHead(200, { 'content-type': 'text/plain', 'content-length': String(100 * 1024 * 1024) });
-                res.write('x'.repeat(1024));
+                res.writeHead(200, {
+                    'content-type': 'text/plain',
+                    'content-length': '1000'
+                });
+                // 保持响应打开且实际字节数低于上限，超限只能来自响应头预检
+                res.write('x');
             });
             const adapter = new AxiosAdapter({
                 ...defaultRequestConfig,
-                maxResponseBodySize: 1024 * 1024,
+                maxResponseBodySize: 10,
                 retries: 2,
                 retryDelay: 0
             }, defaultSecurityConfig);
 
-            await assert.rejects(adapter.request({ method: 'GET', url, responseType: 'text' }), (error: any) => {
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url,
+                responseType: 'arraybuffer'
+            }), (error: unknown) => {
+                assert.ok(error instanceof ResponseTooLargeError);
+                assert.equal(error.code, 'ERR_BAD_RESPONSE');
+                assert.equal(error.message, 'maxContentLength size of 10 exceeded');
                 assert.equal(error.retriable, false);
+                assert.equal(error.response, undefined);
                 return true;
             });
             assert.equal(requestCount, 1);
@@ -626,35 +602,6 @@ describe('AxiosAdapter', () => {
                 assert.ok(error != null);
                 return true;
             });
-        });
-    });
-
-    describe('配置更新', () => {
-        it('应该支持更新配置', () => {
-            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
-
-            adapter.updateConfig({ timeout: 3000 });
-
-            // 配置更新后应该生效（通过实际请求验证）
-            assert.ok(adapter != null);
-        });
-
-        it('应该支持设置日志记录器', () => {
-            const adapter = new AxiosAdapter(defaultRequestConfig, defaultSecurityConfig);
-
-            const mockLogger = {
-                debug: () => {
-                },
-                info: () => {
-                },
-                warn: () => {
-                },
-                error: () => {
-                }
-            };
-
-            adapter.setLogger(mockLogger);
-            assert.ok(adapter != null);
         });
     });
 
