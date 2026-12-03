@@ -5,7 +5,6 @@
  */
 
 import type { KafkaJS, RdKafka } from '@confluentinc/kafka-javascript';
-import retry from 'async-retry';
 import { EventEmitter } from 'node:events';
 import { Logger } from 'nstarter-core';
 import { isNil, sleep } from 'nstarter-utils';
@@ -37,6 +36,7 @@ import type {
     TConsumerStatus,
     TPullConsumer
 } from '../types.js';
+import { MAX_RETRY_DELAY_MS, retry } from '../utils.js';
 import type { KafkaConnector } from './connector.js';
 
 /** 消费事件 */
@@ -74,7 +74,7 @@ export class KafkaConsumer extends EventEmitter {
         if (!Number.isSafeInteger(retryTimes)) {
             throw new RangeError('Kafka retryTimes must be an integer, including the first attempt.');
         }
-        if (!Number.isSafeInteger(retryDelay) || retryDelay < 0 || retryDelay > 2147483647) {
+        if (!Number.isSafeInteger(retryDelay) || retryDelay < 0 || retryDelay > MAX_RETRY_DELAY_MS) {
             throw new RangeError('Kafka retryDelay must be a non-negative integer within the timer limit.');
         }
         if (!Number.isSafeInteger(timeout) || timeout < 0) {
@@ -379,28 +379,21 @@ export class KafkaConsumer extends EventEmitter {
     }
 
     /**
-     * 使用与 RabbitMQ 一致的退避策略在本地重试
+     * 对当前消息执行本地重试，重试时发送上一次失败的异常
+     * @param message - 当前投递的 Kafka 消息
      */
     private async _handleWithRetry(message: IKafkaMessage): Promise<void> {
-        let lastError: Error | undefined;
-        await retry(async (_bail, attempt): Promise<void> => {
+        const { retryTimes, retryDelay } = this._options;
+        await retry(async (attempt, previousError): Promise<void> => {
             try {
-                if (!isNil(lastError)) {
-                    this.emit(ConsumerEvents.retry, lastError, message, attempt);
+                if (attempt > 1) {
+                    this.emit(ConsumerEvents.retry, this._getError(previousError), message, attempt);
                 }
                 await this._run(message);
             } catch (err) {
                 throw this._getError(err);
             }
-        }, {
-            // async-retry 的 retries 只计算首次失败后允许的重试次数
-            retries: this._options.retryTimes - 1,
-            minTimeout: this._options.retryDelay,
-            randomize: false,
-            onRetry: (err): void => {
-                lastError = this._getError(err);
-            }
-        });
+        }, retryTimes - 1, retryDelay);
         this._notifyFinish(message);
     }
 
@@ -611,7 +604,8 @@ export class KafkaConsumer extends EventEmitter {
     }
 
     /**
-     * 将业务抛出的值转换成 async-retry 可处理的 Error
+     * 将捕获到的值统一转换成 Error
+     * @param err - 捕获到的异常或其他抛出值
      */
     private _getError(err: unknown): Error {
         if (err instanceof Error) {
