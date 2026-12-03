@@ -1,5 +1,18 @@
 ## 更新日志
 
+### 2026
+
+* 0.5.0
+  * 基础框架组件升级
+    - Node.js >= 24.22.3
+    - npm >= 11.19.1
+  * 组件依赖升级
+    - redis-semaphore -> 6.0.0
+    - ioredis -> ^6.1.0，使用 5.x 的项目需同步升级客户端，Redis 服务端最低支持版本提高至 6.2
+  * 测试方式调整
+    - 从 Japa 迁移到 Node.js 原生测试框架，本地和 CI 均可运行 `npm --workspace nstarter-lock test`，无需启动 Redis
+    - 使用真实 Redis 验证锁和信号量时，运行 `npm --workspace nstarter-lock run test:integration`
+
 ### 2025
 
 * 0.4.0

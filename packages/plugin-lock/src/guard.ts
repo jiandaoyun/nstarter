@@ -4,7 +4,7 @@
  * @date 2022/10/15
  */
 
-import type { IResource } from './types';
+import type { IResource } from './types.js';
 
 /**
  * lock guard.

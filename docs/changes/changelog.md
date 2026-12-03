@@ -28,6 +28,11 @@ title: "变更记录"
 
 ### 扩展包升级
 
+#### nstarter-lock v0.5.0
+
+* 升级 `redis-semaphore` 至 6.0.0，使用方需将 `ioredis` 升至 6.1.0 或更高的 6.x 版本，Redis 服务端需达到 6.2。
+* 基础环境要求为 Node.js >= 24.22.3、npm >= 11.19.1。
+
 #### nstarter-kafka v0.1.0-alpha.1
 
 * 首次预发布 Kafka 插件，基于 `@confluentinc/kafka-javascript` 1.11.0，支持 SASL 认证、按 topic 发送消息，以及创建回调消费和主动拉取消费客户端。
