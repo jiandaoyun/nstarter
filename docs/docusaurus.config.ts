@@ -105,10 +105,6 @@ const config: Config = {
                             label: '简道云',
                             href: 'https://www.jiandaoyun.com',
                         },
-                        {
-                            label: 'Jodoo',
-                            href: 'https://www.jodoo.com',
-                        },
                     ],
                 },
                 {
