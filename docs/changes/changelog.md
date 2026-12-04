@@ -2,6 +2,8 @@
 title: "变更记录"
 ---
 
+import Admonition from '@theme/Admonition';
+
 ## 2026-12 变更记录
 
 - ![nstarter-core](https://img.shields.io/badge/nstarter--core-v1%2E4%2E0-orange?logo=npm&style=flat)
@@ -33,16 +35,21 @@ title: "变更记录"
     - 测试框架由 Mocha、Japa 统一迁移至 Node.js 内置的 `node:test`，断言由 Chai 迁移至 `node:assert/strict`
     - 覆盖率工具由 nyc 统一为 `c8`，按包生成 LCOV 和 HTML 报告，覆盖率位置映射到 TypeScript 源文件
 
-> [!NOTE]
-> - Node.js 原生 ESM 要求相对模块路径写明文件扩展名。源码中的相对导入和再导出补全 `.js` 后，编译产物可直接按文件名解析，为后续迁移原生 ESM 做准备。
-> - Core 及依赖它的扩展包继续让 `import` 和 `require` 共用 CommonJS 入口，使两种加载方式在同一进程中共享依赖注入容器和服务实例。
+:::info
 
-**Breaking changes**
+- Node.js 原生 ESM 要求相对模块路径写明文件扩展名。源码中的相对导入和再导出补全 `.js` 后，编译产物可直接按文件名解析，为后续迁移原生 ESM 做准备。
+- Core 及依赖它的扩展包继续让 `import` 和 `require` 共用 CommonJS 入口，使两种加载方式在同一进程中共享依赖注入容器和服务实例。
+
+:::
+
+<Admonition type="warning" icon="⚠️" title="Breaking changes">
 
 * 运行与构建环境
     - 升级前需将开发、CI 和部署环境对齐到上述 Node.js 和 npm 最低版本
 * 扩展包兼容范围
     - 升级 MongoDB、gRPC、RabbitMQ、HTTP Request、Cache 或 OTel Trace 时，需同步安装 `nstarter-core >=1.4.0 <2.0.0`
+
+</Admonition>
 
 #### nstarter-core v1.4.0
 
@@ -52,9 +59,11 @@ title: "变更记录"
 * 实现调整
     - `requestId` 和 `traceId` 改用 Node.js 内置的 `crypto.randomUUID()` 生成
 
-**Breaking changes**
+<Admonition type="warning" icon="⚠️" title="Breaking changes">
 
 * 直接调用 Inversify 7 容器 API 的项目，需按 v8 接口调整自定义容器代码。[Inversify 8 迁移说明](https://inversify.io/zh/docs/guides/migrating-from-v7/)
+
+</Admonition>
 
 ### 开发工具升级
 
@@ -82,13 +91,15 @@ title: "变更记录"
 * 缺陷修复
     - 修复交互式部署覆盖工程名称和目标目录的问题
 
-**Breaking changes**
+<Admonition type="warning" icon="⚠️" title="Breaking changes">
 
 * 模板查询命令
     - 使用 `list` 或 `ls` 列出缓存模板的脚本，改用 `get templates`
 * 非交互部署
     - 自动化脚本将 `-y` 或 `--yes` 替换为 `--non-interactive`
     - 显式传入 `--install` 或 `--no-install` 指定安装策略
+
+</Admonition>
 
 #### nstarter-tsconfig v0.6.0
 
@@ -97,11 +108,13 @@ title: "变更记录"
 * 新特性
     - 新增 `nstarter-tsconfig/npm`，用于生成 CJS 产物、类型声明和声明映射
 
-**Breaking changes**
+<Admonition type="warning" icon="⚠️" title="Breaking changes">
 
 * 模板兼容性
     - 基础、CJS 和 npm 模板要求 TypeScript >= 5.9
     - 原先继承 CJS 模板并发布 `dist/types` 的包，改为继承 `nstarter-tsconfig/npm`
+
+</Admonition>
 
 #### nstarter-circular v0.5.0
 
@@ -136,7 +149,7 @@ title: "变更记录"
 * 弃用选项
     - `findOneAndUpdate()` 和 `findOneAndReplace()` 的 `new`、`returnOriginal` 已弃用，改用 `returnDocument: 'before' | 'after'`
 
-**Breaking changes**
+<Admonition type="warning" icon="⚠️" title="Breaking changes">
 
 * 服务端版本
     - 驱动要求 MongoDB >= 4.4，使用 4.2 的项目需先升级服务端
@@ -144,6 +157,8 @@ title: "变更记录"
     - `updateOne()`、`updateMany()` 和 `findOneAndUpdate()` 使用数组更新管道时，需显式启用 `updatePipeline: true`
     - 索引定义需移除 `Schema.index()` 的 `background` 选项
     - [Mongoose 9 迁移说明](https://mongoosejs.com/docs/migrating_to_9.html)
+
+</Admonition>
 
 #### nstarter-grpc v0.7.0
 
@@ -158,13 +173,15 @@ title: "变更记录"
     - `amqplib` -> 2.4.3，采用包自带的类型声明
     - 移除消费者本地重试依赖 `async-retry`
 
-**Breaking changes**
+<Admonition type="warning" icon="⚠️" title="Breaking changes">
 
 * 心跳配置
     - `heartbeatInterval: 0` 现在会关闭心跳
     - 此前依赖服务端建议值的项目需显式配置正数秒数
 * 消费者重试
     - 本地重试的 `retry` 事件现在传递上一次处理失败的异常
+
+</Admonition>
 
 #### nstarter-redis v0.5.0
 
@@ -177,9 +194,11 @@ title: "变更记录"
 * 缺陷修复
     - 修复集群模式下 `lazyConnect` 配置未生效的问题
 
-**Breaking changes**
+<Admonition type="warning" icon="⚠️" title="Breaking changes">
 
 * Redis 服务端最低版本由 2.6.12 提高至 6.2。使用更早版本的项目需先升级服务端，RESP2 和 RESP3 均适用
+
+</Admonition>
 
 #### nstarter-lock v0.5.0
 
@@ -188,10 +207,12 @@ title: "变更记录"
 * 测试覆盖
     - 真实 Redis 集成测试覆盖互斥锁竞争、续期、释放和信号量并发限制
 
-**Breaking changes**
+<Admonition type="warning" icon="⚠️" title="Breaking changes">
 
 * 客户端依赖范围调整为 `ioredis ^6.1.0`，使用 5.x 的项目需同步升级客户端
 * Redis 服务端最低支持版本提高至 6.2
+
+</Admonition>
 
 #### nstarter-http-request v0.2.0
 
@@ -204,12 +225,14 @@ title: "变更记录"
 * 行为变更
     - Undici 等待建立连接期间，整次请求超时会立即取消请求
 
-**Breaking changes**
+<Admonition type="warning" icon="⚠️" title="Breaking changes">
 
 * Undici 超时错误判断
     - 原先检查 `cause.code` 的调用方需改查外层 `error.code`
         - 整次请求先超时，错误码为 `ECONNABORTED`
         - 连接器先超时，错误码为 `UND_ERR_CONNECT_TIMEOUT`
+
+</Admonition>
 
 #### nstarter-config v0.5.0
 
@@ -219,12 +242,14 @@ title: "变更记录"
 * 缺陷修复
     - `ConfigLoader` 移除对工程全局 `Constructor` 的依赖
 
-**Breaking changes**
+<Admonition type="warning" icon="⚠️" title="Breaking changes">
 
 * YAML 配置迁移到 1.2 Core Schema
     - 未加引号的日期按字符串读取
     - 带下划线的数字（如 `1_000`）按字符串读取
     - `<<` 按普通键读取，依赖合并键的配置需展开
+
+</Admonition>
 
 #### nstarter-cache v0.4.0
 
@@ -244,11 +269,13 @@ title: "变更记录"
 * 组件更新
     - `prom-client` 迁移至 `@prometheus-io/client` 0.16.1
 
-**Breaking changes**
+<Admonition type="warning" icon="⚠️" title="Breaking changes">
 
 * 带标签的指标类型
     - 显式声明带标签的指标类型时需指定标签名，如 `Counter<'route'>`
     - 使用 `labelNames` 声明标签时，可由 TypeScript 推断标签名
+
+</Admonition>
 
 #### nstarter-otel-trace v0.2.0
 
@@ -259,9 +286,11 @@ title: "变更记录"
     - 修复 `@span` 装饰方法的实例绑定
     - 将延迟回调抛出的错误记录到 span
 
-**Breaking changes**
+<Admonition type="warning" icon="⚠️" title="Breaking changes">
 
 * 下游自行创建 `SimpleSpanProcessor` 时，需改用 `{ exporter }` 形式的构造参数
+
+</Admonition>
 
 #### nstarter-utils v0.5.0
 
@@ -447,9 +476,11 @@ title: "变更记录"
 * 面向 `esModule` 与 `commonJs` 场景分别提供模板配置，支撑 Hybrid package 生成
 * 升级规范至 es2022+
 
-**Breaking changes**
+<Admonition type="warning" icon="⚠️" title="Breaking changes">
 
 * 要求 Typescript 版本 >= 5.5
+
+</Admonition>
 
 **Issues**
 * ES2022 额外规定了类属性的初始化顺序行为，与 TypeScript 原有行为有差异
@@ -545,8 +576,11 @@ title: "变更记录"
     - TypeScript -> 5.x
 * CLI 基础依赖升级
 
-**Breaking**
+<Admonition type="warning" icon="⚠️" title="Breaking">
+
 * `1.x` 版本开始，仅支持 v2 版本模板工程。
+
+</Admonition>
 
 
 #### nstarter-circular v0.4.0
