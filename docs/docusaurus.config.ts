@@ -17,7 +17,11 @@ const config: Config = {
     projectName: 'nstarter',
 
     onBrokenLinks: 'throw',
-    onBrokenMarkdownLinks: 'warn',
+    markdown: {
+        hooks: {
+            onBrokenMarkdownLinks: 'warn',
+        },
+    },
 
     i18n: {
         defaultLocale: 'zh-Hans',
@@ -28,6 +32,7 @@ const config: Config = {
         [
             'classic',
             {
+                blog: false,
                 docs: {
                     routeBasePath: '/docs/',
                     sidebarPath: './sidebars.ts',
