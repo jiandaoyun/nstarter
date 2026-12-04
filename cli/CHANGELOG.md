@@ -39,6 +39,7 @@
     - glob -> 15.0.0
     - inquirer -> 14.3.1
     - js-yaml -> 5.5.0
+    - minimatch -> 11.0.10
     - simple-git -> 4.1.0
 
 * 缺陷修复
