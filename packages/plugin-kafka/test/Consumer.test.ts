@@ -87,36 +87,74 @@ describe('test: Kafka consumer', (): void => {
 
     describe('start', (): void => {
         // 验证并发启动共用连接，关闭期间发起的启动在关闭后共建一个新客户端
-        it('consumer: 并发启用', testOptions, async (): Promise<void> => {
-            const { connector } = await openFixture();
-            const topic = { name: 'concurrent-lifecycle-test' };
-            const groupId = 'concurrent-lifecycle-test-group';
-            await connector.publish({ topic: topic.name, messages: [{ partition: 0, value: 'message' }] });
-            // 主动设置消费组的起点，避免从 latest 跳过已投递的消息
-            await seedGroupOffset(connector, topic, groupId);
-            consumer = topicConsumerFactory(connector, {
-                topic,
-                mode: ConsumerMode.pull,
-                groupId,
-                pollTimeout: 5000,
-                onMessage: (): void => {}
+        it('consumer: share concurrent starts and restart after disconnect', async (): Promise<void> => {
+            const connector = kafkaConnectorFactory({
+                brokers: [{
+                    host: 'localhost'
+                }]
             });
-
+            const options = {
+                ...localOptions,
+                mode: ConsumerMode.pull,
+                topic: localTopic
+            } as const;
+            const first = connector.createPullConsumer(options);
+            const second = connector.createPullConsumer(options);
+            const record = {
+                topic: localTopic.name,
+                partition: 0,
+                offset: 0,
+                value: Buffer.from('message')
+            };
             const sandbox = sinon.createSandbox();
-            const createClient = sandbox.spy(connector, 'createPullConsumer');
             try {
-                // 在同一轮调用里开始关闭，首次连接仍在进行
-                const starts = [consumer.start(), consumer.start()];
-                const disconnect = sandbox.spy(createClient.firstCall.returnValue, 'disconnect');
-                const stop = consumer.stop();
-                const restarts = [consumer.start(), consumer.start()];
-                await Promise.all([...starts, stop, ...restarts]);
+                const createClient = sandbox.stub(connector, 'createPullConsumer');
+                createClient.onFirstCall()
+                    .returns(first);
+                createClient.onSecondCall()
+                    .returns(second);
+                const connect = sandbox.stub(first, 'connect');
+                sandbox.stub(first, 'subscribe');
+                const disconnect = sandbox.stub(first, 'disconnect');
+                sandbox.stub(second, 'connect')
+                    .callsArgAsync(1);
+                const subscribe = sandbox.stub(second, 'subscribe');
+                sandbox.stub(second, 'disconnect')
+                    .callsArgAsync(0);
+                const consume = sandbox.stub(second, 'consume')
+                    .yields(null, [record]);
+                const commit = sandbox.stub(second, 'commitCb')
+                    .yields(null);
 
-                // 确认首次连接和重启各创建一个客户端，旧连接只断开一次
-                sinon.assert.calledTwice(createClient);
+                // 挂起首次连接，让两次启动、停止和两次重启按确定顺序重叠
+                const pullConsumer = topicConsumerFactory(connector, options);
+                const starts = [pullConsumer.start(), pullConsumer.start()];
+                const stop = pullConsumer.stop();
+                const restarts = [pullConsumer.start(), pullConsumer.start()];
+                sinon.assert.calledOnce(createClient);
+                sinon.assert.notCalled(disconnect);
+                connect.callArg(1);
+                await Promise.all(starts);
+
+                // 旧客户端断开完成之前，重启请求仍须等待
                 sinon.assert.calledOnce(disconnect);
-                const [message] = await consumer.consumeMessages();
-                assert.equal(message.content?.toString(), 'message');
+                sinon.assert.calledOnce(createClient);
+                disconnect.callArg(0);
+                await Promise.all([stop, ...restarts]);
+
+                // 验证重启复用新客户端，且通过它读取消息并提交下一条 offset
+                sinon.assert.calledTwice(createClient);
+                sinon.assert.calledOnceWithExactly(subscribe, [localTopic.name]);
+                const messages = await pullConsumer.consumeMessages();
+                const contents = messages.map(message => message.content?.toString());
+                assert.deepEqual(contents, ['message']);
+                sinon.assert.calledOnce(consume);
+                sinon.assert.calledOnceWithExactly(commit, [{
+                    topic: localTopic.name,
+                    partition: 0,
+                    offset: 1
+                }], sinon.match.func);
+                await pullConsumer.stop();
             } finally {
                 sandbox.restore();
             }
