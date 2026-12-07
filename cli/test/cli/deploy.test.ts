@@ -2,8 +2,37 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { createCliEnvironment } from './environment.js';
+
+/**
+ * 在用例内替换 npm，将调用参数写入当前工作目录，并返回指定的退出码
+ * @param t - 管理测试临时目录的上下文
+ * @param exitCode - 模拟 npm 安装成功或失败时的退出码
+ */
+function createNpmInstallEnvironment(t: TestContext, exitCode: 0 | 1) {
+    const environment = createCliEnvironment(t);
+    const bin = path.join(environment.cwd, 'bin');
+    fs.mkdirSync(bin);
+    if (process.platform === 'win32') {
+        fs.writeFileSync(path.join(bin, 'npm.cmd'), [
+            '@echo off',
+            '>npm-args.txt echo %*',
+            `exit /b ${ exitCode }`
+        ].join('\r\n'));
+    } else {
+        fs.writeFileSync(path.join(bin, 'npm'), [
+            '#!/bin/sh',
+            'printf "%s\\n" "$@" > npm-args.txt',
+            `exit ${ exitCode }`
+        ].join('\n'), {
+            mode: 0o755
+        });
+    }
+    const pathKey = Object.keys(environment.env).find(key => key.toUpperCase() === 'PATH') ?? 'PATH';
+    environment.env[pathKey] = [bin, environment.env[pathKey]].join(path.delimiter);
+    return environment;
+}
 
 test('deploy: use default modules', (t) => {
     const { cwd, run, template } = createCliEnvironment(t);
@@ -27,12 +56,13 @@ test('deploy: use default modules', (t) => {
 });
 
 test('deploy: install without modules', (t) => {
-    const { cwd, run, template } = createCliEnvironment(t);
+    const { cwd, run, template } = createNpmInstallEnvironment(t, 0);
     template();
     const result = run('deploy', 'target', '--name', 'app', '--template', 'demo', '--no-modules', '--install', '--format=json');
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(JSON.parse(result.stdout).selectedModules, []);
     assert.equal(JSON.parse(result.stdout).install, 'installed');
+    assert.equal(fs.readFileSync(path.join(cwd, 'target/npm-args.txt'), 'utf8').trim(), 'install');
     assert.equal(fs.readFileSync(path.join(cwd, 'target/main.ts'), 'utf8'), '');
 });
 
@@ -79,15 +109,11 @@ test('deploy: prepare missing cache', (t) => {
 });
 
 test('deploy: report failed install', (t) => {
-    const { cwd, run, template } = createCliEnvironment(t);
-    const root = template();
-    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({
-        scripts: {
-            postinstall: 'node -e "process.exit(1)"'
-        }
-    }));
+    const { cwd, run, template } = createNpmInstallEnvironment(t, 1);
+    template();
     const result = run('deploy', 'project', '--template', 'demo', '--name', 'demo', '--non-interactive', '--install', '--format=json');
     assert.equal(result.status, 1, result.stderr);
     assert.equal(JSON.parse(result.stdout).error.code, 'INSTALL_FAILED');
+    assert.equal(fs.readFileSync(path.join(cwd, 'project/npm-args.txt'), 'utf8').trim(), 'install');
     assert.ok(fs.existsSync(path.join(cwd, 'project/.git/HEAD')));
 });
