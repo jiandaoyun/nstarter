@@ -2,7 +2,9 @@
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "targetDefaults": {
     "build": {
-      "dependsOn": ["^build"],
+      "dependsOn": [
+        "^build"
+      ],
       "outputs": [
         "{projectRoot}/dist"
       ],
@@ -31,17 +33,26 @@
       "cache": true
     },
     "test": {
-      "dependsOn": ["build"],
-      "inputs": ["default", "^default", "{workspaceRoot}/.c8rc.json"],
+      "dependsOn": [
+        "build"
+      ],
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/.c8rc.json"
+      ],
       "outputs": [
         "{projectRoot}/coverage"
       ],
       "cache": true
     },
     "upload": {
-      "dependsOn": ["^build"],
+      "dependsOn": [
+        "^build"
+      ],
       "cache": true
     }
   },
-  "defaultBase": "dev"
+  "defaultBase": "dev",
+  "analytics": false
 }

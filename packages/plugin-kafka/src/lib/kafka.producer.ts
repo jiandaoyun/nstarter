@@ -8,7 +8,7 @@ import type { KafkaJS } from '@confluentinc/kafka-javascript';
 import { EventEmitter } from 'node:events';
 import { isNil, isString } from 'nstarter-utils';
 
-import { ProducerEvents } from '../constants.js';
+import { ProducerEvents, PUBLISH_TIME_HEADER } from '../constants.js';
 import type { IProduceOptions, IProducerConfig, KafkaTopic, TKafkaContent } from '../types.js';
 import type { KafkaConnector } from './connector.js';
 
@@ -86,7 +86,8 @@ export class KafkaProducer extends EventEmitter {
         const key = options.key ?? this._options.key;
         const headers = {
             ...this._options.headers,
-            ...options.headers
+            ...options.headers,
+            [PUBLISH_TIME_HEADER]: Date.now().toString()
         };
         const merged = {
             key,
