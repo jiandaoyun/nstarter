@@ -9,10 +9,22 @@
       "cache": true
     },
     "eslint": {
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/eslint.config.js",
+        "{workspaceRoot}/package.json"
+      ],
       "outputs": [],
       "cache": true
     },
     "eslint:html": {
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/eslint.config.js",
+        "{workspaceRoot}/package.json"
+      ],
       "outputs": [
         "{projectRoot}/lint"
       ],

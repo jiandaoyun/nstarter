@@ -18,7 +18,7 @@
     "prepack": "npm run build",
     "test": "node ../../node_modules/@typescript/native/bin/tsc -p test && c8 node --stack-trace-limit=100 --test --test-timeout=5000 \"dist/.build/test/**/*.test.js\"",
     "clean": "rimraf dist lint coverage",
-    "eslint": "eslint --ext .ts --config ../../.eslintrc.js ./src",
+    "eslint": "eslint ./src",
     "eslint:html": "npm run eslint -- --output-file ./lint/eslint.html --format html",
     "upload": "npm-publish ./"
   },

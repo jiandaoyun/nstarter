@@ -115,7 +115,7 @@ npm run start
 
 随后可以打开浏览器访问 `http://127.0.0.1:3000`
 
-## Typscript 7 适配建议
+## TypeScript 7 适配建议
 
 如果 Nx、ts-node 等工具仍依赖旧版编译器 API，可将以下配置合并到根目录的 `package.json`。构建脚本中的 `tsc` 使用 TypeScript 7，工具通过 `typescript` 加载 TS 6 API。
 
@@ -128,16 +128,12 @@ npm run start
 }
 ```
 
-若项目使用 `eslint-config-nstarter@4.1.0`，请将该依赖固定为 `4.1.0`，并在根目录合并以下配置，让它复用 TS 6：
+使用 `eslint-config-nstarter@5.0.0` 检查 TypeScript 源码时，在上述依赖基础上安装 ESLint 10 及配套插件。解析器通过 `typescript` 加载 TS 6 的 JavaScript API。
 
-```json
-{
-  "overrides": {
-    "eslint-config-nstarter@4.1.0": {
-      "typescript": "$typescript"
-    }
-  }
-}
+```bash
+npm install -D eslint@^10.16.0 eslint-config-nstarter@^5.0.0 typescript-eslint@8.74.0 @stylistic/eslint-plugin@6.0.1
 ```
+
+在根目录的 `eslint.config.js` 中展开 `eslint-config-nstarter` 和 `eslint-config-nstarter/typescript` 两个配置数组。[共享配置用法](https://github.com/jiandaoyun/nstarter-eslint-config)
 
 升级前检查 tsconfig 及其继承配置，迁移已移除的 `baseUrl`。在 CI 中确认构建、lint 和测试通过后，再切换发布构建。[Nx 官方配置说明](https://nx.dev/docs/kb/typescript-7)
