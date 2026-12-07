@@ -1,6 +1,9 @@
 {
   "name": "nstarter-kafka",
   "version": "0.1.0-alpha.1",
+  "publishConfig": {
+    "tag": "alpha"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
