@@ -15,7 +15,7 @@ sidebar_position: 6
 ## 切换适配器
 
 ```typescript
-import { EClientAdapter } from 'nstarter-http-request';
+import { EClientAdapter, NsHttpClient } from 'nstarter-http-request';
 
 // 使用 Axios 适配器（适合通用场景）
 const axiosClient = new NsHttpClient().withAdapter(EClientAdapter.axios);
@@ -40,6 +40,15 @@ const client = new NsHttpClient({
 });
 ```
 
+## Undici 超时判断
+
+配置 `timeout` 后，整次请求的计时包含等待建立连接的时间。捕获异常时读取外层 `error.code`，可区分哪一个期限先到。
+
+| 场景 | `error.code` |
+| --- | --- |
+| 整次请求达到 `timeout`，请求被取消 | `ECONNABORTED` |
+| Undici 连接器先报告建连超时 | `UND_ERR_CONNECT_TIMEOUT` |
+
 ## 适配器选择建议
 
 ### 使用 Axios 的场景
@@ -54,4 +63,3 @@ const client = new NsHttpClient({
 - 需要极致性能
 - 高并发场景
 - 纯 Node.js 环境
-- 希望减少依赖体积

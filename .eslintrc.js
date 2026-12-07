@@ -1,4 +1,5 @@
 module.exports = {
+    ignorePatterns: ["/docs/"],
     extends: [
         "nstarter",
         "nstarter/typescript",

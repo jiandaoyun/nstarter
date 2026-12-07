@@ -28,3 +28,49 @@
   --ifm-color-primary-lightest: #4fddbf;
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
 }
+
+.badge[data-decorator] {
+  --ifm-badge-background-color: var(--decorator-light-bg);
+  --ifm-badge-color: var(--decorator-light-text);
+  --ifm-badge-border-color: transparent;
+}
+
+[data-theme='dark'] .badge[data-decorator] {
+  --ifm-badge-background-color: var(--decorator-dark-bg);
+  --ifm-badge-color: var(--decorator-dark-text);
+}
+
+.badge[data-decorator='class'] {
+  --decorator-light-bg: #e7edf3;
+  --decorator-light-text: #3c536a;
+  --decorator-dark-bg: #2e3946;
+  --decorator-dark-text: #bfcede;
+}
+
+.badge[data-decorator='property'] {
+  --decorator-light-bg: #ede9f1;
+  --decorator-light-text: #5b4d66;
+  --decorator-dark-bg: #3b3443;
+  --decorator-dark-text: #d1c3dc;
+}
+
+.badge[data-decorator='method'] {
+  --decorator-light-bg: #e5eee9;
+  --decorator-light-text: #3c5b4b;
+  --decorator-dark-bg: #2d3d36;
+  --decorator-dark-text: #bcd2c5;
+}
+
+.badge[data-decorator='parameter'] {
+  --decorator-light-bg: #f0ebe1;
+  --decorator-light-text: #60543c;
+  --decorator-dark-bg: #403a2e;
+  --decorator-dark-text: #d7cbb0;
+}
+
+.badge[data-decorator='deprecated'] {
+  --decorator-light-bg: #f2e7e4;
+  --decorator-light-text: #714d47;
+  --decorator-dark-bg: #453531;
+  --decorator-dark-text: #debfba;
+}

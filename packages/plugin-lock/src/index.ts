@@ -4,12 +4,12 @@
  * @date 2022/10/15
  */
 
-export { setRedis as init } from './redis';
+export { setRedis as init } from './redis.js';
 
-export { DistributedLock } from './mutex';
-export { DistributedSemaphore } from './semaphore';
-export { LockGuard } from './guard';
-export { LockManager } from './manager';
-export { LockerInfoHelper } from './lockerInfo';
+export { DistributedLock } from './mutex.js';
+export { DistributedSemaphore } from './semaphore.js';
+export { LockGuard } from './guard.js';
+export { LockManager } from './manager.js';
+export { LockerInfoHelper } from './lockerInfo.js';
 
-export * from './types';
+export * from './types.js';

@@ -4,10 +4,5 @@
     "strict": true,
     "strictPropertyInitialization": true,
     "noImplicitOverride": true
-  },
-  "ts-node": {
-    "compilerOptions": {
-      "target": "es2017"
-    }
   }
 }

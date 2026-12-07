@@ -4,11 +4,11 @@
  * @date 2022/10/15
  */
 
-import { test } from '@japa/runner';
-import { IKeyedResource, LockManager } from '../src';
-import './types';
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { type IKeyedResource, LockManager } from 'nstarter-lock';
 
-test.group('LockManager', () => {
+describe('LockManager', () => {
     class StubLock implements IKeyedResource {
         #isLocked = false;
 
@@ -38,36 +38,36 @@ test.group('LockManager', () => {
         }
     }
 
-    test('acquire', async ({ assert }) => {
+    it('manager: acquire resources in key order', async () => {
         const acquired: string[] = [];
         const [lock1, lock2] = [new StubLock('1', acquired), new StubLock('2', acquired)];
         const lockManager = new LockManager([lock2, lock1]);
         await lockManager.acquire();
-        assert.isTrue(lock1.isLocked());
-        assert.isTrue(lock2.isLocked());
-        assert.sameOrderedMembers(acquired, ['1', '2']);
+        assert.equal(lock1.isLocked(), true);
+        assert.equal(lock2.isLocked(), true);
+        assert.deepEqual(acquired, ['1', '2']);
     });
 
-    test('tryAcquire', async ({ assert }) => {
+    it('manager: try to acquire resources in key order', async () => {
         const acquired: string[] = [];
         const [lock1, lock2] = [new StubLock('1', acquired), new StubLock('2', acquired)];
         const lockManager = new LockManager([lock2, lock1]);
-        assert.isTrue(await lockManager.tryAcquire());
-        assert.isTrue(lock1.isLocked());
-        assert.isTrue(lock2.isLocked());
-        assert.sameOrderedMembers(acquired, ['1', '2']);
+        assert.equal(await lockManager.tryAcquire(), true);
+        assert.equal(lock1.isLocked(), true);
+        assert.equal(lock2.isLocked(), true);
+        assert.deepEqual(acquired, ['1', '2']);
     });
 
-    test('release', async ({ assert }) => {
+    it('manager: release acquired resources', async () => {
         const acquired: string[] = [];
         const [lock1, lock2] = [new StubLock('1', acquired), new StubLock('2', acquired)];
         const lockManager = new LockManager([lock2, lock1]);
         await lockManager.acquire();
-        assert.isTrue(lock1.isLocked());
-        assert.isTrue(lock2.isLocked());
+        assert.equal(lock1.isLocked(), true);
+        assert.equal(lock2.isLocked(), true);
         await lockManager.release();
-        assert.isFalse(lock1.isLocked());
-        assert.isFalse(lock2.isLocked());
+        assert.equal(lock1.isLocked(), false);
+        assert.equal(lock2.isLocked(), false);
     });
 
     class RejectLock extends StubLock {
@@ -80,12 +80,12 @@ test.group('LockManager', () => {
         }
     }
 
-    test('releaseIfAnyFailed', async ({ assert }) => {
+    it('manager: release acquired resources after failure', async () => {
         const acquired: string[] = [];
-        const [lock1, lock2] = [new RejectLock('1', acquired), new StubLock('2', acquired)];
+        const [lock1, lock2] = [new StubLock('1', acquired), new RejectLock('2', acquired)];
         const lockManager = new LockManager([lock2, lock1]);
         await assert.rejects(() => lockManager.acquire());
-        assert.isFalse(lock1.isLocked());
-        assert.isFalse(lock2.isLocked());
+        assert.equal(lock1.isLocked(), false);
+        assert.equal(lock2.isLocked(), false);
     });
 });

@@ -17,7 +17,11 @@ const config: Config = {
     projectName: 'nstarter',
 
     onBrokenLinks: 'throw',
-    onBrokenMarkdownLinks: 'warn',
+    markdown: {
+        hooks: {
+            onBrokenMarkdownLinks: 'warn',
+        },
+    },
 
     i18n: {
         defaultLocale: 'zh-Hans',
@@ -28,6 +32,7 @@ const config: Config = {
         [
             'classic',
             {
+                blog: false,
                 docs: {
                     routeBasePath: '/docs/',
                     sidebarPath: './sidebars.ts',
@@ -99,10 +104,6 @@ const config: Config = {
                         {
                             label: '简道云',
                             href: 'https://www.jiandaoyun.com',
-                        },
-                        {
-                            label: 'Jodoo',
-                            href: 'https://www.jodoo.com',
                         },
                     ],
                 },

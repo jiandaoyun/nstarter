@@ -4,8 +4,6 @@
 
 使用编码 agent 时，可以让它先运行 `nstarter guide` 读取离线指南，再按你的目标调用 CLI。例如，让它预览依赖升级，并根据 JSON 报告检查工程中受影响的调用点。[agent 协作示例](https://nstarter-docs.jdydevelop.com/docs/tools/cli/#与编码-agent-配合使用)
 
-> 本工具当前适用于私有项目内部测试。
-
 ## 安装与首次部署
 
 准备 Node.js ≥ 24.22.3、npm ≥ 11.19.1 和 Git。部署会创建首次提交，请先配置 Git 提交身份。

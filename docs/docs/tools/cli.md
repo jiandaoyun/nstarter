@@ -7,8 +7,6 @@ sidebar_position: 1
 
 CLI 采用**人类用户优先（Human First）**的设计，同时支持**面向 agent 的自动化调用**。开发者在终端运行 `nstarter deploy` 即可进入向导，已通过参数指定的选择会直接采用，默认结果以简短文本呈现。编码 agent 可以先运行 `nstarter guide` 读取离线指南，再通过同一部署命令显式传参，用 `--non-interactive` 执行并用 `--format json` 读取结果。
 
-> 本工具当前适用于私有项目内部测试。
-
 ## 安装与帮助
 
 - Node.js ≥ 24.22.3，npm ≥ 11.19.1。

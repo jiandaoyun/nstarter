@@ -5,10 +5,10 @@
  */
 
 import { Mutex as DefaultMutex, RedlockMutex } from 'redis-semaphore';
-import { getRedis } from './redis';
-import type { ILock, ILockOptions } from './types';
-import { LockerInfoHelper } from './lockerInfo';
-import { getNsError } from './error';
+import { getRedis } from './redis.js';
+import type { ILock, ILockOptions } from './types.js';
+import { LockerInfoHelper } from './lockerInfo.js';
+import { getNsError } from './error.js';
 
 export class DistributedLock implements ILock {
     readonly #key;

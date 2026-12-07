@@ -4,11 +4,11 @@
  * @date 2022/10/15
  */
 
-import type { Cluster, default as Standalone } from 'ioredis';
+import type { Cluster, Redis } from 'ioredis';
 
-type RedisInstance = Standalone | Cluster;
+type RedisInstance = Redis | Cluster;
 type RedisProvider = {
-    client: Standalone,
+    client: Redis,
     isCluster: false
 } | {
     client: Cluster,

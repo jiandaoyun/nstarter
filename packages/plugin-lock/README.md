@@ -11,10 +11,10 @@ nstarter-lock 包装了基于 Redis 的分布式锁的一些常用实现, 包括
 
 ### 初始化
 
-使用前需要初始化 Redis 实例.
+使用 `ioredis` 6.1.0 或更高的 6.x 版本，连接 Redis 6.2 及以上服务端。将单实例客户端或已就绪的集群客户端传给 `init`。
 
 ```typescript
-import Redis, { Cluster } from 'ioredis';
+import { Redis } from 'ioredis';
 import { init } from 'nstarter-lock';
 
 const redis = new Redis();
@@ -23,7 +23,7 @@ init(redis);
 
 ### 分布式锁
 
-`DistributedLock` 提供可重入的, 自动续期的分布式锁实现. 在 Redis 集群部署环境下将自动启用红锁算法.
+`DistributedLock` 提供自动续期的分布式互斥锁。 在 Redis 集群部署环境下将自动启用红锁算法.
 
 ```typescript
 import { DistributedLock } from 'nstarter-lock';
@@ -48,7 +48,7 @@ await lock.acquire();
 await lock.release();
 
 // 停止自动续期.
-await lock.stopRefresh();
+lock.stopRefresh();
 ```
 
 锁持有者信息与锁具有相同的生命周期：
@@ -78,7 +78,7 @@ await semaphore.acquire();
 await semaphore.release();
 
 // 停止自动续期.
-await semaphore.stopRefresh();
+semaphore.stopRefresh();
 ```
 
 ### LockGuard
@@ -126,3 +126,8 @@ await LockGuard
 	});
 ```
 
+
+## 测试
+
+- `npx nx test nstarter-lock` 构建组件并运行单元测试，本地和 CI 均可执行。
+- `npm --workspace nstarter-lock run test:integration` 在已构建的组件上运行 Redis 集成测试。默认连接 `redis://127.0.0.1:6379`，可用 `REDIS_URL` 指定测试实例。每个用例使用独立的键，结束后清理。
