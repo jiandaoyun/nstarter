@@ -8,10 +8,11 @@ nstarter-mongodb 用于对 nstarter 项目的 mongodb 数据库连接进行关�
 npm install -s nstarter-mongodb
 ```
 
-除了按照包本身以外，正常使用 nstarter-mongodb 还需要安装必要的外部依赖组件：
-  * @types/mongoose
-  * mongoose
-  * nstarter-core
+应用需安装 `mongoose >=9.13.1 <10.0.0` 和 `nstarter-core >=1.4.0 <2.0.0`。Mongoose 自带 TypeScript 类型。升级已有模型时请参考 [Mongoose 9 迁移指南](https://mongoosejs.com/docs/migrating_to_9.html)。
+
+### MongoDB 8.3 和 9.0
+
+Mongoose 9.13.1 使用 MongoDB Node.js 驱动 7.9.x。通过 `connector.connection` 可以使用 Mongoose 模型，也可以在连接建立后通过 `connection.db` 调用原生驱动。例如，8.3 的聚合表达式支持 `arrayIndexAs`，9.0 支持重命名时序集合。部署需启用对应服务端特性；`useStableAPI: true` 沿用非严格的 Stable API v1 设置。
 
 ## 组件定义
 
@@ -49,6 +50,17 @@ export class MongodbComponent extends AbstractComponent {
 }
 ```
 
+### 启动重试与就绪检查
+
+调用 `connect()` 后，首次连接失败会等待 5 秒再试。在调用前按需订阅连接器事件，例如 `connector.on('timeout', ({ connectionName, error }) => { ... })`。
+
+- `startupGraceMs` 默认为 `0`，每次失败触发 `failure`。设置宽限期后，临时网络故障触发 `retry`，达到期限后的首次网络故障触发 `timeout`，随后继续重试。认证、证书等错误直接触发 `failure`。
+- 重试成功触发 `recovered`。启动事件包含逻辑连接名 `connectionName`、尝试次数 `attempt` 和累计耗时 `elapsedMs`，失败时包含原始 `error`。`failure`、`timeout` 和运行期意外断连会沿用原有 error 日志。
+- 就绪探针可通过 `isReady()` 检查数据库连接，存活探针检查进程自身。运行期意外断连和重连分别触发 `disconnected` 和 `reconnected`，可按连接名区分实例。
+
+> [!NOTE]
+> 宽限期适用于连接器的启动事件和错误日志。直接监听 `connector.connection` 仍会收到 Mongoose 原生事件。如果 Sentry 已采集连接器错误日志，请移除监听器中针对同一故障的重复上报。其他用途的原生监听器可以保留。
+
 ## 装饰器
 
 除了基础的连接管理功能以外，nstarter-mongodb 还提供额外的装饰器，以简化相关场景下的应用。
@@ -58,7 +70,7 @@ export class MongodbComponent extends AbstractComponent {
   提供有 `transaction` 方法装饰器与 `repoSession` 参数装饰装饰器，来向服务的方法中自动注入数据库操作的上下文会话，以实现所有相关的业务操作都可以在同一个数据库事务中被提交。
 
   ```typescript
-  @provideSvc()
+  @service()
   export class UserService {
       @transaction()
       public async userCreateTransaction(

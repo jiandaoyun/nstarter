@@ -3,7 +3,7 @@ import type { ValidateFunction } from 'ajv';
 import Ajv from 'ajv';
 import addDefaultFormats from "ajv-formats";
 import type { Definition } from 'typescript-json-schema';
-import type { ISchemaFormats } from './types';
+import type { ISchemaFormats } from './types.js';
 
 /**
  * 实例模型管理器

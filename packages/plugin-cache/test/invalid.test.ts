@@ -1,32 +1,36 @@
-import chai from 'chai';
-import { invalidService } from './services/invalid.service';
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { cacheEvict, cacheGet, cachePut } from 'nstarter-cache';
+import { MemoryCache } from './helpers/cache.js';
 
-const expect = chai.expect;
+describe('Missing cache key', () => {
+    const cache = new MemoryCache();
+    const missingKey = /cache key arguments is not defined/;
 
-describe('Invalid Cache Test', () => {
+    class InvalidService {
+        @cacheGet(cache)
+        public async getData() {}
 
-    it('get cache', async () => {
-        try {
-            await invalidService.getData();
-        } catch (err) {
-            expect(err).to.exist;
+        @cachePut(cache)
+        public async updateData(value: number) {
+            return value;
         }
+
+        @cacheEvict(cache)
+        public async clearData() {}
+    }
+
+    const service = new InvalidService();
+
+    it('rejects reads', async () => {
+        await assert.rejects(service.getData(), missingKey);
     });
 
-    it('put cache', async () => {
-        try {
-            await invalidService.updateData(3);
-        } catch (err) {
-            expect(err).to.exist;
-        }
+    it('rejects writes', async () => {
+        await assert.rejects(service.updateData(3), missingKey);
     });
 
-
-    it('evict cache', async () => {
-        try {
-            await invalidService.clearData();
-        } catch (err) {
-            expect(err).to.exist;
-        }
+    it('rejects evictions', async () => {
+        await assert.rejects(service.clearData(), missingKey);
     });
 });

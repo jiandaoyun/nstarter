@@ -1,1 +1,1 @@
-export { defaultTransports } from './default.transports';
+export { defaultTransports } from './default.transports.js';

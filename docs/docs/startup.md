@@ -8,9 +8,8 @@ sidebar_position: 1
 使用 nstarter，需要预先安装 Node.js 环境和 npm 包管理器。
 
 - 操作系统：支持 Windows, macOS, Linux
-- 运行环境：Node.js >= 22.19.0, npm >= 10.9.0
+- 运行环境：Node.js >= 24.22.3，npm >= 11.19.1（Node.js 24.22.3 内置）
 - git 版本控制管理工具
-
 
 ## 安装/配置启动器
 
@@ -22,52 +21,29 @@ sidebar_position: 1
   npm install -g nstarter
   ```
 
-* 配置模板工程（可选）
+* 准备模板缓存并查看可用模板
 
   ```bash
-  nstarter config set repo.default <REPO_URI>
-  nstarter update
+  nstarter update default
+  nstarter get templates
   ```
-  > 默认使用公共仓库 `https://github.com/jiandaoyun/nstarter-templates.git`
-  > 也可以按需配置私有仓库
 
-* 基于模板工程部署
+  首次使用需要 Git 和网络。使用团队仓库时，先配置仓库标签，再更新该标签的缓存。[公共模板仓库](https://github.com/jiandaoyun/nstarter-templates)
+
+* 选择模板并部署工程
 
   ```bash
-  # 交互式部署（推荐）
-  nstarter deploy ./demo
-
-  # 非交互式部署
-  nstarter deploy -t default -n demo -y ~/projects/demo
+  nstarter deploy \
+      ./demo
   ```
 
-  按照交互引导选择需要安装的组件，并可按步骤提示选择是否执行 npm 依赖包以及 git 工作目录初始化的动作。
+  在向导中选择模板，填写工程名，按需选择模块和安装策略。目标目录须为空或尚未创建；部署会创建 Git 首次提交，请先配置 Git 提交身份。
 
-* 常用 CLI 命令
-
-  ```bash
-  # 查看已配置的模板
-  nstarter list
-
-  # 更新本地模板缓存
-  nstarter update [repo]
-
-  # 基于模板升级现有工程
-  nstarter upgrade [target]
-
-  # 清除本地模板缓存
-  nstarter clean [repo]
-
-  # 删除模板配置
-  nstarter remove <repo>
-  ```
-
-工程启动器本身也提供了不同模板管理的能力，方便基于不同模板，创建初始化不同类型的工程目录。有关 CLI 的详细功能参数用法说明，可参考 [工程启动器](/docs/tools/cli).
-
+自动化部署、已有工程的模块追加与依赖升级，以及如何预览和读取报告，见[工程启动器使用文档](./tools/cli.md)。
 
 ## 工程目录结构
 
-执行工程初始化以后，可以得到结构如下的标准工作目录。根据初始化过程选择的不同组件，目录内容可能存在细节上的差异，但整体结构一致。
+以下展示服务类工程的一种布局。实际目录取决于模板版本和部署时选择的模块。
 
 ```
 <project_root>
@@ -138,3 +114,26 @@ npm run start
 ```
 
 随后可以打开浏览器访问 `http://127.0.0.1:3000`
+
+## TypeScript 7 适配建议
+
+如果 Nx、ts-node 等工具仍依赖旧版编译器 API，可将以下配置合并到根目录的 `package.json`。构建脚本中的 `tsc` 使用 TypeScript 7，工具通过 `typescript` 加载 TS 6 API。
+
+```json
+{
+  "devDependencies": {
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
+  }
+}
+```
+
+使用 `eslint-config-nstarter@5.0.0` 检查 TypeScript 源码时，在上述依赖基础上安装 ESLint 10 及配套插件。解析器通过 `typescript` 加载 TS 6 的 JavaScript API。
+
+```bash
+npm install -D eslint@^10.16.0 eslint-config-nstarter@^5.0.0 typescript-eslint@8.74.0 @stylistic/eslint-plugin@6.0.1
+```
+
+在根目录的 `eslint.config.js` 中展开 `eslint-config-nstarter` 和 `eslint-config-nstarter/typescript` 两个配置数组。[共享配置用法](https://github.com/jiandaoyun/nstarter-eslint-config)
+
+升级前检查 tsconfig 及其继承配置，迁移已移除的 `baseUrl`。在 CI 中确认构建、lint 和测试通过后，再切换发布构建。[Nx 官方配置说明](https://nx.dev/docs/kb/typescript-7)

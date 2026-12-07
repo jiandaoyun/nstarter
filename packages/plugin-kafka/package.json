@@ -1,0 +1,37 @@
+{
+  "name": "nstarter-kafka",
+  "version": "0.1.0-alpha.1",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jiandaoyun/nstarter.git",
+    "directory": "packages/plugin-kafka"
+  },
+  "scripts": {
+    "build": "rimraf dist && tsc --build tsconfig.json tsconfig.esm.json",
+    "test": "tsc -p test && c8 node --stack-trace-limit=100 --test --test-timeout=5000 \"dist/.build/test/**/*.test.js\"",
+    "eslint": "eslint ./src",
+    "eslint:html": "npm run eslint -- --output-file ./lint/eslint.html --format html",
+    "clean": "rimraf dist lint coverage",
+    "upload": "npm-publish ./"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "development": "./src/index.ts",
+      "import": "./dist/cjs/index.js",
+      "require": "./dist/cjs/index.js",
+      "default": "./dist/cjs/index.js"
+    }
+  },
+  "dependencies": {
+    "@confluentinc/kafka-javascript": "1.11.0",
+    "nstarter-utils": "^0.5.0"
+  },
+  "peerDependencies": {
+    "nstarter-core": ">=1.4.0 <2.0.0"
+  },
+  "devDependencies": {
+    "nstarter-core": "*"
+  }
+}

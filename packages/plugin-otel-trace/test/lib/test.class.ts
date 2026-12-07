@@ -1,29 +1,30 @@
-import { sleep } from 'nstarter-utils';
-import { span } from '../../src';
+import { span } from '../setup.js';
 
 
 export class TestClass {
-    @span()
+    private readonly value = 'decorator';
+
+    @span(undefined, { baggage: { suite: 'decorator' }, attributes: { example: true } })
     public func() {
-        console.log('run -> TestClass::func');
+        return this.value;
     }
 
     @span()
     public async asyncFunc(){
-        await sleep(100);
-        console.log('run -> TestClass::asyncFunc');
+        await Promise.resolve();
+        this.func();
     }
 
     @span('TestClass::callback', {
         traceCallback: true
     })
-    public callbackFunc(callback: Callback) {
+    public callbackFunc(callback: () => void) {
         console.log('run -> TestClass::callbackFunc');
         callback();
     }
 
     @span()
-    public callbackFuncWithoutTrace(callback: Callback) {
+    public callbackFuncWithoutTrace(callback: () => void) {
         console.log('run -> TestClass::callbackFunc');
         callback();
     }

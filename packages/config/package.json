@@ -1,6 +1,6 @@
 {
   "name": "nstarter-config",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "nstarter 配置加载管理器",
   "license": "MIT",
   "repository": {
@@ -9,31 +9,28 @@
     "directory": "packages/config"
   },
   "scripts": {
-    "build": "rimraf dist && tsc --build tsconfig.json && tsc --build tsconfig.esm.json",
-    "eslint": "eslint --ext .js,.ts --config ../../.eslintrc.js ./src",
+    "build": "rimraf dist && tsc --build tsconfig.json tsconfig.esm.json",
+    "test": "tsc -p test && c8 node --stack-trace-limit=100 --test --test-timeout=5000 \"dist/.build/test/**/*.test.js\"",
+    "eslint": "eslint ./src",
     "eslint:html": "npm run eslint -- --output-file ./lint/eslint.html --format html",
-    "test": "nyc --nycrc-path ../../.nycrc mocha --config ../../.mocharc.yml",
-    "clean": "rimraf dist && rimraf lint && rimraf coverage && rimraf .nyc_output",
+    "clean": "rimraf dist lint coverage",
     "upload": "npm-publish ./"
   },
   "exports": {
     ".": {
-      "default": "./dist/cjs/index.js",
       "types": "./dist/types/index.d.ts",
       "development": "./src/index.ts",
-      "import": "./dist/esm/index.js",
-      "require": "./dist/cjs/index.js"
+      "import": "./dist/cjs/index.js",
+      "require": "./dist/cjs/index.js",
+      "default": "./dist/cjs/index.js"
     }
   },
   "dependencies": {
-    "chokidar": "^4.0.3",
-    "js-yaml": "4.1.0",
-    "lodash": "^4.17.21",
-    "nconf": "0.13.0"
+    "chokidar": "^6.0.0",
+    "js-yaml": "^5.5.0",
+    "nconf": "~0.13.0"
   },
   "devDependencies": {
-    "@types/js-yaml": "^4.0.9",
-    "@types/lodash": "^4.17.20",
     "@types/nconf": "^0.10.7"
   }
 }

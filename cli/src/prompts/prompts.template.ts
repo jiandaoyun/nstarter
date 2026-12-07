@@ -1,66 +1,51 @@
-import _ from 'lodash';
-import { Logger } from 'nstarter-core';
-import type { QuestionCollection } from 'inquirer';
-
-import type { IDeployArguments, ITemplateConf } from '../cli';
-import { DEFAULT_REPO_TAG } from '../constants';
-import { RepoActions, TemplateActions } from '../actions';
-import { prompt } from './prompt';
+import { DEFAULT_REPO_TAG } from '../constants.js';
+import { getRepoTemplates } from '../actions/actions.repository.js';
+import { requireTemplate } from '../actions/actions.template.js';
+import { listRepoTags, requireRepo } from '../repository.js';
+import { CliError } from '../cli/error.js';
+import { prompt } from './prompt.js';
 
 /**
- * 获取模板选择交互问题
+ * 解析显式仓库或默认仓库；需要选择时从已配置标签中询问
+ * @param explicitRepo - 显式仓库标签。省略时按模板选择或可用仓库推断
+ * @param explicitTemplate - 显式模板名。仅指定模板时使用 default 仓库
  */
-const getTemplateQuestions = (): QuestionCollection =>
-    [{
+export const selectRepository = async (explicitRepo?: string, explicitTemplate?: string) => {
+    const repos = listRepoTags();
+    if (explicitRepo || explicitTemplate || repos.length <= 1) {
+        const repo = explicitRepo ?? (explicitTemplate ? DEFAULT_REPO_TAG : repos[0]) ?? DEFAULT_REPO_TAG;
+        requireRepo(repo);
+        return repo;
+    }
+    const { repo } = await prompt<{ repo: string }>([{
         name: 'repo',
-        type: 'list',
+        type: 'select',
         message: 'Template repository:',
-        default: DEFAULT_REPO_TAG,
-        when: RepoActions.listRepoTags().length > 1,
-        choices: RepoActions.listRepoTags(),
-        validate: (tag: string) => RepoActions.isRepoExisted(tag)
-    }, {
-        name: 'template',
-        type: 'list',
-        message: 'Template to use:',
-        default: '',
-        choices: async (answers) => {
-            const templates = await RepoActions.getRepoTemplates(answers.repo || DEFAULT_REPO_TAG);
-            return _.map(templates, (tpl) => {
-                let name = tpl.template;
-                if (tpl.repo !== DEFAULT_REPO_TAG) {
-                    name += ` (${ tpl.repo })`;
-                }
-                return {
-                    name,
-                    value: tpl.template
-                };
-            });
-        },
-        validate: async (tag: string, answers: ITemplateConf) =>
-            TemplateActions.isTemplateExists(answers.repo || DEFAULT_REPO_TAG, tag)
-    }];
-
+        choices: repos,
+        default: DEFAULT_REPO_TAG
+    }]);
+    return repo;
+};
 
 /**
- * 模板选择
- * @param args
- * @param prompt
+ * 从已准备的仓库缓存中校验指定模板或交互选择模板
+ * @param repo - 已完成缓存准备的仓库标签
+ * @param template - 显式模板名。省略时显示仓库内的可用模板
  */
-export const promptTemplateSelect = async (args: IDeployArguments): Promise<ITemplateConf> => {
-    let repoTag = args.repo!;
-    let tplTag = args.template;
-    if (tplTag && !await TemplateActions.isTemplateExists(repoTag, tplTag)) {
-        Logger.warn(`Could not find template "${ tplTag } (${ repoTag })".`);
-        tplTag = undefined;
+export const selectTemplate = async (repo: string, template?: string) => {
+    if (template !== undefined) {
+        await requireTemplate(repo, template);
+        return template;
     }
-    if (!tplTag) {
-        const answers = await prompt(getTemplateQuestions()) as ITemplateConf;
-        repoTag = answers.repo || DEFAULT_REPO_TAG;
-        tplTag = answers.template;
+    const choices = (await getRepoTemplates(repo)).map((item) => item.template);
+    if (!choices.length) {
+        throw new CliError('NO_TEMPLATES', `No templates in repository "${ repo }". Run nstarter update ${ repo }.`);
     }
-    return {
-        repo: repoTag,
-        template: tplTag
-    };
+    const answer = await prompt<{ template: string }>([{
+        name: 'template',
+        type: 'select',
+        message: 'Template to use:',
+        choices
+    }]);
+    return answer.template;
 };

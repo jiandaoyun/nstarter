@@ -1,14 +1,14 @@
 import type {
     HttpClientConfig,
     PartialHttpClientConfig
-} from './types';
+} from './types/index.js';
 import {
     DEFAULT_HTTP_CLIENT_CONFIG,
     DEFAULT_LOGGING_CONFIG,
     DEFAULT_REQUEST_CONFIG,
     DEFAULT_SECURITY_CONFIG,
     MAX_DNS_CACHE_TTL
-} from './const';
+} from './const/index.js';
 
 function omitNil<T extends object>(config?: Partial<T> | null): Partial<T> {
     if (!config) {

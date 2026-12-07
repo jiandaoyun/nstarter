@@ -6,8 +6,8 @@ import type {
     ILogger,
     IHttpClientLogger,
     LogFilterConfig,
-} from './logger';
-import type { EClientAdapter } from '../const';
+} from './logger.js';
+import type { EClientAdapter } from '../const/index.js';
 
 /**
  * 代理配置

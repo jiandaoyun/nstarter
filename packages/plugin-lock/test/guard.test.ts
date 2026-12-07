@@ -4,11 +4,11 @@
  * @date 2022/10/15
  */
 
-import { test } from '@japa/runner';
-import { IResource, LockGuard } from '../src';
-import './types';
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { type IResource, LockGuard } from 'nstarter-lock';
 
-test.group('LockGuard', () => {
+describe('LockGuard', () => {
     class StubLock implements IResource {
         #isLocked = false;
 
@@ -30,31 +30,31 @@ test.group('LockGuard', () => {
         }
     }
 
-    test('lockAndRun', async ({ assert }) => {
+    it('guard: run callback while holding lock', async () => {
         const lock = new StubLock();
         let hasRun = false;
         await LockGuard
             .withLock(lock)
             .run(async () => {
-                assert.isTrue(lock.isLocked());
+                assert.equal(lock.isLocked(), true);
                 hasRun = true;
             });
-        assert.isFalse(lock.isLocked());
-        assert.isTrue(hasRun);
+        assert.equal(lock.isLocked(), false);
+        assert.equal(hasRun, true);
     });
 
-    test('throwAndUnlock', async ({ assert }) => {
+    it('guard: release lock after callback throws', async () => {
         const lock = new StubLock();
         let hasRun = false;
         await assert.rejects(() => LockGuard
             .withLock(lock)
             .run(async () => {
-                assert.isTrue(lock.isLocked());
+                assert.equal(lock.isLocked(), true);
                 hasRun = true;
                 throw new Error();
             }));
-        assert.isFalse(lock.isLocked());
-        assert.isTrue(hasRun);
+        assert.equal(lock.isLocked(), false);
+        assert.equal(hasRun, true);
     });
 
     class RejectLock extends StubLock {
@@ -63,7 +63,7 @@ test.group('LockGuard', () => {
         }
     }
 
-    test('rejectAndNotRun', async ({ assert }) => {
+    it('guard: skip callback when acquire rejects', async () => {
         const lock = new RejectLock();
         let hasRun = false;
         await assert.rejects(() => LockGuard
@@ -71,7 +71,7 @@ test.group('LockGuard', () => {
             .run(async () => {
                 hasRun = true;
             }));
-        assert.isFalse(lock.isLocked());
-        assert.isFalse(hasRun);
+        assert.equal(lock.isLocked(), false);
+        assert.equal(hasRun, false);
     });
 });

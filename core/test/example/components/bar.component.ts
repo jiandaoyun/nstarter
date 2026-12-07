@@ -1,5 +1,5 @@
-import { BaseComponent, component, injectComponent } from '../../../src';
-import { FooComponent } from './foo.component';
+import { BaseComponent, component, injectComponent } from 'nstarter-core';
+import { FooComponent } from './foo.component.js';
 
 @component()
 export class BarComponent extends BaseComponent {

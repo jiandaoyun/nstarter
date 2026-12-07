@@ -5,10 +5,10 @@
  */
 
 import { RedlockSemaphore, Semaphore as DefaultSemaphore } from 'redis-semaphore';
-import { getRedis } from './redis';
-import type { ISemaphoreOptions } from './types';
-import { LockerInfoHelper } from './lockerInfo';
-import { getNsError } from './error';
+import { getRedis } from './redis.js';
+import type { ISemaphoreOptions } from './types.js';
+import { LockerInfoHelper } from './lockerInfo.js';
+import { getNsError } from './error.js';
 
 export class DistributedSemaphore {
     readonly #key;

@@ -1,8 +1,8 @@
 import type { Logger as WinstonLogger } from 'winston';
 import type Transport from 'winston-transport';
 import type { RequestHandler, Request, Response } from 'express';
-import type { LogLevel } from '../constants';
-import { once } from '../utils';
+import type { LogLevel } from '../constants/index.js';
+import { once } from '../utils.js';
 import winston from 'winston';
 
 /**

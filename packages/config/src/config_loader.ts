@@ -1,14 +1,13 @@
 import type { IFormat } from 'nconf';
 import nconf from 'nconf';
-import _ from 'lodash';
 import fs from 'fs';
 import { EventEmitter } from 'events';
 import { watch } from 'chokidar';
 
-import type { IConfig, IConfigLoaderOptions } from './types';
-import { ConfigLoadEvents } from './types';
-import { Logger } from './logger';
-import { configFormats } from './config_formats';
+import type { IConfig, IConfigLoaderOptions } from './types.js';
+import { ConfigLoadEvents } from './types.js';
+import { Logger } from './logger.js';
+import { configFormats } from './config_formats.js';
 
 
 /**
@@ -34,18 +33,16 @@ export class ConfigLoader<T extends IConfig> extends EventEmitter {
     /**
      * @constructor
      */
-    constructor(Config: Constructor<T>, options: IConfigLoaderOptions) {
+    constructor(Config: new (...args: any[]) => T, options: IConfigLoaderOptions) {
         super();
         this._conf = new Config();
-        this._options = _.defaults(options, {
-            files: [],
-            useEnv: false,
-            useHotReload: false,
-            useIncludes: false,
-            extra: {}
-        });
-        const o = this._options;
-        this._configFiles = _.uniq(o.files);
+        options.files ??= [];
+        options.useEnv ??= false;
+        options.useHotReload ??= false;
+        options.useIncludes ??= false;
+        options.extra ??= {};
+        this._options = options;
+        this._configFiles = [...new Set(options.files)];
     }
 
     /**
@@ -98,7 +95,7 @@ export class ConfigLoader<T extends IConfig> extends EventEmitter {
             nconf.env();
         }
         // 加载配置文件
-        _.forEach(this._configFiles, (configPath, idx) => {
+        this._configFiles.forEach((configPath, idx) => {
             this._loadConfFile(configPath, `config_${ idx }`);
         });
         try {
@@ -121,9 +118,9 @@ export class ConfigLoader<T extends IConfig> extends EventEmitter {
      * 加载配置文件引用包含配置
      */
     public loadIncludeFiles() {
-        if (!_.isEmpty(this._conf.includes)) {
+        if (this._conf.includes?.length) {
             Logger.log(`Include config files found, reloading.`);
-            this._configFiles = _.union(_.uniq(this._conf.includes), this._configFiles);
+            this._configFiles = [...new Set([...this._conf.includes, ...this._configFiles])];
             // 按照新的覆盖顺序重新加载
             try {
                 this.loadConfig();
@@ -195,12 +192,14 @@ export class ConfigLoader<T extends IConfig> extends EventEmitter {
             this._loadConfFileWithFormat(path, key, format);
         } else {
             // 尝试不同格式规则加载
-            _.forEach(configFormats, (format, type) => {
+            for (const [type, format] of Object.entries(configFormats)) {
                 const file = `${ path }.${ type }`;
                 const isLoaded = this._loadConfFileWithFormat(file, key, format);
                 // 对于单一环境仅加载一种配置
-                return !isLoaded;
-            });
+                if (isLoaded) {
+                    break;
+                }
+            }
         }
     }
 }

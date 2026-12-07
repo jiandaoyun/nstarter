@@ -1,6 +1,6 @@
 import { bindingScopeValues, Container } from "inversify";
 import 'reflect-metadata';
-import type { IServiceMeta } from './types';
+import type { IServiceMeta } from './types.js';
 
 /**
  * 默认服务注册作用域

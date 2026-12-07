@@ -1,5 +1,5 @@
 import type { ErrorObject } from 'ajv';
-import type { AbstractEntity } from './abstract.entity';
+import type { AbstractEntity } from './abstract.entity.js';
 
 /**
  * 结构校验错误

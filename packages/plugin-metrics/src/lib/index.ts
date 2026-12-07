@@ -1,5 +1,5 @@
-export { BaseMetric } from './metrics/base.metric';
+export { BaseMetric } from './metrics/base.metric.js';
 
-export { monitorRegistry } from './registry';
+export { monitorRegistry } from './registry.js';
 
-export { MetricsMonitor, metricsMonitor } from './monitor';
+export { MetricsMonitor, metricsMonitor } from './monitor.js';

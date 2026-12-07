@@ -1,42 +1,37 @@
-import chai from 'chai';
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { SpanStatusCode } from '@opentelemetry/api';
+import { finishedSpan } from './setup.js';
+const { testService } = await import('./lib/services/index.js');
 
-import { testService } from './lib/services';
+it('service: func', async () => {
+    testService.func();
+    await finishedSpan('TestService::func');
+});
 
-const should = chai.should();
+it('service: async parent', async () => {
+    assert.equal(await testService.asyncFunc(), 'bar');
+    const parent = await finishedSpan('TestService::asyncFunc');
+    const child = await finishedSpan('RefService::foo');
+    assert.equal(child.parentSpanContext?.spanId, parent.spanContext().spanId);
+});
 
-describe('Service Function Trace', () => {
-    it('func', async () => {
-        testService.func();
-    });
+it('service: callback', async () => {
+    let called = false;
+    await testService.callbackFunc(() => { called = true; });
+    assert.ok(called);
+    await finishedSpan('TestService::callbackFunc');
+});
 
-    it('asyncFunc', async () => {
-        await testService.asyncFunc();
-    });
+it('service: error', async () => {
+    await assert.rejects(testService.errorFunc(), /Test Error/);
+    assert.equal((await finishedSpan('TestService::errorFunc')).status.code, SpanStatusCode.ERROR);
+});
 
-    it('callbackFunc', (done) => {
-        testService.callbackFunc(() => {
-            done();
-        });
-    });
-
-    it('errorFunc', async () => {
-        try {
-            await testService.errorFunc();
-        } catch (err) {
-            should.exist(err);
-            err.message.should.equals('Test Error');
-        }
-    });
-
-    it('callbackErrorFunc', (done) => {
-        try {
-            testService.callbackErrorFunc((err: Error) => {
-                should.exist(err);
-                err.message.should.equals('Test Error');
-                done();
-            });
-        } catch (err) {
-            should.not.exist(err);
-        }
-    });
+it('service: callback error', async () => {
+    const error = await new Promise<Error>(resolve => testService.callbackErrorFunc(resolve));
+    assert.equal(error.message, 'Test Error');
+    const span = await finishedSpan('TestService::callbackErrorFunc');
+    assert.equal(span.status.code, SpanStatusCode.ERROR);
+    assert.ok(span.events.some(event => event.name === 'exception'));
 });

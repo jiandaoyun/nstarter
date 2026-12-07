@@ -1,13 +1,13 @@
-import * as Constants from './constants';
+import * as Constants from './constants.js';
 
-import * as ArrayUtils from './utils/array.utils';
-import * as CommonUtils from './utils/common.utils';
-import * as FileUtils from './utils/file.utils';
-import * as EncodeUtils from './utils/encode.utils';
-import * as HashUtils from './utils/hash.utils';
-import * as NumberUtils from './utils/number.utils';
-import * as StringUtils from './utils/string.utils';
-import * as ObjectUtils from './utils/object.utils';
+import * as ArrayUtils from './utils/array.utils.js';
+import * as CommonUtils from './utils/common.utils.js';
+import * as FileUtils from './utils/file.utils.js';
+import * as EncodeUtils from './utils/encode.utils.js';
+import * as HashUtils from './utils/hash.utils.js';
+import * as NumberUtils from './utils/number.utils.js';
+import * as StringUtils from './utils/string.utils.js';
+import * as ObjectUtils from './utils/object.utils.js';
 
 const NsUtils = {
     ...ArrayUtils,
@@ -24,18 +24,18 @@ const NsUtils = {
 /**
  * 保持 import { isNil } from 'nstarter-utils' 的方式导入
  */
-export * from './constants';
-export * from './utils/array.utils';
-export * from './utils/common.utils';
-export * from './utils/file.utils';
-export * from './utils/encode.utils';
-export * from './utils/hash.utils';
-export * from './utils/number.utils';
-export * from './utils/string.utils';
-export * from './utils/object.utils';
+export * from './constants.js';
+export * from './utils/array.utils.js';
+export * from './utils/common.utils.js';
+export * from './utils/file.utils.js';
+export * from './utils/encode.utils.js';
+export * from './utils/hash.utils.js';
+export * from './utils/number.utils.js';
+export * from './utils/string.utils.js';
+export * from './utils/object.utils.js';
 
 /**
  * 保持 import NsUtils from 'nstarter-utils' 的方式导入
  */
-// eslint-disable-next-line import/no-default-export
+// eslint-disable-next-line import-x/no-default-export
 export default NsUtils;

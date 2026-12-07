@@ -14,7 +14,7 @@ sidebar_position: 1
 npm install -S nstarter-http-request
 ```
 
-使用 Axios 适配器时需安装 `axios`；使用 Undici 适配器时需安装 `undici`（Node 18+ 内置，可选安装）。
+`nstarter-http-request` 0.2.x 适配 `nstarter-core >=1.4.0 <2.0.0`。安装插件时，npm 会一并安装 Axios 和 Undici，可在客户端配置中选择适配器。
 
 ## 基本使用
 

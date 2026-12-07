@@ -3,8 +3,9 @@
  * @author Henry.Zeng
  * @date 2023/4/6
  */
-import { expect } from 'chai';
-import NsUtils from '../../src';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import NsUtils from 'nstarter-utils';
 
 describe('object utils', () => {
     it('defaults', () => {
@@ -13,41 +14,41 @@ describe('object utils', () => {
             b: 2
         };
         const defaults1 = NsUtils.defaults(desObj, { b:3, c: 4 });
-        expect(desObj).deep.eq(defaults1);
-        expect({ a: 1, b: 2, c: 4 }).deep.eq(desObj);
+        assert.deepStrictEqual(desObj, defaults1);
+        assert.deepStrictEqual(desObj, { a: 1, b: 2, c: 4 });
 
         const defaults2 = NsUtils.defaults(null, { a:1 });
-        expect({ a: 1 }).deep.eq(defaults2);
+        assert.deepStrictEqual(defaults2, { a: 1 });
 
         const defaults3 = NsUtils.defaults({ a:1 }, null);
-        expect({ a: 1 }).deep.eq(defaults3);
+        assert.deepStrictEqual(defaults3, { a: 1 });
 
         const defaults4 = NsUtils.defaults(null, null);
-        expect({}).deep.eq(defaults4);
+        assert.deepStrictEqual(defaults4, {});
     });
 
     it('set', () => {
         const value = { a: 1, b: { c: 2 } };
         const res1 = NsUtils.set(value, 'd', 3);
-        expect(res1).deep.eq(value);
-        expect(res1).deep.eq({ a: 1, b: { c: 2 }, d: 3});
+        assert.deepStrictEqual(res1, value);
+        assert.deepStrictEqual(res1, { a: 1, b: { c: 2 }, d: 3});
 
         const res2 = NsUtils.set({ a: 1 }, ['e'], 4);
-        expect(res2).deep.eq({ a: 1, e: 4 });
+        assert.deepStrictEqual(res2, { a: 1, e: 4 });
 
         const res3 = NsUtils.set({ a: 1 }, ['f', 'g'], 5);
-        expect(res3).deep.eq({ a: 1, f: { g: 5 } });
+        assert.deepStrictEqual(res3, { a: 1, f: { g: 5 } });
 
         const res4 = NsUtils.set({ a: 1, b: { c: 2 } }, ['b'], 6);
-        expect(res4).deep.eq({ a: 1, b: 6});
+        assert.deepStrictEqual(res4, { a: 1, b: 6});
 
         const res5 = NsUtils.set({ a: 1, f: { g: 5 } }, ['f', 'h'], 7);
-        expect(res5).deep.eq({ a: 1, f: { g: 5, h: 7 } });
+        assert.deepStrictEqual(res5, { a: 1, f: { g: 5, h: 7 } });
 
         const res6 = NsUtils.set({ a: 1, f: [1, 2, 3] }, ['f', 'h'], 7);
         const f = [1, 2, 3];
         // @ts-ignore
         f['h'] = 7;
-        expect(res6).deep.eq({ a: 1, f });
+        assert.deepStrictEqual(res6, { a: 1, f });
     });
 });

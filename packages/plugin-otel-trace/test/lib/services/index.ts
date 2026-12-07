@@ -1,6 +1,6 @@
 import { getSvc, registerSvc } from 'nstarter-core';
-import { TestService } from './test.service';
-import { RefService } from './ref.service';
+import { TestService } from './test.service.js';
+import { RefService } from './ref.service.js';
 
 registerSvc(TestService);
 registerSvc(RefService);

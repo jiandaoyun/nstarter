@@ -1,0 +1,12 @@
+{
+  "extends": "nstarter-tsconfig",
+  "compilerOptions": {
+    "strict": true,
+    "declaration": true,
+    "types": ["node"]
+  },
+  "include": [
+    "src/**/*.ts",
+    "typings/**/*.d.ts"
+  ]
+}

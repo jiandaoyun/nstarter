@@ -1,7 +1,7 @@
 import 'reflect-metadata';
-import type { AbstractCacheManager } from './lib';
-import { CACHE_ARG_META_PREFIX } from './constants';
-import type { ICacheOptions } from './types';
+import type { AbstractCacheManager } from './lib/index.js';
+import { CACHE_ARG_META_PREFIX } from './constants.js';
+import type { ICacheOptions } from './types.js';
 
 const getCacheArgMetaKey = (propertyKey: string) => `${ CACHE_ARG_META_PREFIX }:${ propertyKey }`;
 

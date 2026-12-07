@@ -1,3 +1,3 @@
-export * from './base';
-export * from './axios.adapter';
-export * from './undici.adapter';
+export * from './base.js';
+export * from './axios.adapter.js';
+export * from './undici.adapter.js';

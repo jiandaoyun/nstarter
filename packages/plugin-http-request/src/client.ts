@@ -14,34 +14,34 @@ import type {
     IForwardProxy,
     ISsrfGuard,
     IStreamMetrics
-} from './types';
+} from './types/index.js';
 import {
     mergeConfig,
     validateConfig
-} from './config';
-import { SsrfGuard } from './security';
+} from './config.js';
+import { SsrfGuard } from './security/index.js';
 import {
     AxiosAdapter,
     UndiciAdapter
-} from './adapter';
+} from './adapter/index.js';
 import {
     NullLogger,
     NsHttpClientLogger
-} from './logger';
-import { EClientAdapter } from './const';
-import { HttpError } from './types';
+} from './logger/index.js';
+import { EClientAdapter } from './const/index.js';
+import { HttpError } from './types/index.js';
 import {
     DomainUtils,
     RedirectUtils,
     TraceContextUtils
-} from './utils';
+} from './utils/index.js';
 import {
     PassThrough,
     pipeline,
     Readable
 } from 'node:stream';
 import { finished } from 'node:stream/promises';
-import { MetricsTransform } from './stream';
+import { MetricsTransform } from './stream/index.js';
 
 type ForwardProxyDecision = {
     shouldProxy: false,
@@ -308,56 +308,92 @@ export class NsHttpClient implements IHttpClient {
     }
 
     /**
-     * 便捷方法：GET 请求
+     * 发送 GET 请求
+     * @param url - 请求地址
+     * @param options - 可选的单次请求配置
      */
     public async get<T = any>(
         url: string,
         options?: Partial<Omit<HttpRequestOptions, 'method' | 'url'>>
     ): Promise<HttpResponse<T>> {
-        return this.request<T>({ ...options, method: 'GET', url });
+        return await this.request<T>({
+            ...options,
+            method: 'GET',
+            url
+        });
     }
 
     /**
-     * 便捷方法：POST 请求
+     * 发送 POST 请求
+     * @param url - 请求地址
+     * @param body - 可选的请求体
+     * @param options - 可选的单次请求配置
      */
     public async post<T = any>(
         url: string,
         body?: any,
         options?: Partial<Omit<HttpRequestOptions, 'method' | 'url' | 'body'>>
     ): Promise<HttpResponse<T>> {
-        return this.request<T>({ ...options, method: 'POST', url, body });
+        return await this.request<T>({
+            ...options,
+            method: 'POST',
+            url,
+            body
+        });
     }
 
     /**
-     * 便捷方法：PUT 请求
+     * 发送 PUT 请求
+     * @param url - 请求地址
+     * @param body - 可选的请求体
+     * @param options - 可选的单次请求配置
      */
     public async put<T = any>(
         url: string,
         body?: any,
         options?: Partial<Omit<HttpRequestOptions, 'method' | 'url' | 'body'>>
     ): Promise<HttpResponse<T>> {
-        return this.request<T>({ ...options, method: 'PUT', url, body });
+        return await this.request<T>({
+            ...options,
+            method: 'PUT',
+            url,
+            body
+        });
     }
 
     /**
-     * 便捷方法：DELETE 请求
+     * 发送 DELETE 请求
+     * @param url - 请求地址
+     * @param options - 可选的单次请求配置
      */
     public async delete<T = any>(
         url: string,
         options?: Partial<Omit<HttpRequestOptions, 'method' | 'url'>>
     ): Promise<HttpResponse<T>> {
-        return this.request<T>({ ...options, method: 'DELETE', url });
+        return await this.request<T>({
+            ...options,
+            method: 'DELETE',
+            url
+        });
     }
 
     /**
-     * 便捷方法：PATCH 请求
+     * 发送 PATCH 请求
+     * @param url - 请求地址
+     * @param body - 可选的请求体
+     * @param options - 可选的单次请求配置
      */
     public async patch<T = any>(
         url: string,
         body?: any,
         options?: Partial<Omit<HttpRequestOptions, 'method' | 'url' | 'body'>>
     ): Promise<HttpResponse<T>> {
-        return this.request<T>({ ...options, method: 'PATCH', url, body });
+        return await this.request<T>({
+            ...options,
+            method: 'PATCH',
+            url,
+            body
+        });
     }
 
     /**

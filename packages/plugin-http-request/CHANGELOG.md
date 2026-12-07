@@ -1,5 +1,21 @@
 # Changelog
 
+* 0.2.0
+    * 基础框架组件升级
+        - Node.js >= 24.22.3
+        - npm >= 11.19.1
+        - nstarter-core >= 1.4.0 且 < 2.0.0
+    * 组件依赖升级
+        - `axios` -> `^1.21.1`
+        - `undici` -> `^8.14.0`
+        - `https-proxy-agent` -> `^9.1.0`（HTTPS 正向代理）
+        - `lru-cache` -> `^11.5.4`（DNS 缓存）
+        - `escape-string-regexp` -> `^5.0.0`（域名匹配）
+    * Undici 等待连接时，整次请求超时会立即取消请求
+        - 原先检查 `cause.code` 的调用方应改用外层 `error.code` 判断超时类型
+        - 整次请求超时先到时，`error.code` 为 `ECONNABORTED`，`error.cause.name` 为 `AbortError`
+        - 连接器先报告建连超时时，`error.code` 仍为 `UND_ERR_CONNECT_TIMEOUT`
+
 * 0.1.15
     * `maxRequestBodySize` 和 `maxResponseBodySize` 支持 `-1` 表示不限制大小.
 

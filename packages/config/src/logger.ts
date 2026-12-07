@@ -1,5 +1,3 @@
-import _ from 'lodash';
-
 /**
  * 日志记录
  *
@@ -26,6 +24,6 @@ export class Logger {
      * 输出水平线
      */
     public static horizontalRule() {
-        console.log(_.repeat('-', 40));
+        console.log('-'.repeat(40));
     }
 }

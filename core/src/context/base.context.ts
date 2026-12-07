@@ -1,5 +1,5 @@
-import type { ContextItem } from './types';
-import { v4 as uuidv4 } from 'uuid';
+import type { ContextItem } from './types.js';
+import { randomUUID } from 'node:crypto';
 
 /**
  * 上下文对象基类
@@ -12,7 +12,7 @@ export class BaseContext {
      * @param context - 上下文初始内容
      */
     constructor(context?: ContextItem) {
-        this.traceId = uuidv4();
+        this.traceId = randomUUID();
         // 基于初始值初始化
         if (context) {
             this.fromJSON(context);
@@ -41,6 +41,6 @@ export class BaseContext {
      * @param context - 上下文 JSON 内容
      */
     public fromJSON(context: ContextItem) {
-        this.traceId = context.traceId || uuidv4();
+        this.traceId = context.traceId || randomUUID();
     }
 }

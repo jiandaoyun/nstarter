@@ -9,10 +9,10 @@ import type {
     RequestConfig,
     SecurityConfig,
     ILogger
-} from '../types';
-import { HttpError } from '../types';
-import { CommonUtils } from '../utils';
-import type { EClientAdapter } from '../const';
+} from '../types/index.js';
+import { HttpError } from '../types/index.js';
+import { CommonUtils } from '../utils/index.js';
+import type { EClientAdapter } from '../const/index.js';
 
 /**
  * HTTP 适配器抽象基类

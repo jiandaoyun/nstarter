@@ -6,12 +6,12 @@ import {
     isIPv4,
     isIPv6
 } from 'node:net';
-import type { IpValidationResult } from '../types';
-import { IpRangeUtils } from '../utils';
+import type { IpValidationResult } from '../types/index.js';
+import { IpRangeUtils } from '../utils/index.js';
 import {
     COMPILED_IPV4_RANGES,
     COMPILED_IPV6_RANGES
-} from '../const';
+} from '../const/index.js';
 
 
 /**

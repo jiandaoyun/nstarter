@@ -1,5 +1,5 @@
 import type { InstrumentationConfig } from "@opentelemetry/instrumentation";
-import type { Span } from '@opentelemetry/sdk-trace-node';
+import type { Span } from '@opentelemetry/sdk-trace';
 
 /**
  * 跨度跟踪开始钩子

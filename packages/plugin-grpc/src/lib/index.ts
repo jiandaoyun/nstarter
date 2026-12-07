@@ -1,3 +1,3 @@
-export { startGrpcServer, server, stopGrpcServer } from './grpc.server';
-export { registerGrpcClientConfig, getGrpcServiceClient } from './grpc.client';
-export { loadProtoPackage } from './proto';
+export { startGrpcServer, server, stopGrpcServer } from './grpc.server.js';
+export { registerGrpcClientConfig, getGrpcServiceClient } from './grpc.client.js';
+export { loadProtoPackage } from './proto.js';

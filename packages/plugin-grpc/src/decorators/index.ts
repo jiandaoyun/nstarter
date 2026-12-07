@@ -1,2 +1,2 @@
-export * from './client.decorators';
-export * from './service.decorators';
+export * from './client.decorators.js';
+export * from './service.decorators.js';

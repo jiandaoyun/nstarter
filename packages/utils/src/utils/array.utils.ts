@@ -2,8 +2,8 @@
  * 数组处理工具方法
  */
 
-import type { NULL } from './types';
-import { isNil } from './common.utils';
+import type { NULL } from './types.js';
+import { isNil } from './common.utils.js';
 
 /**
  * Returns the last element of `array`.

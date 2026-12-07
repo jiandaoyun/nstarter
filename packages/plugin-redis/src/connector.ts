@@ -1,13 +1,13 @@
-import { EventEmitter } from 'events';
+import { EventEmitter } from 'node:events';
 import type { RedisOptions } from 'ioredis';
 import { Cluster, Redis } from 'ioredis';
-import type { ILuaScriptConfig, IRedisConfig } from './types';
+import type { ILuaScriptConfig, IRedisConfig } from './types.js';
 
 /**
  * redis实例代理
  */
 export interface IRedis extends Redis {
-    duplicate: () => IRedis;
+    duplicate: (() => IRedis) & Redis['duplicate'];
 }
 
 export declare interface RedisConnector {
@@ -28,6 +28,7 @@ export class RedisConnector extends EventEmitter {
         super();
         this._isCluster = config.isCluster;
         const options: RedisOptions = {
+            protocol: config.protocol ?? 2,
             name: config.name,
             username: config.username,
             password: config.password,
@@ -48,6 +49,7 @@ export class RedisConnector extends EventEmitter {
                 host: config.host,
                 port: config.port
             }], {
+                lazyConnect: config.lazyConnect,
                 slotsRefreshTimeout: 3000,
                 redisOptions: options
             });
@@ -61,7 +63,6 @@ export class RedisConnector extends EventEmitter {
                 this.emit('error', err);
             });
         }
-        //
         this._client.on('ready', () => {
             this.emit('ready');
         });
@@ -102,7 +103,10 @@ export class RedisConnector extends EventEmitter {
     public loadLuaScripts(configs: ILuaScriptConfig[]) {
         for (const luaConfig of configs) {
             const { name, numberOfKeys, lua } = luaConfig;
-            this._client.defineCommand(name, { numberOfKeys, lua });
+            this._client.defineCommand(name, {
+                numberOfKeys,
+                lua
+            });
         }
     }
 }

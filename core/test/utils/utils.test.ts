@@ -1,24 +1,22 @@
-import chai from 'chai';
-import { camelCase, lowerFirst, upperFirst } from '../../src/utils';
-
-const should = chai.should();
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { camelCase, lowerFirst, upperFirst } from '../../src/utils.js';
 
 describe('utils', () => {
     it('lowerFirst', async() => {
-        lowerFirst('Fred').should.equal('fred');
-        lowerFirst('FRED').should.equal('fRED');
+        assert.equal(lowerFirst('Fred'), 'fred');
+        assert.equal(lowerFirst('FRED'), 'fRED');
     });
 
     it('upperFirst', async() => {
-        upperFirst('fred').should.equal('Fred');
-        upperFirst('FRED').should.equal('FRED');
+        assert.equal(upperFirst('fred'), 'Fred');
+        assert.equal(upperFirst('FRED'), 'FRED');
     });
 
     it('camelCase', async () => {
-        camelCase('Foo Bar').should.equal('fooBar');
-        camelCase('--foo-bar--').should.equal('fooBar');
-        camelCase('__FOO_BAR__').should.equal('fooBar');
-        camelCase('The_quick_brown foxJumps_0ver-The-lazyDog')
-            .should.equal('theQuickBrownFoxJumps0VerTheLazyDog');
+        assert.equal(camelCase('Foo Bar'), 'fooBar');
+        assert.equal(camelCase('--foo-bar--'), 'fooBar');
+        assert.equal(camelCase('__FOO_BAR__'), 'fooBar');
+        assert.equal(camelCase('The_quick_brown foxJumps_0ver-The-lazyDog'), 'theQuickBrownFoxJumps0VerTheLazyDog');
     });
 });

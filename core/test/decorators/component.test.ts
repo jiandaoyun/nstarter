@@ -1,23 +1,22 @@
-import chai from 'chai';
-import { barComponent, fooComponent } from '../example/components';
-
-const should = chai.should();
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { barComponent, fooComponent } from '../example/components/index.js';
 
 describe('Component', () => {
     it('foo.getStatus()', async () => {
-        fooComponent.getStatus().should.equal('not_ready');
+        assert.equal(fooComponent.getStatus(), 'not_ready');
 
         await fooComponent.init();
-        fooComponent.getStatus().should.equal('ready');
+        assert.equal(fooComponent.getStatus(), 'ready');
 
         await fooComponent.shutdown();
-        fooComponent.getStatus().should.equal('not_ready');
+        assert.equal(fooComponent.getStatus(), 'not_ready');
     });
 
     it('bar.getStatus()', async () => {
-        barComponent.getStatus().should.equal('not_ready');
+        assert.equal(barComponent.getStatus(), 'not_ready');
 
         await barComponent.init();
-        barComponent.getStatus().should.equal('not_ready');
+        assert.equal(barComponent.getStatus(), 'not_ready');
     });
 });

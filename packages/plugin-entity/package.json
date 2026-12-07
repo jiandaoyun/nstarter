@@ -7,34 +7,35 @@
     "directory": "packages/plugin-entity"
   },
   "keywords": [
-    "nstarter", "plugin"
+    "nstarter",
+    "plugin"
   ],
-  "version": "0.4.0",
+  "version": "0.5.0",
   "license": "MIT",
   "scripts": {
-    "build": "rimraf dist && tsc --build tsconfig.json && tsc --build tsconfig.esm.json",
-    "eslint": "eslint --config ../../.eslintrc.js --ext .ts ./src",
+    "build": "rimraf dist && tsc --build tsconfig.json tsconfig.esm.json",
+    "eslint": "eslint ./src",
     "eslint:html": "npm run eslint -- --output-file ./lint/eslint.html --format html",
-    "test": "npm run schema && nyc --nycrc-path ../../.nycrc mocha --config ../../.mocharc.yml --unhandled-rejections=none",
-    "schema": "typescript-json-schema \"./test/entities/*.ts\" \"*\" --out ./resources/schema.entities.json --required --excludePrivate --ignoreErrors --noExtraProps",
-    "clean": "rimraf dist && rimraf lint && rimraf coverage && rimraf .nyc_output",
+    "test": "npm run schema && tsc -p test && c8 node --stack-trace-limit=100 --test --test-timeout=5000 \"dist/.build/test/**/*.test.js\"",
+    "schema": "typescript-json-schema \"./test/tsconfig.schema.json\" \"*\" --out ./dist/.build/schema.entities.json --required --excludePrivate --noExtraProps",
+    "clean": "rimraf dist lint coverage",
     "upload": "npm-publish ./"
   },
   "exports": {
     ".": {
-      "default": "./dist/cjs/index.js",
       "types": "./dist/types/index.d.ts",
       "development": "./src/index.ts",
-      "import": "./dist/esm/index.js",
-      "require": "./dist/cjs/index.js"
+      "import": "./dist/cjs/index.js",
+      "require": "./dist/cjs/index.js",
+      "default": "./dist/cjs/index.js"
     }
   },
   "dependencies": {
-    "ajv": "^8.17.1",
+    "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "reflect-metadata": "^0.2.2"
   },
   "devDependencies": {
-    "typescript-json-schema": "^0.64.0"
+    "typescript-json-schema": "^0.68.0"
   }
 }

@@ -19,11 +19,13 @@ lint/
 build/
 dist/
 node_modules/
+**/node_modules/
+.nx/cache/
+.nx/workspace-data/
 
 dist/.build
 
 coverage/
-.nyc_output/
 
 resources/
 

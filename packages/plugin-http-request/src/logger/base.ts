@@ -2,8 +2,8 @@
  * 日志记录器基础接口和实现
  */
 
-import type { ILogger } from '../types';
-import { ELogLevel } from '../const';
+import type { ILogger } from '../types/index.js';
+import { ELogLevel } from '../const/index.js';
 
 /**
  * 抽象日志记录器基类

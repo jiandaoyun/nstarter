@@ -1,4 +1,3 @@
 {
-  "extends": "nstarter-tsconfig/esm",
-  "compilerOptions": {}
+  "extends": "nstarter-tsconfig/esm"
 }

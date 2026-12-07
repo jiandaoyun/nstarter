@@ -5,7 +5,7 @@
 import type {
     CompiledIpv4Range,
     CompiledIpv6Range
-} from '../types';
+} from '../types/index.js';
 
 /**
  * 将 IPv4 地址转换为数字

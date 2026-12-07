@@ -4,7 +4,7 @@
  * @date 2022/10/15
  */
 
-import { getRedis } from './redis';
+import { getRedis } from './redis.js';
 
 /**
  * 帮助类：处理锁和信号量的持有者信息
@@ -21,7 +21,7 @@ export class LockerInfoHelper {
      */
     constructor(resourceKey: string, locker?: string) {
         this.#resourceKey = resourceKey;
-        this.#lockerInfoKey = `${resourceKey}:locker`;
+        this.#lockerInfoKey = `${ resourceKey }:locker`;
         this.#locker = locker;
     }
 
@@ -63,7 +63,7 @@ export class LockerInfoHelper {
      */
     public async getLockerInfo(): Promise<string | null> {
         const provider = getRedis();
-        return provider.client.get(this.#lockerInfoKey);
+        return await provider.client.get(this.#lockerInfoKey);
     }
 
     /**
@@ -73,4 +73,4 @@ export class LockerInfoHelper {
         const provider = getRedis();
         await provider.client.del(this.#lockerInfoKey);
     }
-} 
+}

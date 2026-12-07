@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+* `import` 使用原生 ESM 入口，保留 CommonJS 入口
+* 单元测试迁移到 `node:test` 和 `node:assert/strict`
+
 ## 0.4.1
 * 添加 `isMobileUA` 工具方法
 

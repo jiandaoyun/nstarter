@@ -1,10 +1,9 @@
 import { service, injectService } from 'nstarter-core';
-import { sleep } from 'nstarter-utils';
-import type { RefService } from './ref.service';
+import type { RefService } from './ref.service.js';
 
 @service()
 export class TestService {
-    private _name = 'test';
+
 
     @injectService()
     private refService: RefService;
@@ -14,8 +13,8 @@ export class TestService {
     }
 
     public async asyncFunc(){
-        await sleep(100);
-        console.log('run -> TestService::asyncFunc');
+        await Promise.resolve();
+        return this.refService.foo();
     }
 
     public async callbackFunc(callback: Callback) {
@@ -28,9 +27,9 @@ export class TestService {
         throw new Error('Test Error');
     }
 
-    public callbackErrorFunc(callback: Callback) {
+    public callbackErrorFunc(callback: (err: Error) => void) {
         console.log('run -> TestService::callbackErrorFunc');
         const error = new Error('Test Error');
-        callback(error);
+        queueMicrotask(() => callback(error));
     }
 }

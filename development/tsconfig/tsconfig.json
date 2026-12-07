@@ -1,7 +1,6 @@
 {
     "compilerOptions": {
-        "module": "node16",
-        "moduleResolution": "Node16",
+        "module": "node20",
         "esModuleInterop": true,
         "lib": ["es2023"],
         "target": "es2022",
@@ -12,7 +11,9 @@
         "sourceMap": true,
         "declaration": false,
         "outDir": "${configDir}/dist",
-        "baseUrl": "${configDir}/src",
+        "rootDir": "${configDir}/src",
+        "paths": { "*": ["${configDir}/src/*"] },
+        "strict": false,
         "allowUnreachableCode": false,
         "allowUnusedLabels": false,
         "forceConsistentCasingInFileNames": true,
@@ -43,7 +44,10 @@
         ]
     },
     "include": [
-        "${configDir}/src/**/*"
+        "${configDir}/src/**/*",
+        "${configDir}/typings/**/*.d.ts",
+        "${configDir}/../typings/**/*.d.ts",
+        "${configDir}/../../typings/**/*.d.ts"
     ],
     "exclude": [
         "${configDir}/node_modules"

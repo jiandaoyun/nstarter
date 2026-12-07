@@ -1,7 +1,7 @@
 import { context, propagation, SpanStatusCode } from '@opentelemetry/api';
 import type { Attributes, Span, SpanOptions, Tracer } from '@opentelemetry/api';
-import type { Span as SpanClass } from '@opentelemetry/sdk-trace-node';
-import type { ISpanHook } from './types';
+import type { Span as SpanClass } from '@opentelemetry/sdk-trace';
+import type { ISpanHook } from './types.js';
 
 /**
  * 跨度跟踪结束
@@ -63,13 +63,11 @@ export const getActiveSpanFunctionWrap = (
             spanOptions.attributes = opts.attributes;
         }
         return tracer.startActiveSpan(scope, spanOptions, currentContext, (span)=>{
-                if (options?.onSpanStart) {
-                    options.onSpanStart.call(this, span as SpanClass);
-                }
-                if (opts.traceCallback
-                && args.length > 0
-                && typeof args[args.length - 1] === 'function'
-            ) {
+            if (opts.onSpanStart) {
+                opts.onSpanStart.call(this, span as SpanClass);
+            }
+            const hasCallback = opts.traceCallback && typeof args[args.length - 1] === 'function';
+            if (hasCallback) {
                 // Callback Function
                 const callback = args[args.length - 1];
                 args[args.length - 1] = (...cbArgs: any[])=> {
@@ -88,8 +86,9 @@ export const getActiveSpanFunctionWrap = (
                 endSpan(span, error);
                 throw error;
             }
-            // @note sdk 允许重复调用 `span.end`
-            endSpan(span);
+            if (!hasCallback) {
+                endSpan(span);
+            }
             return result;
         });
     };
@@ -103,8 +102,8 @@ export const getActiveSpanFunctionWrap = (
  * @param scope 标识
  * @param options 配置参数
  */
-export const getAsyncActiveSpanFunctionWrap = (
-    original: any,
+export const getAsyncActiveSpanFunctionWrap = <T>(
+    original: (this: any, ...args: any[]) => Promise<T>,
     tracer: Tracer,
     scope: string,
     options?: ISpanFunctionWrapOptions
@@ -127,7 +126,7 @@ export const getAsyncActiveSpanFunctionWrap = (
         if (opts.attributes) {
             spanOptions.attributes = opts.attributes;
         }
-        return tracer.startActiveSpan(scope, spanOptions, currentContext, async (span)=>{
+        return await tracer.startActiveSpan(scope, spanOptions, currentContext, async (span)=>{
             if (options?.onSpanStart) {
                 options.onSpanStart.call(this, span as SpanClass);
             }

@@ -1,7 +1,7 @@
 {
   "name": "nstarter",
   "description": "Startup CLI tool for node projects with template.",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jiandaoyun/nstarter.git",
@@ -15,16 +15,17 @@
   "files": [
     "src/",
     "dist/",
-    "doc/",
+    "!dist/.build/",
+    "resources/",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
-    "build": "rimraf dist && tsc --build tsconfig.json && npm run esm-fix",
-    "esm-fix": "tsc-esm-fix --dirnameVar=false --target='./dist'",
+    "build": "rimraf dist && tsc -p tsconfig.json",
+    "test": "tsc -p test && c8 node --stack-trace-limit=100 --test --test-timeout=5000 \"dist/.build/test/**/*.test.js\"",
     "start": "node ./dist/index.js",
-    "eslint": "eslint --ext .js,.ts --config .eslintrc.cjs ./src",
+    "eslint": "eslint ./src",
     "eslint:html": "npm run eslint -- --output-file ./lint/eslint.html --format html",
     "clean": "rimraf dist && rimraf lint",
     "upload": "npm-publish ./"
@@ -39,32 +40,31 @@
   ],
   "dependencies": {
     "async": "^3.2.6",
-    "fs-extra": "^11.3.2",
-    "glob": "^11.0.3",
-    "inquirer": "^9.3.8",
-    "js-yaml": "^4.1.0",
-    "lodash": "^4.17.21",
-    "moment-timezone": "^0.6.0",
-    "nstarter-core": "*",
-    "simple-git": "^3.28.0",
-    "which": "^5.0.0",
-    "winston": "^3.17.0",
+    "fs-extra": "^11.4.1",
+    "glob": "^15.0.0",
+    "inquirer": "^14.3.1",
+    "js-yaml": "^5.5.0",
+    "lodash": "^4.18.1",
+    "minimatch": "^11.0.10",
+    "moment-timezone": "^0.6.6",
+    "nstarter-core": "^1.4.0",
+    "semver": "^7.7.2",
+    "simple-git": "^4.1.0",
+    "which": "^7.0.0",
+    "winston": "^3.19.0",
     "winston-daily-rotate-file": "^5.0.0",
-    "winston-transport": "^4.9.0",
-    "yargs": "^18.0.0"
+    "yargs": "^18.2.0"
   },
   "devDependencies": {
-    "@types/async": "^3.2.25",
+    "@types/async": "^3.2.26",
     "@types/fs-extra": "^11.0.4",
-    "@types/inquirer": "^9.0.9",
-    "@types/js-yaml": "^4.0.9",
-    "@types/lodash": "^4.17.20",
+    "@types/semver": "^7.7.0",
+    "@types/lodash": "^4.17.28",
     "@types/which": "^3.0.4",
-    "@types/yargs": "^17.0.33",
-    "tsc-esm-fix": "^3.1.2"
+    "@types/yargs": "^17.0.35"
   },
   "engines": {
-    "node": ">=22.19.0 <23.0",
-    "npm": ">=10.9.3"
+    "node": ">=24.22.3",
+    "npm": ">=11.19.1"
   }
 }

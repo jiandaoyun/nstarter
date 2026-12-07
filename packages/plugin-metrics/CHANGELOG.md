@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+* Prometheus 客户端由 `prom-client` 迁移至 `@prometheus-io/client` 0.16.1。
+* 新增指标采集、导出和 ESM/CJS 共用注册表的原生测试。
+
+### Breaking changes
+
+* 带标签的指标类型需指定标签名或由 `labelNames` 推断，例如 `Counter<'route'>`。
+
 ## 0.4.0
 
 * 升级 nstarter-core -> 1.2.0

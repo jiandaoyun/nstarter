@@ -5,10 +5,10 @@ import {
 } from '@opentelemetry/instrumentation';
 import type { InstrumentationModuleDefinition } from '@opentelemetry/instrumentation';
 
-import type { INStarterInstrumentationConfig } from '../types';
+import type { INStarterInstrumentationConfig } from '../types.js';
 
-import { getAsyncActiveSpanFunctionWrap, getActiveSpanFunctionWrap } from '../utils';
-import { pkg } from '../pkg';
+import { getAsyncActiveSpanFunctionWrap, getActiveSpanFunctionWrap } from '../utils.js';
+import { pkg } from '../pkg.js';
 
 const DEFAULT_CONFIG: INStarterInstrumentationConfig = {
     traceCallback: false
@@ -30,7 +30,7 @@ export class NStarterInstrumentation extends InstrumentationBase<INStarterInstru
         return [
             new InstrumentationNodeModuleDefinition(
                 'nstarter-core',
-                ['>=1.2.0', '<2.0.0'],
+                ['>=1.4.0 <2.0.0'],
                 (module, moduleVersion) => {
                     const moduleExports =
                         module[Symbol.toStringTag] === 'Module'

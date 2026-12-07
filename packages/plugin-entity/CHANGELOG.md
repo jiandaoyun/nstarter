@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+* 升级基础组件依赖
+  - `ajv` -> `8.20.0`
+  - `typescript-json-schema` -> `0.68.0`
+* 修正 `entityAttr` 类型声明对工程全局 `Constructor` 的依赖
+
 ## 0.4.0
 
 * 基础组件升级

@@ -5,7 +5,7 @@
 import type {
     HttpRequestOptions,
     HttpResponse
-} from './request_response';
+} from './request_response.js';
 
 /**
  * 日志记录器接口

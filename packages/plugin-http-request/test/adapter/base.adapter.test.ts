@@ -2,18 +2,22 @@
  * 基础适配器测试
  */
 
-import { expect } from 'chai';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { TestLogger } from '../venv.js';
+import { useFakeTimers } from 'sinon';
 import {
     BaseHttpAdapter,
+    EClientAdapter,
+    ELogLevel,
     HttpError
-} from '../../src';
+} from 'nstarter-http-request';
 import type {
     HttpRequestOptions,
     HttpResponse,
     RequestConfig,
     SecurityConfig
-} from '../../src';
-import { EClientAdapter } from '../../src';
+} from 'nstarter-http-request';
 
 // 创建一个具体的测试实现
 class TestAdapter extends BaseHttpAdapter {
@@ -60,7 +64,7 @@ describe('BaseHttpAdapter', () => {
     const defaultRequestConfig: RequestConfig = {
         timeout: 5000,
         retries: 0,
-        retryDelay: 100,
+        retryDelay: 0,
         maxRedirects: 5,
         maxRequestBodySize: 10 * 1024 * 1024,
         maxResponseBodySize: 50 * 1024 * 1024
@@ -80,7 +84,7 @@ describe('BaseHttpAdapter', () => {
     describe('构造函数', () => {
         it('应该正确创建实例', () => {
             const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
-            expect(adapter).to.be.instanceOf(BaseHttpAdapter);
+            assert.ok(adapter instanceof BaseHttpAdapter);
         });
 
         it('应该接受日志记录器', () => {
@@ -96,7 +100,7 @@ describe('BaseHttpAdapter', () => {
             };
 
             const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig, mockLogger);
-            expect(adapter).to.exist;
+            assert.ok(adapter != null);
         });
     });
 
@@ -109,9 +113,9 @@ describe('BaseHttpAdapter', () => {
                 url: 'https://example.com'
             });
 
-            expect(response.status).to.equal(200);
-            expect(response.data).to.exist;
-            expect(adapter.requestCount).to.equal(1);
+            assert.equal(response.status, 200);
+            assert.ok(response.data != null);
+            assert.equal(adapter.requestCount, 1);
         });
 
         it('应该使用配置中的超时设置', async () => {
@@ -126,7 +130,7 @@ describe('BaseHttpAdapter', () => {
                 url: 'https://example.com'
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
         });
 
         it('应该使用请求选项中的超时覆盖配置', async () => {
@@ -138,7 +142,7 @@ describe('BaseHttpAdapter', () => {
                 timeout: 2000
             });
 
-            expect(response.status).to.equal(200);
+            assert.equal(response.status, 200);
         });
     });
 
@@ -147,44 +151,36 @@ describe('BaseHttpAdapter', () => {
             const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
             adapter.shouldFail = true;
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'https://example.com'
-                });
-                expect.fail('应该抛出错误');
-            } catch (error) {
-                expect(adapter.requestCount).to.equal(1);
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'https://example.com'
+            }));
+            assert.equal(adapter.requestCount, 1);
         });
 
         it('应该重试指定次数', async () => {
             const config: RequestConfig = {
                 ...defaultRequestConfig,
                 retries: 3,
-                retryDelay: 10
+                retryDelay: 0
             };
             const adapter = new TestAdapter(config, defaultSecurityConfig);
             adapter.shouldFail = true;
             adapter.failureError = { code: 'ECONNREFUSED' }; // 可重试的错误
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'https://example.com'
-                });
-                expect.fail('应该抛出错误');
-            } catch (error) {
-                // 应该尝试 1 + 3 = 4 次
-                expect(adapter.requestCount).to.equal(4);
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'https://example.com'
+            }));
+            // 应该尝试 1 + 3 = 4 次
+            assert.equal(adapter.requestCount, 4);
         });
 
         it('应该在成功前停止重试', async () => {
             const config: RequestConfig = {
                 ...defaultRequestConfig,
                 retries: 3,
-                retryDelay: 10
+                retryDelay: 0
             };
             const adapter = new TestAdapter(config, defaultSecurityConfig);
             adapter.shouldFail = true;
@@ -206,8 +202,8 @@ describe('BaseHttpAdapter', () => {
                 url: 'https://example.com'
             });
 
-            expect(response.status).to.equal(200);
-            expect(adapter.requestCount).to.equal(3);
+            assert.equal(response.status, 200);
+            assert.equal(adapter.requestCount, 3);
         });
 
         it('应该使用请求选项中的重试次数', async () => {
@@ -215,16 +211,12 @@ describe('BaseHttpAdapter', () => {
             adapter.shouldFail = true;
             adapter.failureError = { code: 'ECONNREFUSED' };
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'https://example.com',
-                    retries: 2
-                });
-                expect.fail('应该抛出错误');
-            } catch (error) {
-                expect(adapter.requestCount).to.equal(3); // 1 + 2 retries
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'https://example.com',
+                retries: 2
+            }));
+            assert.equal(adapter.requestCount, 3); // 1 + 2 retries
         });
 
         const expectRequestCount = async (
@@ -232,25 +224,23 @@ describe('BaseHttpAdapter', () => {
             failureError: unknown,
             expected: number
         ): Promise<void> => {
-            const adapter = new TestAdapter({ ...defaultRequestConfig, retries, retryDelay: 10 }, defaultSecurityConfig);
+            const adapter = new TestAdapter({ ...defaultRequestConfig, retries, retryDelay: 0 }, defaultSecurityConfig);
             adapter.shouldFail = true;
             adapter.failureError = failureError;
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'https://example.com'
-                });
-                expect.fail('应该抛出错误');
-            } catch (error) {
-                expect(error).to.equal(failureError);
-            }
-            expect(adapter.requestCount).to.equal(expected);
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'https://example.com'
+            }), (error) => {
+                assert.equal(error, failureError);
+                return true;
+            });
+            assert.equal(adapter.requestCount, expected);
         };
 
         it('HttpError 默认可重试', async () => {
             const error = new HttpError('temporary', 'ECONNRESET');
-            expect(error.retriable).to.equal(true);
+            assert.equal(error.retriable, true);
             await expectRequestCount(2, error, 3);
         });
 
@@ -263,24 +253,25 @@ describe('BaseHttpAdapter', () => {
         });
 
         it('抛出非对象错误时应按默认策略重试', async () => {
-            const adapter = new TestAdapter({ ...defaultRequestConfig, retries: 1, retryDelay: 10 }, defaultSecurityConfig);
+            const adapter = new TestAdapter({ ...defaultRequestConfig, retries: 1, retryDelay: 0 }, defaultSecurityConfig);
             adapter.shouldFail = true;
             adapter.failureError = 'boom';
 
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'https://example.com'
-                });
-                expect.fail('应该抛出错误');
-            } catch (error) {
-                expect(error).to.equal('boom');
-                expect(adapter.requestCount).to.equal(2);
-            }
+            await assert.rejects(adapter.request({
+                method: 'GET',
+                url: 'https://example.com'
+            }), (error) => {
+                assert.equal(error, 'boom');
+                assert.equal(adapter.requestCount, 2);
+                return true;
+            });
         });
 
-        it('应该在重试之间延迟', async function () {
-            this.timeout(5000);
+        it('retry: wait for each backoff interval', {
+            timeout: 5000
+        }, async (t) => {
+            const clock = useFakeTimers();
+            t.after(() => clock.restore());
             const config: RequestConfig = {
                 ...defaultRequestConfig,
                 retries: 2,
@@ -290,95 +281,71 @@ describe('BaseHttpAdapter', () => {
             adapter.shouldFail = true;
             adapter.failureError = { code: 'ETIMEDOUT' };
 
-            const startTime = Date.now();
-            try {
-                await adapter.request({
-                    method: 'GET',
-                    url: 'https://example.com'
-                });
-                expect.fail('应该抛出错误');
-            } catch (error) {
-                const duration = Date.now() - startTime;
-                // 应该有 2 次重试延迟：100ms + 200ms = 300ms
-                expect(duration).to.be.greaterThan(250);
-            }
-        });
-    });
-
-
-    describe('updateConfig', () => {
-        it('应该更新请求配置', () => {
-            const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
-
-            adapter.updateConfig({ timeout: 3000 });
-
-            // 通过实际请求验证配置已更新
-            expect(adapter).to.exist;
-        });
-
-        it('应该支持部分配置更新', () => {
-            const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
-
-            adapter.updateConfig({ retries: 5 });
-
-            expect(adapter).to.exist;
-        });
-    });
-
-    describe('setLogger', () => {
-        it('应该设置日志记录器', () => {
-            const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
-
-            const mockLogger = {
-                debug: () => {
-                },
-                info: () => {
-                },
-                warn: () => {
-                },
-                error: () => {
-                }
-            };
-
-            adapter.setLogger(mockLogger);
-            expect(adapter).to.exist;
-        });
-
-        it('应该使用新的日志记录器', async () => {
-            const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
-
-            const logs: string[] = [];
-            const mockLogger = {
-                debug: (msg: string) => logs.push(`debug: ${ msg }`),
-                info: (msg: string) => logs.push(`info: ${ msg }`),
-                warn: (msg: string) => logs.push(`warn: ${ msg }`),
-                error: (msg: string) => logs.push(`error: ${ msg }`)
-            };
-
-            adapter.setLogger(mockLogger);
-
-            await adapter.request({
+            const failure = assert.rejects(adapter.request({
                 method: 'GET',
                 url: 'https://example.com'
-            });
-
-            expect(logs.length).to.be.greaterThan(0);
+            }));
+            await clock.tickAsync(99);
+            assert.equal(adapter.requestCount, 1);
+            await clock.tickAsync(1);
+            assert.equal(adapter.requestCount, 2);
+            await clock.tickAsync(199);
+            assert.equal(adapter.requestCount, 2);
+            await clock.tickAsync(1);
+            await failure;
+            assert.equal(adapter.requestCount, 3);
         });
+    });
+
+
+    it('adapter: apply the new timeout and retain the configured retry count', async () => {
+        const adapter = new TestAdapter({
+            ...defaultRequestConfig,
+            retries: 1
+        }, defaultSecurityConfig);
+        adapter.updateConfig({
+            timeout: 3000
+        });
+        const options: HttpRequestOptions = {
+            method: 'GET',
+            url: 'https://example.com'
+        };
+        const response = await adapter.request(options);
+        assert.equal(response.config.timeout, 3000);
+
+        adapter.shouldFail = true;
+        const attemptsBeforeFailure = adapter.requestCount;
+        await assert.rejects(adapter.request(options), adapter.failureError);
+        assert.equal(adapter.requestCount - attemptsBeforeFailure, 2);
+    });
+
+    it('adapter: route request logs to the replacement logger', async () => {
+        const original = new TestLogger(ELogLevel.DEBUG);
+        const replacement = new TestLogger(ELogLevel.DEBUG);
+        const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig, original);
+        adapter.setLogger(replacement);
+        const url = 'https://example.com';
+        await adapter.request({
+            method: 'GET',
+            url
+        });
+        assert.equal(original.logs.length, 0);
+        assert.ok(replacement.logs.some(entry => entry.meta?.url === url));
     });
 
     describe('buildQueryString', () => {
         it('应该构建空查询字符串', () => {
             const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
 
-            expect(adapter.testBuildQueryString()).to.equal('');
-            expect(adapter.testBuildQueryString({})).to.equal('');
+            assert.equal(adapter.testBuildQueryString(), '');
+            assert.equal(adapter.testBuildQueryString({}), '');
         });
 
         it('应该构建简单查询字符串', () => {
             const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
 
             const result = adapter.testBuildQueryString({ foo: 'bar' });
-            expect(result).to.equal('foo=bar');
+            assert.equal(result, 'foo=bar');
         });
 
         it('应该构建多参数查询字符串', () => {
@@ -390,9 +357,9 @@ describe('BaseHttpAdapter', () => {
                 bool: true
             });
 
-            expect(result).to.include('foo=bar');
-            expect(result).to.include('num=123');
-            expect(result).to.include('bool=true');
+            assert.ok(result.includes('foo=bar'));
+            assert.ok(result.includes('num=123'));
+            assert.ok(result.includes('bool=true'));
         });
 
         it('应该正确编码特殊字符', () => {
@@ -403,8 +370,8 @@ describe('BaseHttpAdapter', () => {
                 special: 'a&b=c'
             });
 
-            expect(result).to.include('query=hello+world');
-            expect(result).to.include('special=a%26b%3Dc');
+            assert.ok(result.includes('query=hello+world'));
+            assert.ok(result.includes('special=a%26b%3Dc'));
         });
     });
 
@@ -412,22 +379,22 @@ describe('BaseHttpAdapter', () => {
         it('应该返回原始 URL 当没有参数时', () => {
             const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
 
-            expect(adapter.testBuildUrl('https://example.com')).to.equal('https://example.com');
-            expect(adapter.testBuildUrl('https://example.com', {})).to.equal('https://example.com');
+            assert.equal(adapter.testBuildUrl('https://example.com'), 'https://example.com');
+            assert.equal(adapter.testBuildUrl('https://example.com', {}), 'https://example.com');
         });
 
         it('应该附加查询参数', () => {
             const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
 
             const result = adapter.testBuildUrl('https://example.com', { foo: 'bar' });
-            expect(result).to.equal('https://example.com?foo=bar');
+            assert.equal(result, 'https://example.com?foo=bar');
         });
 
         it('应该使用 & 连接已有查询参数', () => {
             const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
 
             const result = adapter.testBuildUrl('https://example.com?existing=value', { foo: 'bar' });
-            expect(result).to.equal('https://example.com?existing=value&foo=bar');
+            assert.equal(result, 'https://example.com?existing=value&foo=bar');
         });
 
         it('应该处理多个参数', () => {
@@ -438,9 +405,9 @@ describe('BaseHttpAdapter', () => {
                 num: 123
             });
 
-            expect(result).to.include('https://example.com?');
-            expect(result).to.include('foo=bar');
-            expect(result).to.include('num=123');
+            assert.ok(result.includes('https://example.com?'));
+            assert.ok(result.includes('foo=bar'));
+            assert.ok(result.includes('num=123'));
         });
     });
 
@@ -448,8 +415,8 @@ describe('BaseHttpAdapter', () => {
         it('应该返回空对象当没有头时', () => {
             const adapter = new TestAdapter(defaultRequestConfig, defaultSecurityConfig);
 
-            expect(adapter.testNormalizeHeaders(null)).to.deep.equal({});
-            expect(adapter.testNormalizeHeaders(undefined)).to.deep.equal({});
+            assert.deepEqual(adapter.testNormalizeHeaders(null), {});
+            assert.deepEqual(adapter.testNormalizeHeaders(undefined), {});
         });
 
         it('应该标准化响应头', () => {
@@ -462,8 +429,8 @@ describe('BaseHttpAdapter', () => {
 
             const result = adapter.testNormalizeHeaders(headers);
 
-            expect(result['content-type']).to.equal('application/json');
-            expect(result['x-custom-header']).to.equal('value');
+            assert.equal(result['content-type'], 'application/json');
+            assert.equal(result['x-custom-header'], 'value');
         });
 
         it('应该过滤 undefined 和 null 值', () => {
@@ -477,9 +444,9 @@ describe('BaseHttpAdapter', () => {
 
             const result = adapter.testNormalizeHeaders(headers);
 
-            expect(result).to.have.property('content-type');
-            expect(result).to.not.have.property('x-undefined');
-            expect(result).to.not.have.property('x-null');
+            assert.ok('content-type' in result);
+            assert.ok(!('x-undefined' in result));
+            assert.ok(!('x-null' in result));
         });
 
         it('应该将所有值转换为字符串', () => {
@@ -492,8 +459,8 @@ describe('BaseHttpAdapter', () => {
 
             const result = adapter.testNormalizeHeaders(headers);
 
-            expect(result['content-length']).to.equal('123');
-            expect(result['x-boolean']).to.equal('true');
+            assert.equal(result['content-length'], '123');
+            assert.equal(result['x-boolean'], 'true');
         });
     });
 
@@ -515,7 +482,7 @@ describe('BaseHttpAdapter', () => {
             });
 
             const debugLogs = logs.filter(log => log.level === 'debug');
-            expect(debugLogs.length).to.be.greaterThan(0);
+            assert.ok(debugLogs.length > 0);
         });
 
         it('应该在失败时记录错误', async () => {
@@ -540,7 +507,7 @@ describe('BaseHttpAdapter', () => {
             }
 
             const errorLogs = logs.filter(log => log.level === 'debug');
-            expect(errorLogs.length).to.be.greaterThan(0);
+            assert.ok(errorLogs.length > 0);
         });
 
         it('应该在重试时记录警告', async () => {
@@ -555,7 +522,7 @@ describe('BaseHttpAdapter', () => {
             const config: RequestConfig = {
                 ...defaultRequestConfig,
                 retries: 1,
-                retryDelay: 10
+                retryDelay: 0
             };
             const adapter = new TestAdapter(config, defaultSecurityConfig, mockLogger);
             adapter.shouldFail = true;
@@ -571,7 +538,7 @@ describe('BaseHttpAdapter', () => {
             }
 
             const warnLogs = logs.filter(log => log.level === 'debug');
-            expect(warnLogs.length).to.be.greaterThan(0);
+            assert.ok(warnLogs.length > 0);
         });
     });
 });

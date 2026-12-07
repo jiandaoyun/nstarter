@@ -10,43 +10,42 @@
     "ci/toolbox/*"
   ],
   "scripts": {
-    "build": "npx nx run-many -t build",
-    "eslint": "npx nx run-many -t eslint",
-    "eslint:html": "npx nx run-many -t eslint:html",
-    "test": "npx nx run-many -t test",
+    "build": "nx run-many -t build",
+    "eslint": "nx run-many -t eslint",
+    "eslint:html": "nx run-many -t eslint:html",
+    "test": "nx run-many -t test",
     "pack": "mkdirp ./build && npm pack --workspaces --pack-destination ./build",
-    "upload": "npx nx run-many -t upload",
-    "clean": "npx nx run-many -t clean && rimraf .nx/cache && rimraf ./build",
-    "reset": "npx nx reset",
+    "upload": "nx run-many -t upload",
+    "clean": "nx run-many -t clean && rimraf .nx/cache && rimraf ./build",
+    "reset": "nx reset",
     "test:request": "nx run nstarter-http-request:test",
     "build:request": "nx run nstarter-http-request:build"
   },
   "devDependencies": {
-    "@types/chai": "^5.2.2",
-    "@types/mocha": "^10.0.10",
-    "@types/node": "^22.18.5",
+    "@eslint/js": "^10.0.0",
+    "@stylistic/eslint-plugin": "6.0.1",
+    "@types/node": "^24.10.1",
     "@types/sinon": "^21.0.0",
-    "@typescript-eslint/eslint-plugin": "^7.18.0",
-    "chai": "^6.0.1",
-    "eslint": "^8.56.0",
-    "eslint-config-nstarter": "^4.0.1",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "c8": "^8.0.1",
+    "eslint": "^10.16.0",
+    "eslint-config-nstarter": "^5.0.0",
+    "globals": "17.15.0",
     "mkdirp": "^3.0.1",
-    "mocha": "^11.7.2",
     "nstarter-tsconfig": "*",
-    "nx": "21.5.2",
-    "nyc": "^17.1.0",
-    "rimraf": "^6.0.1",
+    "nx": "^24.1.0",
+    "rimraf": "^6.1.4",
     "semver": "^7.7.2",
     "sinon": "^21.0.0",
-    "ts-node": "^10.9.2",
-    "typescript": "~5.9.2"
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "8.74.0"
   },
   "engines": {
-    "node": ">=22.19.0",
-    "npm": ">=10.9.3"
+    "node": ">=24.22.3",
+    "npm": ">=11.19.1"
   },
   "volta": {
-    "node": "22.19.0",
-    "npm": "10.9.3"
+    "node": "24.22.3",
+    "npm": "11.19.1"
   }
 }
