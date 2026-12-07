@@ -25,7 +25,7 @@
     "build": "rimraf dist && tsc -p tsconfig.json",
     "test": "tsc -p test && c8 node --stack-trace-limit=100 --test --test-timeout=5000 \"dist/.build/test/**/*.test.js\"",
     "start": "node ./dist/index.js",
-    "eslint": "eslint --ext .js,.ts --config .eslintrc.cjs ./src",
+    "eslint": "eslint ./src",
     "eslint:html": "npm run eslint -- --output-file ./lint/eslint.html --format html",
     "clean": "rimraf dist && rimraf lint",
     "upload": "npm-publish ./"

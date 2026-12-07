@@ -31,6 +31,7 @@ import Admonition from '@theme/Admonition';
 * 构建工具升级
     - TypeScript -> 7.0.2
     - Nx -> 24.1.0
+    - ESLint 升级到 10，使用 `eslint-config-nstarter` 5.0 的 flat config，移除 4.1.0 的 TypeScript 依赖覆盖
 * 单元测试与覆盖率
     - 测试框架由 Mocha、Japa 统一迁移至 Node.js 内置的 `node:test`，断言由 Chai 迁移至 `node:assert/strict`
     - 覆盖率工具由 nyc 统一为 `c8`，按包生成 LCOV 和 HTML 报告，覆盖率位置映射到 TypeScript 源文件
